@@ -15,6 +15,7 @@
 - `hugo.toml`：網站設定。`[outputs]` 讓每個分類多輸出 `index.json`，世界用它讀文章清單。
 - `themes/blowfish`：git 子模組，固定在某個 commit；不要隨便更新。
 - `layouts/_default/list.json`：分類的 JSON 輸出樣板。
+- `layouts/partials/extend-head-uncached.html`：Blowfish 的擴充點；只在首頁把 `/world/?bg=1` 嵌成背景。
 - `static/world/`：3D 世界（原封不動發布到 `/world/`）。細節見技能 `1etbe-world`。
 - `.github/workflows/hugo.yaml`：推到 `main` 時建置並部署；Hugo 固定 0.155.3（Hugo 0.171 起移除了 Blowfish 還在用的 `.Site.Data`）；部署時把 `/world/` 裡的 `__BUILD__` 換成 commit 版本號。
 - `.gitignore` 擋掉了所有音檔（mp3/wav/flac/ogg）；要放世界用的音檔時，要加例外。

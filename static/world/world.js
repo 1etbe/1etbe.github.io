@@ -8,6 +8,9 @@ import { SERIES, MISC, WORKS, SECTIONS } from './config.js?v=__BUILD__';
 const $ = (id) => document.getElementById(id);
 const msg = $('msg');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// 背景模式（/world/?bg=1）：給首頁當背景用——沒有介面、不能操作、鏡頭緩慢環繞、畫質降一點
+const BG = new URLSearchParams(location.search).has('bg');
+if (BG) document.body.classList.add('bg');
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -66,7 +69,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 const basePR = () => Math.min(devicePixelRatio, 1.25);
 // 解析度 = 基本值 × 自動品質（掉幀時自動降、順了再升）；輕量模式固定 1
 let quality = 1, liteMode = false;
-function applyPR() { renderer.setPixelRatio((liteMode ? 1 : basePR()) * quality); }
+function applyPR() { renderer.setPixelRatio((liteMode ? 1 : basePR()) * quality * (BG ? (innerWidth < 700 ? 0.6 : 0.8) : 1)); }
 applyPR();
 const labels = new CSS2DRenderer();
 labels.domElement.style.pointerEvents = 'none';
@@ -82,6 +85,7 @@ controls.enableDamping = true;
 controls.screenSpacePanning = false;
 const ROAM = { minDistance: 12, maxDistance: 460, maxPolarAngle: Math.PI * 0.47 };
 Object.assign(controls, ROAM);
+if (BG) { controls.enabled = false; controls.autoRotate = !reduce; controls.autoRotateSpeed = 0.12; }
 
 const U = {
   uSun: { value: new THREE.Vector3(0, 1, 0) }, uDay: { value: 1 }, uDusk: { value: 0 }, uTime: { value: 0 },
@@ -422,7 +426,7 @@ islands.forEach(buildIsland);
 await Promise.all(WORKS.filter((w) => w.at).map((w) => mountWorldWork(w).catch((e) => console.warn('作品載入失敗', w.id, e))));
 buildDir();
 
-const tag = decodeURIComponent(location.hash.slice(1)).split('/');
+const tag = BG ? [] : decodeURIComponent(location.hash.slice(1)).split('/');
 if (tag[0]) {
   const i = islands.find((x) => x.id === tag[0]);
   const w = WORKS.find((x) => x.id === tag[0]);
@@ -472,6 +476,6 @@ renderer.setAnimationLoop(() => {
   }
   controls.update();
   renderer.render(scene, camera);
-  if (mode === 'roam') labels.render(scene, camera);
+  if (mode === 'roam' && !BG) labels.render(scene, camera);
   if (first) { first = false; window.__ok = true; msg.style.display = 'none'; }
 });
