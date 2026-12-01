@@ -40,9 +40,13 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
     update(dt, ctx),   // ctx: time(0–24), day, dusk, sun, pointScale, reduce, dist, inView
     enter(env),        // env: camera, controls, center, onExit, setLite(bool)；掛上作品自己的介面
     exit(), resize(),
+    dispose(),         // 把自己清乾淨：geometry／material／texture 全部 .dispose()、移除 DOM 與事件；
+                       // 世界之後「走遠就卸載」會呼叫它（見擴充計畫第 1 項）
   };
 }
 ```
+
+- **每件新作品都要實作 `dispose()`**（即使世界目前還不會呼叫）。⚠️ 颱風目前還沒有 `dispose()`：做下一件作品時一併替它補上（`core.js` 加一個釋放 cloud/sea/bird/mist 的 geometry 與 material 的函式，`work.js` 的 `dispose()` 先 `exit()` 再呼叫它）。
 
 - 進入時世界會隱藏自己的介面、改 controls 限制、飛到 `view.side`；離開時還原。Esc 也會離開。
 - 網址 `#<id>` 飛到作品、`#<id>/in` 直接進入。
