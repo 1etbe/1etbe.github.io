@@ -1,0 +1,6 @@
+{{- /* 給 /world/ 讀的文章清單：每個分類輸出 index.json */ -}}
+{{- $pages := slice -}}
+{{- range .RegularPages.ByDate -}}
+{{- $pages = $pages | append (dict "title" .Title "number" (.Params.number | default "") "date" (.Date.Format "2006-01-02") "url" .RelPermalink) -}}
+{{- end -}}
+{{- dict "section" .Section "pages" $pages | jsonify -}}

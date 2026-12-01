@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1etbe · 世界</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+:root{color-scheme:dark;--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(6,10,22,.66);--acc:#f2c14e;--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#050812;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#labels{position:fixed;inset:0;pointer-events:none}
+.isl{font:600 16px/1.2 "Noto Serif TC",serif;color:var(--ink);text-shadow:0 1px 6px #000,0 0 2px #000;white-space:nowrap;text-align:center;pointer-events:auto;cursor:pointer;padding:4px 8px}
+.isl small{display:block;font:12px "Noto Sans TC",sans-serif;color:var(--mute)}
+.isl.live small{color:var(--acc)}
+.plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(360px,calc(100vw - 28px));padding:12px 16px;background:var(--plate);backdrop-filter:blur(6px);border-radius:12px}
+h1{font:600 clamp(20px,2.6vw,28px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
+.plate p{margin:0;color:var(--mute);font-size:13px}
+.back{display:inline-block;margin-top:6px;color:var(--mute);font-size:13px;text-decoration:none}.back:hover{color:var(--ink)}
+.bar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;max-width:calc(100vw - 20px)}
+button,.rng,.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+button[aria-pressed=true]{background:var(--acc);color:#241a05;border-color:transparent}
+.btn.primary{background:var(--acc);color:#241a05;border-color:transparent}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.rng{cursor:default;white-space:nowrap}
+#clock{font-variant-numeric:tabular-nums;color:var(--acc);min-width:42px}
+input[type=range]{width:160px;accent-color:var(--acc)}
+#card{position:fixed;right:max(14px,3vw);top:max(14px,3vh);width:min(360px,calc(100vw - 28px));max-height:calc(100vh - 140px);overflow:auto;padding:16px;background:var(--plate);backdrop-filter:blur(8px);border-radius:14px}
+#card[hidden],#dir[hidden]{display:none}
+#card .tag{color:var(--acc);font-size:13px}
+#card h2{font:600 20px/1.3 "Noto Serif TC",serif;margin:4px 0 10px}
+#card .acts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+#card ul{list-style:none;margin:8px 0 0;padding:0}
+#card li a{display:flex;gap:10px;padding:8px 2px;border-top:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px}
+#card li a span{color:var(--mute);font-variant-numeric:tabular-nums}
+#card .x{position:absolute;top:10px;right:10px;min-height:36px;padding:0 10px}
+#dir{position:fixed;left:max(14px,3vw);top:calc(max(14px,3vh) + 96px);width:min(300px,calc(100vw - 28px));max-height:calc(100vh - 220px);overflow:auto;padding:10px;background:var(--plate);backdrop-filter:blur(8px);border-radius:14px}
+#dir button{width:100%;justify-content:space-between;margin:0 0 6px;background:transparent}
+#dir button span{color:var(--mute);font-size:13px}
+#dir button.live span{color:var(--acc)}
+#msg{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mute);pointer-events:none}
+@media(max-width:600px){.plate{padding:10px 14px}.plate p{display:none}.bar{gap:6px;padding:6px;flex-wrap:nowrap}button,.rng,.btn{padding:0 10px;font-size:14px}.rng>span.lb{display:none}input[type=range]{width:84px}#card{top:auto;bottom:calc(max(12px,2.5vh) + 70px);right:max(10px,3vw);max-height:48vh}#dir{top:calc(max(14px,3vh) + 84px)}}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script>setTimeout(function(){if(!window.__ok){var m=document.getElementById('msg');if(m)m.textContent='世界沒有載入成功。可能是網路擋住了 Three.js，或這個瀏覽器不支援 WebGL。'}},12000)</script>
+</head>
+<body>
+<canvas id="c" aria-label="1etbe 的世界：每座島是一個系列，石碑是文字，發光的是 3D 作品"></canvas>
+<div id="labels"></div>
+<div id="msg">世界正在浮出水面⋯</div>
+<div class="plate"><h1>1etbe 的世界</h1><p>每座島是一個系列。石碑是文字，發光的是可以走進去的作品。</p><a class="back" href="/">← 回到網站</a></div>
+<aside id="card" hidden aria-live="polite"></aside>
+<nav id="dir" hidden aria-label="目錄"></nav>
+<div class="bar" role="toolbar" aria-label="世界控制">
+<button id="dirBtn" aria-pressed="false" aria-controls="dir">目錄</button>
+<label class="rng"><span class="lb">時間</span><input id="time" type="range" min="0" max="24" step="0.05" aria-label="世界時間"><span id="clock">--:--</span></label>
+<button id="now" aria-pressed="true">現在</button>
+<button id="home">全景</button>
+</div>
+<script type="module" src="./world.js"></script>
+</body>
+</html>

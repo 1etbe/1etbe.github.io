@@ -74,7 +74,18 @@ hasCJKLanguage = true
   pageRef = "roughdemo"
   weight = 30
 
-  [markup.goldmark.renderer]
-unsafe = true
+[[menu.main]]
+  name = "world"
+  url = "/world/"
+  weight = 40
+
+[markup.goldmark.renderer]
+  unsafe = true
+
+
+# 讓每個分類多輸出一份 index.json，/world/ 用它自動長出文字石碑
+[outputs]
+  home = ["HTML", "RSS", "JSON"]
+  section = ["HTML", "RSS", "JSON"]
 
 
