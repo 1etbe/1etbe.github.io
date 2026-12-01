@@ -14,6 +14,9 @@ html,body{margin:0;height:100%;background:#050812;color:var(--ink);font:15px/1.5
 .isl{font:600 16px/1.2 "Noto Serif TC",serif;color:var(--ink);text-shadow:0 1px 6px #000,0 0 2px #000;white-space:nowrap;text-align:center;pointer-events:auto;cursor:pointer;padding:4px 8px}
 .isl small{display:block;font:12px "Noto Sans TC",sans-serif;color:var(--mute)}
 .isl.live small{color:var(--acc)}
+.isl.work{font-size:18px}
+.plate p.keys{margin-top:6px;font-size:12px;color:var(--acc)}
+@media(hover:none){.plate p.keys{display:none}}
 .plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(360px,calc(100vw - 28px));padding:12px 16px;background:var(--plate);backdrop-filter:blur(6px);border-radius:12px}
 h1{font:600 clamp(20px,2.6vw,28px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
 .plate p{margin:0;color:var(--mute);font-size:13px}
@@ -50,7 +53,7 @@ input[type=range]{width:160px;accent-color:var(--acc)}
 <canvas id="c" aria-label="1etbe 的世界：每座島是一個系列，石碑是文字，發光的是 3D 作品"></canvas>
 <div id="labels"></div>
 <div id="msg">世界正在浮出水面⋯</div>
-<div class="plate"><h1>1etbe 的世界</h1><p>每座島是一個系列。石碑是文字，發光的是可以走進去的作品。</p><a class="back" href="/">← 回到網站</a></div>
+<div class="plate"><h1>1etbe 的世界</h1><p>每座島是一個系列。石碑是文字，發光的是可以走進去的作品。</p><p class="keys">WASD 移動 · Q/E 升降 · Shift 加速 · 拖曳轉視角 · 滾輪縮放</p><a class="back" href="/">← 回到網站</a></div>
 <aside id="card" hidden aria-live="polite"></aside>
 <nav id="dir" hidden aria-label="目錄"></nav>
 <div class="bar" role="toolbar" aria-label="世界控制">
