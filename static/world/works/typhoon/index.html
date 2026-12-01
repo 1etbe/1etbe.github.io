@@ -21,8 +21,8 @@ html,body{margin:0;height:100%;background:#050812;color:#eef1f6;font:15px/1.5 "N
 // 獨立頁：只負責舞台（天空、相機），颱風本體在 core.js，介面在 ui.js
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { createTyphoon, SKY_DEFAULT, SIDE, AIM } from './core.js';
-import { mountUI } from './ui.js';
+import { createTyphoon, SKY_DEFAULT, SIDE, AIM } from './core.js?v=__BUILD__';
+import { mountUI } from './ui.js?v=__BUILD__';
 const msg = document.getElementById('msg');
 try {
   THREE.ColorManagement.enabled = false;

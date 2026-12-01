@@ -29,6 +29,10 @@ jobs:
       - name: Build with Hugo
         run: hugo --minify
 
+      - name: Stamp world version
+        # 把 /world/ 程式裡的 __BUILD__ 換成這次的版本號，瀏覽器才不會用到舊的快取
+        run: find public/world -type f \( -name '*.js' -o -name '*.html' \) -exec sed -i "s/__BUILD__/${GITHUB_SHA::8}/g" {} +
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:

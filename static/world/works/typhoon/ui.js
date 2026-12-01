@@ -1,7 +1,7 @@
 // 颱風誕生 · 介面（標題、控制列、五階段文字面板、配樂）
 //   const ui = mountUI({ core, THREE, camera, controls, center, host: 'page' | 'world', onExit, onLite });
 //   每幀 ui.update(dt, moved)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
-import { LBL, SIDE, TOP, AIM } from './core.js';
+import { LBL, SIDE, TOP, AIM } from './core.js?v=__BUILD__';
 
 const CSS = `
 .ty{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(6,10,22,.64);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
