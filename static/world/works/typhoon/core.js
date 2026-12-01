@@ -26,7 +26,7 @@ export function createTyphoon(THREE, opts = {}) {
   const U = {
     uTime: { value: 0 }, uPhase: { value: 0 }, uFlow: { value: 0 }, uEye: { value: 1 }, uOuter: { value: 16 }, uHeight: { value: 4 }, uTwist: { value: 0.9 },
     uOrg: { value: 0 }, uAlpha: { value: 0.4 }, uScale: { value: 500 }, uCap: { value: 0 }, uL01: { value: 0 }, uArms: { value: 2 }, uForm: { value: 0 }, uStr: { value: 0 }, uArmPhase: { value: 0 },
-    uFade: { value: fadeR },
+    uFade: { value: fadeR }, uDens: { value: 1 },
     uSun: { value: new THREE.Vector3(-0.6, 0.22, -0.75).normalize() },
     ...(opts.shared || {}),
   };
@@ -58,8 +58,8 @@ export function createTyphoon(THREE, opts = {}) {
   vC=mix(vec3(.3,.36,.5),vec3(1.,.93,.82),lit)*(.78+.3*clamp(p.y/max(uHeight,1.),0.,1.));vC=mix(vec3(.62,.66,.72),vC,.7+.3*w);
   vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
   gl_PointSize=min(max(sz*uScale/-mv.z,1.),24.);vA=a;}`,
-    fragmentShader: `uniform float uAlpha;varying float vA;varying vec3 vC;
- void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;gl_FragColor=vec4(vC,pow(1.-d,1.3)*vA*uAlpha);}`,
+    fragmentShader: `uniform float uAlpha,uDens;varying float vA;varying vec3 vC;
+ void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;gl_FragColor=vec4(vC,min(1.,pow(1.-d,1.3)*vA*uAlpha*uDens));}`,
   });
 
   // 海：vL 是颱風自己的座標（算風暴形狀），vW 是世界座標（算反光與遠景）
@@ -144,7 +144,7 @@ vec4 birdC(vec3 b,float dth,float cap){float rr=mix(uOuter*(.3+.5*b.x),uEye*(.55
   let R;
   const mulberry = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   const g = () => (R() + R() + R() - 1.5) / 1.5;
-  let objs = [], BIRDS = null;
+  let objs = [], BIRDS = null, parts = null;
 
   function birdsUpdate(dt, sv) {
     const B = BIRDS; if (!B) return;
@@ -199,12 +199,18 @@ vec4 birdC(vec3 b,float dth,float cap){float rr=mix(uOuter*(.3+.5*b.x),uEye*(.55
     if (fadeR) sea.position.y = -0.2;
     objs = [sea, birds, mist, clouds];
     sea.renderOrder = 0; mist.renderOrder = 2; birds.renderOrder = 2; clouds.renderOrder = 3;
-    objs.forEach((o) => { o.frustumCulled = false; group.add(o); });
+    // 粒子的位置是 shader 算的，Three.js 不知道範圍；手動給一個包住整個颱風的球，
+    // 颱風不在畫面裡時就不會被畫（省下顯示卡的力氣）
+    const bound = new THREE.Sphere(new THREE.Vector3(0, 8, 0), 70);
+    [cg, bg, mg].forEach((geo) => { geo.boundingSphere = bound.clone(); });
+    objs.forEach((o) => { o.frustumCulled = true; group.add(o); });
+    parts = { clouds, birds, mist, nC: N, nB: BN * 4, nM: BN * MK };
     state.lite = lite;
+    setDetail(state.detail);
   }
 
   const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const state = { Lt: 3, Lc: 3, birth: false, lite: !!opts.lite, armRate: 0.15, spinRate: 0.15, flowRate: 0.02 };
+  const state = { Lt: 3, Lc: 3, birth: false, lite: !!opts.lite, detail: 1, armRate: 0.15, spinRate: 0.15, flowRate: 0.02 };
   function apply(L) {
     const t = (L - 1) / 4;
     U.uOuter.value = (16 + 26 * t) * 1.2; U.uEye.value = (1 + 3 * ss(0.2, 0.55, t) - 0.9 * ss(0.6, 1, t)) * 1.2; U.uHeight.value = 4 + 9 * t; U.uTwist.value = 0.9 + 0.8 * t;
@@ -226,7 +232,20 @@ vec4 birdC(vec3 b,float dth,float cap){float rr=mix(uOuter*(.3+.5*b.x),uEye*(.55
     return moved;
   }
 
+  // 細節程度 0–1：只畫前面這個比例的粒子（粒子本來就是隨機排列，畫一部分看起來只是比較稀疏）
+  // 0 代表雲、海鳥、血霧都不畫，只留海面（世界的海在這裡有個洞，海面不能拿掉）
+  function setDetail(f) {
+    state.detail = f;
+    U.uDens.value = Math.min(2.5, 1 / Math.sqrt(Math.max(f, 0.05)));   // 粒子變少時每顆稍微不透明一點，整體濃度看起來差不多
+    if (!parts) return;
+    const on = f > 0.001;
+    parts.clouds.visible = parts.birds.visible = parts.mist.visible = on;
+    parts.clouds.geometry.setDrawRange(0, Math.ceil(parts.nC * f));
+    parts.birds.geometry.setDrawRange(0, Math.ceil(parts.nB * f / 4) * 4);
+    parts.mist.geometry.setDrawRange(0, Math.ceil(parts.nM * f));
+  }
+
   build(!!opts.lite);
   apply(state.Lc);
-  return { group, U, state, build, update, reduce };
+  return { group, U, state, build, update, setDetail, reduce };
 }

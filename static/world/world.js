@@ -64,7 +64,10 @@ function groupIslands(posts) {
 const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 const basePR = () => Math.min(devicePixelRatio, 1.25);
-renderer.setPixelRatio(basePR());
+// 解析度 = 基本值 × 自動品質（掉幀時自動降、順了再升）；輕量模式固定 1
+let quality = 1, liteMode = false;
+function applyPR() { renderer.setPixelRatio((liteMode ? 1 : basePR()) * quality); }
+applyPR();
 const labels = new CSS2DRenderer();
 labels.domElement.style.pointerEvents = 'none';
 $('labels').appendChild(labels.domElement);
@@ -229,6 +232,7 @@ async function mountWorldWork(w) {
   lab.position.set(w.at[0], 24, w.at[1]);
   scene.add(lab);
   w.label = lab;
+  inst.__sphere = new THREE.Sphere(w.center.clone().setY(8), 70);
   live.push(inst);
 }
 
@@ -336,7 +340,7 @@ function enterWork(w) {
   flyRaw(w.center.clone().add(new THREE.Vector3(...v.side)), w.center.clone().add(new THREE.Vector3(...v.aim)));
   w.inst.enter({
     camera, controls, center: w.center, onExit: exitWork,
-    setLite: (l) => { renderer.setPixelRatio(l ? 1 : basePR()); resize(); },
+    setLite: (l) => { liteMode = l; applyPR(); resize(); },
   });
   history.replaceState(null, '', '#' + w.id + '/in');
 }
@@ -345,7 +349,7 @@ function exitWork() {
   current.inst.exit();
   worldUI.forEach((e) => { e.style.display = ''; delete e.dataset.hide; });
   $('card').hidden = true; dir.hidden = true;
-  renderer.setPixelRatio(basePR());
+  liteMode = false; applyPR();
   Object.assign(controls, ROAM);
   flyRaw(saved.pos, saved.target);
   history.replaceState(null, '', '#' + current.id);
@@ -427,16 +431,38 @@ if (tag[0]) {
 }
 
 const clk = new THREE.Clock();
+const frustum = new THREE.Frustum(), projView = new THREE.Matrix4();
+// 自動品質：每 2 秒看一次平均幀時間
+let ftSum = 0, ftN = 0, ftT = 0;
+function autoQuality(raw) {
+  if (raw > 0.2) return;            // 切分頁回來之類的長停頓不算
+  ftSum += raw; ftN++; ftT += raw;
+  if (ftT < 2) return;
+  const avg = ftSum / ftN; ftSum = ftN = ftT = 0;
+  const q0 = quality;
+  if (avg > 1 / 40 && quality > 0.55) quality = Math.max(0.55, quality - 0.15);
+  else if (avg < 1 / 58 && quality < 1) quality = Math.min(1, quality + 0.1);
+  if (quality !== q0) { applyPR(); resize(); }
+}
+window.__worldInfo = () => ({ ...renderer.info.render, pixelRatio: renderer.getPixelRatio(), quality });
 let first = true, tick = 0;
 const bufSize = new THREE.Vector2();
 renderer.setAnimationLoop(() => {
-  const dt = Math.min(clk.getDelta(), 0.05);
+  const raw = clk.getDelta(), dt = Math.min(raw, 0.05);
+  autoQuality(raw);
   if (followReal && (tick++ % 60 === 0)) { worldTime = realHour(); syncUI(); }
   const day = applyTime(worldTime);
   U.uTime.value += dt;
   const pointScale = renderer.getDrawingBufferSize(bufSize).y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   const ctx = { time: worldTime, day, dusk: U.uDusk.value, sun: U.uSun.value, pointScale, reduce };
-  for (const p of live) p.update && p.update(dt, ctx);
+  projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  frustum.setFromProjectionMatrix(projView);
+  for (const p of live) {
+    if (!p.update) continue;
+    if (p.__sphere) { ctx.dist = camera.position.distanceTo(p.__sphere.center); ctx.inView = frustum.intersectsSphere(p.__sphere); }
+    else { ctx.dist = 0; ctx.inView = true; }
+    p.update(dt, ctx);
+  }
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / 1.4);
     const e = ss(0, 1, fly.k);
