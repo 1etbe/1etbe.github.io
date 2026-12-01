@@ -23,7 +23,7 @@ jobs:
       - name: Setup Hugo
         uses: peaceiris/actions-hugo@v3
         with:
-          hugo-version: 'latest'
+          hugo-version: '0.155.3' # 固定在 Blowfish 支援的版本，避免 Hugo 改版讓網站建置失敗
           extended: true
 
       - name: Build with Hugo
