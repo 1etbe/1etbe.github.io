@@ -117,7 +117,8 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   tab.onclick = () => setOpen(!open);
 
   const stageOf = (pct) => (pct <= 20 ? 0 : pct <= 40 ? 1 : pct <= 60 ? 2 : pct <= 80 ? 3 : 4);
-  const bpmOf = (pct) => (pct <= 40 ? '—' : pct <= 60 ? [144, 233, 377, 610, 987][Math.min(4, Math.floor((pct - 40) / 4))] : pct <= 80 ? (pct <= 70 ? 1200 : 1597) : 0);
+  // 80–83%：風暴眼裡的寂靜 BPM 0；再往上是千手千腳的 2584
+  const bpmOf = (pct) => (pct <= 40 ? '—' : pct <= 60 ? [144, 233, 377, 610, 987][Math.min(4, Math.floor((pct - 40) / 4))] : pct <= 70 ? 1200 : pct < 80 ? 1597 : pct <= 83 ? 0 : 2584);
   function label() {
     const sv = (core.state.Lt - 1) / 4, i = Math.min(4, Math.floor(sv * 5)), pct = Math.round(sv * 1000) / 10;
     lv.textContent = `強度 ${pct.toFixed(1)}% · ${LBL[i]} · BPM ${bpmOf(pct)}`; showStage(stageOf(pct));
