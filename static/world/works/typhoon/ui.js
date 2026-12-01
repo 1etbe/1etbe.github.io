@@ -117,14 +117,10 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   tab.onclick = () => setOpen(!open);
 
   const stageOf = (pct) => (pct <= 20 ? 0 : pct <= 40 ? 1 : pct <= 60 ? 2 : pct <= 80 ? 3 : 4);
-  // 越過 80% 的那一刻：寂靜的 BPM 0 只出現一次（約兩秒），之後是千手千腳的 2584
-  const ZERO_MS = 2000;
-  let zeroUntil = 0, above80 = (core.state.Lt - 1) / 4 * 100 > 80;
-  const bpmOf = (pct) => (pct <= 40 ? '—' : pct <= 60 ? [144, 233, 377, 610, 987][Math.min(4, Math.floor((pct - 40) / 4))] : pct <= 70 ? 1200 : pct <= 80 ? 1597 : (performance.now() < zeroUntil ? 0 : 2584));
+  // 80–83%：風暴眼裡的寂靜 BPM 0；再往上是千手千腳的 2584
+  const bpmOf = (pct) => (pct <= 40 ? '—' : pct <= 60 ? [144, 233, 377, 610, 987][Math.min(4, Math.floor((pct - 40) / 4))] : pct <= 70 ? 1200 : pct < 80 ? 1597 : pct <= 83 ? 0 : 2584);
   function label() {
     const sv = (core.state.Lt - 1) / 4, i = Math.min(4, Math.floor(sv * 5)), pct = Math.round(sv * 1000) / 10;
-    if (pct > 80 && !above80) zeroUntil = performance.now() + ZERO_MS;
-    above80 = pct > 80;
     lv.textContent = `強度 ${pct.toFixed(1)}% · ${LBL[i]} · BPM ${bpmOf(pct)}`; showStage(stageOf(pct));
   }
   function syncRun() { const b = core.state.birth; ct.textContent = b ? '暫停' : '繼續'; ct.setAttribute('aria-pressed', b); ct.disabled = !b && core.state.Lt >= 5; }
@@ -145,7 +141,6 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
 
   return {
     update(dt, moved) {
-      if (zeroUntil && performance.now() >= zeroUntil) { zeroUntil = 0; label(); }
       if (moved) { sl.value = ((core.state.Lt - 1) * 25).toFixed(1); label(); if (!core.state.birth) syncRun(); }
       if (offC !== offT) { offC = Math.abs(offT - offC) < 0.5 ? offT : offC + (offT - offC) * Math.min(1, dt * 8); applyView(); }
     },
