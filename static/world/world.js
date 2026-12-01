@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { SERIES, MISC, WORKS, SECTIONS } from './config.js';
+import { SERIES, MISC, WORKS, SECTIONS } from './config.js?v=__BUILD__';
 
 const $ = (id) => document.getElementById(id);
 const msg = $('msg');
@@ -76,6 +76,7 @@ camera.position.copy(homePos());
 const controls = new OrbitControls(camera, canvas);
 controls.target.copy(HOME.target);
 controls.enableDamping = true;
+controls.screenSpacePanning = false;
 const ROAM = { minDistance: 12, maxDistance: 460, maxPolarAngle: Math.PI * 0.47 };
 Object.assign(controls, ROAM);
 
@@ -202,7 +203,7 @@ function buildIsland(i) {
       const t = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.2, 8, 6), new THREE.MeshStandardMaterial({ color: 0x241a05, emissive: 0xf2c14e, emissiveIntensity: 1.4, flatShading: true }));
       t.position.y = 4; holder.add(t);
     };
-    if (w.preview) import(`./works/${w.id}/preview.js`).then((m) => { const p = m.create(THREE); holder.add(p.object); live.push(p); }).catch(() => fallback());
+    if (w.preview) import(`./works/${w.id}/preview.js?v=__BUILD__`).then((m) => { const p = m.create(THREE); holder.add(p.object); live.push(p); }).catch(() => fallback());
     else fallback();
   });
 
@@ -213,7 +214,7 @@ function buildIsland(i) {
 }
 
 async function mountWorldWork(w) {
-  const m = await import(`./works/${w.id}/work.js`);
+  const m = await import(`./works/${w.id}/work.js?v=__BUILD__`);
   const inst = m.mount(THREE, { skyGLSL: SKY, shared: { uSun: U.uSun, uDay: U.uDay, uDusk: U.uDusk } });
   inst.object.position.set(w.at[0], 0, w.at[1]);
   scene.add(inst.object);
@@ -370,36 +371,6 @@ canvas.addEventListener('pointerup', (e) => {
   else focusIsland(u.island);
 });
 
-// ── WASD 移動（Shift 加速，Q/E 升降）────────────────────────
-const keys = new Set();
-const typing = (e) => e.target && (e.target.tagName === 'TEXTAREA' || (e.target.tagName === 'INPUT' && e.target.type !== 'range'));
-addEventListener('keydown', (e) => { if (!typing(e)) keys.add(e.code); });
-addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
-const fwd = new THREE.Vector3(), side = new THREE.Vector3(), mv = new THREE.Vector3();
-function walk(dt) {
-  if (mode !== 'roam' || !keys.size) return;
-  fwd.copy(controls.target).sub(camera.position).setY(0);
-  if (fwd.lengthSq() < 1e-6) return;
-  fwd.normalize(); side.set(-fwd.z, 0, fwd.x);
-  mv.set(0, 0, 0);
-  if (keys.has('KeyW') || keys.has('ArrowUp')) mv.add(fwd);
-  if (keys.has('KeyS') || keys.has('ArrowDown')) mv.sub(fwd);
-  if (keys.has('KeyD') || keys.has('ArrowRight')) mv.add(side);
-  if (keys.has('KeyA') || keys.has('ArrowLeft')) mv.sub(side);
-  let up = 0;
-  if (keys.has('KeyE')) up += 1;
-  if (keys.has('KeyQ')) up -= 1;
-  if (!mv.lengthSq() && !up) return;
-  fly = null;
-  const dist = camera.position.distanceTo(controls.target);
-  const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 3 : 1) * Math.min(160, Math.max(25, dist * 0.6));
-  if (mv.lengthSq()) mv.normalize().multiplyScalar(speed * dt);
-  mv.y = up * speed * 0.6 * dt;
-  if (controls.target.y + mv.y < 0) mv.y = -controls.target.y;
-  camera.position.add(mv); controls.target.add(mv);
-}
-
 // ── 世界時間（全站共用；localStorage 的 world.time）──────────
 const slider = $('time'), clock = $('clock'), nowBtn = $('now');
 let followReal = store.get('world.live') !== '0';
@@ -466,7 +437,6 @@ renderer.setAnimationLoop(() => {
   const pointScale = renderer.getDrawingBufferSize(bufSize).y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   const ctx = { time: worldTime, day, dusk: U.uDusk.value, sun: U.uSun.value, pointScale, reduce };
   for (const p of live) p.update && p.update(dt, ctx);
-  walk(dt);
   if (fly) {
     fly.k = Math.min(1, fly.k + dt / 1.4);
     const e = ss(0, 1, fly.k);

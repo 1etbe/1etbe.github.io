@@ -8,8 +8,8 @@
 //     enter(env), exit(), resize()
 //   }
 // world = { skyGLSL, shared(共用 uniforms) }；env = { camera, controls, center, onExit, setPixelRatio }
-import { createTyphoon, SIDE, AIM } from './core.js';
-import { mountUI } from './ui.js';
+import { createTyphoon, SIDE, AIM } from './core.js?v=__BUILD__';
+import { mountUI } from './ui.js?v=__BUILD__';
 
 export function mount(THREE, world) {
   const ty = createTyphoon(THREE, { lite: true, skyGLSL: world.skyGLSL, shared: world.shared, seaRadius: 110 });
