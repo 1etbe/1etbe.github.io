@@ -10,26 +10,43 @@
 
 ## 新增一件 3D 作品
 
-1. 建資料夾 `works/<id>/`，放進作品的 `index.html`（獨立可以打開的一頁）。
-2. 在作品頁放一個回到世界的連結：`<a href="../../#<id>">← 回到世界</a>`。
-3. （選擇性）寫 `works/<id>/preview.js`，就是世界島上那個會動的小模型：
+作品有兩種放法：
+
+**A. 直接活在世界裡（像颱風）**：在海上某個位置一直運作，點一下就在世界裡原地進入，不換頁。
+
+1. 建資料夾 `works/<id>/`，寫一個 `work.js`：
 
    ```js
-   export function create(THREE) {
+   export function mount(THREE, world) {
+     // world.skyGLSL / world.shared：世界的天空與時間，讓作品跟世界同一個太陽
      const object = new THREE.Group();
-     // …做你的小模型
-     return { object, update(dt, ctx) { /* ctx.time 0–24、ctx.day 0–1 */ } };
+     return {
+       object,                       // 世界會把它擺到 config 的 at 位置
+       hitRadius: 30,                // 點選範圍
+       view: { side: [0, 30, 84], aim: [0, 4, 0], minDistance: 8, maxDistance: 220 },
+       update(dt, ctx) {},           // ctx.time 0–24、ctx.day 0–1、ctx.pointScale
+       enter(env) {},                // 進入：掛上作品自己的介面；env.onExit() 回到世界
+       exit() {},
+       resize() {},
+     };
    }
    ```
 
-   沒有 preview.js 的話，島上會先放一座發光的塔。
-4. 在 `config.js` 的 `WORKS` 加一筆：
+2. （建議）同一個資料夾放 `index.html`，讓作品也能單獨打開。颱風的做法是把本體寫在 `core.js`、介面寫在 `ui.js`，獨立頁和世界共用同一份。
+3. 在 `config.js` 的 `WORKS` 加一筆，用 `at: [x, z]` 指定位置。
 
-   ```js
-   { id: '<id>', title: '作品名', series: '系列 id', posts: ['0065', '0067'], preview: true },
-   ```
+**B. 放在島上的小作品**：島中央放一個小模型，點進去開作品自己的頁面。
 
-5. 推上 GitHub，等 Actions 跑完就上線了。
+1. `works/<id>/index.html`（作品頁，記得放 `<a href="../../#<id>">← 回到世界</a>`）
+2. （選擇性）`works/<id>/preview.js`：`export function create(THREE) { return { object, update(dt, ctx) {} }; }`
+3. `config.js` 加一筆，不寫 `at`，寫 `preview: true`（沒有 preview.js 就省略，島上會先放一座發光的塔）。
+
+推上 GitHub，等 Actions 跑完就上線了。
+
+## 操作
+
+WASD／方向鍵移動、Q/E 升降、Shift 加速、拖曳轉視角、滾輪縮放；進入作品後按 Esc 或「← 回到世界」離開。
+網址加 `#<id>` 會飛到那件作品，加 `#<id>/in` 會直接進入。
 
 ## 世界時間
 

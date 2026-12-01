@@ -25,16 +25,19 @@ export const MISC = { id: 'misc', name: '散篇', pos: [0, 100] };
 
 // 3D 作品：
 //   id      作品資料夾名稱（works/<id>/）
-//   series  放在哪座島（對應上面的 id）
+//   series  屬於哪個系列（對應上面的 id）
 //   posts   這件作品對應的文章編號（number 的前四碼）
-//   preview 島上那個小模型；沒有的話會顯示一座發光的塔
+//   at      [x, z]：作品直接活在世界的這個位置（需要 works/<id>/work.js），
+//           點一下就能在世界裡原地進入
+//   preview 不寫 at 的小作品：放在島中央的小模型（works/<id>/preview.js），
+//           點進去會開作品自己的頁面；兩個都沒有就顯示一座發光的塔
 export const WORKS = [
   {
     id: 'typhoon',
     title: '颱風誕生',
     series: 'wind',
     posts: ['0056', '0058', '0060', '0061', '0062', '0063'],
-    preview: true,
+    at: [0, -150],
   },
 ];
 
