@@ -1,0 +1,379 @@
+// 1etbe 世界：島嶼、石碑、3D 作品、共用的世界時間。
+// 一般不需要改這個檔案；新增作品請改 config.js。
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { SERIES, MISC, WORKS, SECTIONS } from './config.js';
+
+const $ = (id) => document.getElementById(id);
+const msg = $('msg');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+
+function rng(seed) {
+  return () => {
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; };
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// ── 資料：文章自動讀入，依系列分島 ─────────────────────────
+async function loadPosts() {
+  const all = [];
+  for (const sec of SECTIONS) {
+    try {
+      const r = await fetch(`/${sec}/index.json`);
+      if (!r.ok) continue;
+      const j = await r.json();
+      for (const p of j.pages || []) all.push({ ...p, section: sec, num: String(p.number || '').slice(0, 4) });
+    } catch (e) { console.warn('讀不到文章清單', sec, e); }
+  }
+  return all;
+}
+
+function groupIslands(posts) {
+  const isl = new Map();
+  const mk = (s) => ({ id: s.id, name: s.name, pos: s.pos, posts: [], works: [] });
+  for (const s of SERIES) isl.set(s.id, mk(s));
+  isl.set(MISC.id, mk(MISC));
+  for (const p of posts) {
+    const s = SERIES.find((s) => s.match.some((m) => p.title.startsWith(m)));
+    isl.get(s ? s.id : MISC.id).posts.push(p);
+  }
+  for (const w of WORKS) {
+    const i = isl.get(w.series) || isl.get(MISC.id);
+    i.works.push(w);
+    w.postObjs = posts.filter((p) => w.posts.includes(p.num));
+  }
+  const list = [...isl.values()].filter((i) => i.posts.length || i.works.length);
+  let k = 0;
+  for (const i of list) if (!i.pos) { const a = k * 2.4; i.pos = [Math.cos(a) * (120 + k * 25), Math.sin(a) * (120 + k * 25)]; k++; }
+  for (const i of list) i.R = 8 + 2.2 * Math.sqrt(Math.max(1, i.posts.length)) + (i.works.length ? 4 : 0);
+  return list;
+}
+
+// ── 場景 ──────────────────────────────────────────────────
+const canvas = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.25));
+const labels = new CSS2DRenderer();
+labels.domElement.style.pointerEvents = 'none';
+$('labels').appendChild(labels.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, 1, 0.5, 2400);
+const HOME = { pos: new THREE.Vector3(0, 150, 230), target: new THREE.Vector3(0, 0, 20) };
+const homePos = () => HOME.pos.clone().sub(HOME.target).multiplyScalar(innerWidth / innerHeight < 1 ? Math.min(2, 0.95 / Math.max(innerWidth / innerHeight, 0.45)) : 1).add(HOME.target);
+camera.position.copy(homePos());
+const controls = new OrbitControls(camera, canvas);
+controls.target.copy(HOME.target);
+controls.enableDamping = true;
+controls.minDistance = 12; controls.maxDistance = 420;
+controls.maxPolarAngle = Math.PI * 0.47;
+
+const U = { uSun: { value: new THREE.Vector3(0, 1, 0) }, uDay: { value: 1 }, uDusk: { value: 0 }, uTime: { value: 0 } };
+const SKY = /* glsl */`
+uniform vec3 uSun; uniform float uDay, uDusk;
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+vec3 skyCol(vec3 v){
+  float h=max(v.y,0.);
+  vec3 dayZ=vec3(.16,.34,.68), dayH=vec3(.62,.72,.86);
+  vec3 nZ=vec3(.02,.035,.09), nH=vec3(.09,.12,.22);
+  vec3 c=mix(mix(nH,dayH,uDay),mix(nZ,dayZ,uDay),smoothstep(0.,.5,h));
+  float s=max(dot(normalize(v),uSun),0.);
+  c=mix(c,vec3(1.,.5,.26),uDusk*pow(s,3.)*(1.-smoothstep(0.,.4,h))*.9);
+  c+=vec3(1.,.86,.62)*(pow(s,10.)*.2+pow(s,400.)*2.)*smoothstep(-.1,.05,uSun.y);
+  if(v.y<0.)c=mix(c,mix(nH,dayH,uDay)*.6,smoothstep(0.,-.1,v.y));
+  return c;}`;
+
+const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 24), new THREE.ShaderMaterial({
+  uniforms: U, side: THREE.BackSide, depthWrite: false,
+  vertexShader: `varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader: SKY + `uniform float uTime;varying vec3 vP;void main(){vec3 v=normalize(vP);vec3 c=skyCol(v);
+    vec3 q=floor(v*260.);float st=step(.9975,h3(q))*(1.-uDay)*smoothstep(0.,.15,v.y);
+    c+=vec3(.9,.92,1.)*st*(.6+.4*sin(uTime*2.+h3(q+3.)*40.));
+    gl_FragColor=vec4(c,1.);}`,
+}));
+sky.renderOrder = -1;
+scene.add(sky);
+
+const sea = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400, 160, 160).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+  uniforms: U,
+  vertexShader: `uniform float uTime;varying vec3 vW;varying vec3 vN;
+    float H(vec2 q){return sin(dot(q,vec2(.05,.02))+uTime*.6)*.3+sin(dot(q,vec2(-.03,.06))+uTime*.8)*.2+sin(dot(q,vec2(.09,-.07))+uTime*1.3)*.08;}
+    void main(){vec3 p=position;p.y=H(p.xz)-.2;float e=.8;
+      vN=normalize(vec3(-(H(p.xz+vec2(e,0.))-H(p.xz-vec2(e,0.)))/(2.*e),1.,-(H(p.xz+vec2(0.,e))-H(p.xz-vec2(0.,e)))/(2.*e)));
+      vW=(modelMatrix*vec4(p,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}`,
+  fragmentShader: SKY + `varying vec3 vW;varying vec3 vN;
+    void main(){vec3 N=normalize(vN);vec3 V=normalize(cameraPosition-vW);
+      float fr=.03+.97*pow(1.-max(dot(N,V),0.),5.);
+      vec3 water=mix(vec3(.012,.03,.06),vec3(.02,.12,.24),uDay);
+      vec3 col=mix(water*(.6+.4*max(uSun.y,0.)),skyCol(reflect(-V,N)),fr);
+      vec3 Hh=normalize(uSun+V);col+=vec3(1.,.85,.6)*pow(max(dot(N,Hh),0.),220.)*3.*smoothstep(-.05,.1,uSun.y);
+      vec3 rd=normalize(vW-cameraPosition);
+      col=mix(col,skyCol(normalize(vec3(rd.x,.01,rd.z))),smoothstep(300.,1000.,length(vW-cameraPosition)));
+      gl_FragColor=vec4(col,1.);}`,
+}));
+scene.add(sea);
+
+const sunLight = new THREE.DirectionalLight(0xffffff, 1.5);
+const hemi = new THREE.HemisphereLight(0xbcd2ff, 0x2a2418, 0.6);
+scene.add(sunLight, sunLight.target, hemi);
+
+// ── 島、石碑、作品 ────────────────────────────────────────
+const pickables = [];
+const previews = [];
+let islands = [];
+const stoneMat = new THREE.MeshStandardMaterial({ color: 0xcfc8b8, roughness: 0.85, emissive: 0xf2c14e, emissiveIntensity: 0.1, flatShading: true });
+const stoneSel = stoneMat.clone(); stoneSel.emissiveIntensity = 1.2;
+
+function buildIsland(i) {
+  const r = rng(hash(i.id));
+  const g = new THREE.Group();
+  g.position.set(i.pos[0], 0, i.pos[1]);
+  const seg = 9;
+  const geo = new THREE.CylinderGeometry(i.R * 0.9, i.R * 1.1, 4, seg, 1);
+  const jit = Array.from({ length: seg + 1 }, () => 0.85 + r() * 0.3);
+  jit[seg] = jit[0];
+  const pa = geo.attributes.position;
+  for (let v = 0; v < pa.count; v++) {
+    const x = pa.getX(v), z = pa.getZ(v);
+    if (x === 0 && z === 0) continue;
+    const a = Math.atan2(z, x), k = Math.round(((a + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2 / seg)) % seg;
+    pa.setX(v, x * jit[k]); pa.setZ(v, z * jit[k]);
+  }
+  geo.computeVertexNormals();
+  const rock = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x8a8170, roughness: 1, flatShading: true }));
+  rock.position.y = -0.5;
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(i.R * 0.78, i.R * 0.86, 0.6, seg), new THREE.MeshStandardMaterial({ color: 0x4f5f46, roughness: 1, flatShading: true }));
+  top.position.y = 1.65; top.rotation.y = r() * 3;
+  g.add(rock, top);
+  rock.userData = top.userData = { kind: 'island', island: i };
+  pickables.push(rock, top);
+
+  const posts = [...i.posts].sort((a, b) => a.num.localeCompare(b.num));
+  const ring = i.R * (i.works.length ? 0.62 : 0.5);
+  posts.forEach((p, n) => {
+    const a = (n / posts.length) * Math.PI * 2 + 0.3;
+    const h = 1.6 + r() * 1.2;
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.9, h, 0.45), stoneMat);
+    s.position.set(Math.cos(a) * ring, 1.95 + h / 2, Math.sin(a) * ring);
+    s.lookAt(0, s.position.y, 0);
+    s.rotation.z = (r() - 0.5) * 0.12;
+    s.userData = { kind: 'post', post: p, island: i };
+    p.mesh = s;
+    g.add(s); pickables.push(s);
+  });
+
+  i.works.forEach((w, n) => {
+    const holder = new THREE.Group();
+    holder.position.set(n * 6, 2, 0);
+    const hit = new THREE.Mesh(new THREE.SphereGeometry(6, 12, 8), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.y = 3;
+    hit.userData = { kind: 'work', work: w, island: i };
+    holder.add(hit); pickables.push(hit);
+    g.add(holder);
+    w.holder = holder;
+    const fallback = () => {
+      const t = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.2, 8, 6), new THREE.MeshStandardMaterial({ color: 0x241a05, emissive: 0xf2c14e, emissiveIntensity: 1.4, flatShading: true }));
+      t.position.y = 4; holder.add(t);
+    };
+    if (w.preview) {
+      import(`./works/${w.id}/preview.js`).then((m) => {
+        const p = m.create(THREE);
+        holder.add(p.object);
+        previews.push(p);
+      }).catch((e) => { console.warn('預覽載入失敗', w.id, e); fallback(); });
+    } else fallback();
+  });
+
+  const el = document.createElement('div');
+  el.className = 'isl' + (i.works.length ? ' live' : '');
+  const nm = document.createElement('span'); nm.textContent = i.name;
+  const sm = document.createElement('small');
+  sm.textContent = `${i.posts.length} 篇文字` + (i.works.length ? ` · ${i.works.length} 件 3D` : '');
+  el.append(nm, sm);
+  el.addEventListener('click', () => focusIsland(i));
+  const lab = new CSS2DObject(el);
+  lab.position.set(0, i.works.length ? 16 : 8, 0);
+  g.add(lab);
+  scene.add(g);
+  i.group = g;
+}
+
+// ── 卡片與目錄 ────────────────────────────────────────────
+const card = $('card');
+let selected = null;
+function h(tag, props = {}, ...kids) { const e = document.createElement(tag); Object.assign(e, props); e.append(...kids); return e; }
+function postLink(p) { return h('li', {}, h('a', { href: p.url }, h('span', {}, p.num), p.title)); }
+function workOf(p) { return WORKS.find((w) => w.posts.includes(p.num)); }
+
+function setSelected(mesh) {
+  if (selected) selected.material = stoneMat;
+  selected = mesh && mesh.userData.kind === 'post' ? mesh : null;
+  if (selected) selected.material = stoneSel;
+}
+function showCard(kind, data, island) {
+  card.replaceChildren();
+  const x = h('button', { className: 'x', textContent: '關閉', onclick: closeCard });
+  if (kind === 'island') {
+    card.append(x, h('div', { className: 'tag', textContent: `島 · ${data.posts.length} 篇文字` }), h('h2', { textContent: data.name }));
+    if (data.works.length) {
+      const acts = h('div', { className: 'acts' });
+      data.works.forEach((w) => acts.append(h('a', { className: 'btn primary', href: `works/${w.id}/`, textContent: `進入〈${w.title}〉` })));
+      card.append(acts);
+    }
+    const ul = h('ul');
+    [...data.posts].sort((a, b) => a.num.localeCompare(b.num)).forEach((p) => ul.append(postLink(p)));
+    card.append(ul);
+  } else if (kind === 'post') {
+    const w = workOf(data);
+    card.append(x, h('div', { className: 'tag', textContent: `${island.name} · ${data.number} · ${data.date}` }), h('h2', { textContent: data.title }));
+    const acts = h('div', { className: 'acts' });
+    if (w) acts.append(h('a', { className: 'btn primary', href: `works/${w.id}/`, textContent: `進入〈${w.title}〉` }));
+    acts.append(h('a', { className: 'btn', href: data.url, textContent: '閱讀文字' }));
+    card.append(acts);
+    if (!w) card.append(h('p', { textContent: '這篇還只有文字，尚未長成 3D。', style: 'color:var(--mute);font-size:13px;margin:8px 0 0' }));
+  } else {
+    card.append(x, h('div', { className: 'tag', textContent: `${island.name} · 3D 作品` }), h('h2', { textContent: data.title }));
+    card.append(h('div', { className: 'acts' }, h('a', { className: 'btn primary', href: `works/${data.id}/`, textContent: '進入作品' })));
+    const ul = h('ul');
+    (data.postObjs || []).forEach((p) => ul.append(postLink(p)));
+    if (data.postObjs && data.postObjs.length) card.append(h('div', { className: 'tag', textContent: '對應的文字', style: 'margin-top:10px' }), ul);
+  }
+  card.hidden = false;
+}
+function closeCard() { card.hidden = true; setSelected(null); }
+
+const dir = $('dir'), dirBtn = $('dirBtn');
+function buildDir() {
+  dir.replaceChildren();
+  islands.forEach((i) => {
+    const b = h('button', { className: i.works.length ? 'live' : '' }, i.name, h('span', { textContent: i.works.length ? `${i.posts.length} 篇 · 3D` : `${i.posts.length} 篇` }));
+    b.onclick = () => { focusIsland(i); if (innerWidth < 600) toggleDir(false); };
+    dir.append(b);
+  });
+}
+function toggleDir(v) { dir.hidden = !v; dirBtn.setAttribute('aria-pressed', v); }
+dirBtn.onclick = () => toggleDir(dir.hidden);
+
+// ── 鏡頭飛行 ──────────────────────────────────────────────
+let fly = null;
+function flyTo(target, dist) {
+  if (innerWidth < 600) { dist *= 1.5; target = target.clone(); target.y -= dist * 0.3; }
+  const dirV = camera.position.clone().sub(controls.target).normalize();
+  if (dirV.y < 0.35) { dirV.y = 0.45; dirV.normalize(); }
+  const pos = target.clone().add(dirV.multiplyScalar(dist));
+  fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: target.clone(), k: reduce ? 1 : 0 };
+}
+controls.addEventListener('start', () => { fly = null; });
+function focusIsland(i, open = true) {
+  flyTo(new THREE.Vector3(i.pos[0], 3, i.pos[1]), i.R * 3.2 + 20);
+  if (open) { setSelected(null); showCard('island', i); }
+  history.replaceState(null, '', '#' + i.id);
+}
+function focusWork(w, i) {
+  flyTo(new THREE.Vector3(i.pos[0] + w.holder.position.x, 5, i.pos[1]), 34);
+  setSelected(null); showCard('work', w, i);
+  history.replaceState(null, '', '#' + w.id);
+}
+$('home').onclick = () => { fly = { p0: camera.position.clone(), t0: controls.target.clone(), p1: homePos(), t1: HOME.target.clone(), k: reduce ? 1 : 0 }; closeCard(); history.replaceState(null, '', location.pathname); };
+
+// ── 點選 ──────────────────────────────────────────────────
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let down = null;
+canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+canvas.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  const rc = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(pickables, false)[0];
+  if (!hit) { closeCard(); return; }
+  const u = hit.object.userData;
+  if (u.kind === 'post') { setSelected(hit.object); showCard('post', u.post, u.island); }
+  else if (u.kind === 'work') focusWork(u.work, u.island);
+  else focusIsland(u.island);
+});
+
+// ── 世界時間（全站共用，作品頁也能讀 localStorage 的 world.time）──
+const slider = $('time'), clock = $('clock'), nowBtn = $('now');
+let live = store.get('world.live') !== '0';
+let worldTime = parseFloat(store.get('world.time'));
+const realHour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
+if (live || !isFinite(worldTime)) worldTime = realHour();
+function syncUI() {
+  slider.value = worldTime.toFixed(2);
+  const m = Math.floor(worldTime * 60) % 1440;
+  clock.textContent = `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  nowBtn.setAttribute('aria-pressed', live);
+}
+slider.oninput = () => { live = false; worldTime = +slider.value; store.set('world.live', '0'); store.set('world.time', worldTime); syncUI(); };
+nowBtn.onclick = () => { live = true; store.set('world.live', '1'); worldTime = realHour(); syncUI(); };
+syncUI();
+
+function applyTime(t) {
+  const a = ((t - 6) / 24) * Math.PI * 2;
+  const sun = new THREE.Vector3(Math.cos(a), Math.sin(a), -0.35).normalize();
+  U.uSun.value.copy(sun);
+  const day = ss(-0.18, 0.22, sun.y), dusk = Math.exp(-(sun.y * sun.y) / 0.03);
+  U.uDay.value = day; U.uDusk.value = dusk;
+  sunLight.position.copy(sun).multiplyScalar(200);
+  sunLight.intensity = 0.05 + 1.6 * day;
+  sunLight.color.setRGB(1, 0.75 + 0.25 * day * (1 - dusk), 0.55 + 0.45 * day * (1 - dusk));
+  hemi.intensity = 0.55 + 0.35 * day;
+  hemi.color.setRGB(0.45 + 0.3 * day, 0.55 + 0.27 * day, 0.85);
+  stoneMat.emissiveIntensity = 0.06 + 0.55 * (1 - day);
+  return day;
+}
+
+// ── 啟動 ──────────────────────────────────────────────────
+function resize() {
+  const w = innerWidth, hgt = innerHeight;
+  renderer.setSize(w, hgt, false); labels.setSize(w, hgt);
+  camera.aspect = w / hgt; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+const posts = await loadPosts();
+islands = groupIslands(posts);
+islands.forEach(buildIsland);
+buildDir();
+
+const tag = decodeURIComponent(location.hash.slice(1));
+if (tag) {
+  const i = islands.find((x) => x.id === tag);
+  const w = WORKS.find((x) => x.id === tag);
+  if (w && w.holder) { const wi = islands.find((x) => x.works.includes(w)); camera.position.set(wi.pos[0] + 40, 30, wi.pos[1] + 50); controls.target.set(wi.pos[0], 4, wi.pos[1]); focusWork(w, wi); }
+  else if (i) focusIsland(i);
+}
+
+const clk = new THREE.Clock();
+let first = true, tick = 0;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clk.getDelta(), 0.05);
+  if (live && (tick++ % 60 === 0)) { worldTime = realHour(); syncUI(); }
+  const day = applyTime(worldTime);
+  U.uTime.value += dt;
+  const pointScale = renderer.getDrawingBufferSize(new THREE.Vector2()).y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  const ctx = { time: worldTime, day, dusk: U.uDusk.value, sun: U.uSun.value, pointScale, reduce };
+  for (const p of previews) p.update && p.update(dt, ctx);
+  if (fly) {
+    fly.k = Math.min(1, fly.k + dt / 1.2);
+    const e = ss(0, 1, fly.k);
+    camera.position.lerpVectors(fly.p0, fly.p1, e);
+    controls.target.lerpVectors(fly.t0, fly.t1, e);
+    if (fly.k >= 1) fly = null;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+  labels.render(scene, camera);
+  if (first) { first = false; window.__ok = true; msg.style.display = 'none'; }
+});
