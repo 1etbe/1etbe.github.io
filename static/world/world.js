@@ -41,7 +41,10 @@ function groupIslands(posts) {
   const mk = (s) => ({ id: s.id, name: s.name, pos: s.pos, posts: [], works: [] });
   for (const s of SERIES) isl.set(s.id, mk(s));
   isl.set(MISC.id, mk(MISC));
+  // 已經長成「活在世界裡的作品」（有 at）的文章，不再當石碑；它們住在作品裡
+  const claimed = new Set(WORKS.filter((w) => w.at).flatMap((w) => w.posts));
   for (const p of posts) {
+    if (claimed.has(p.num)) continue;
     const s = SERIES.find((s) => s.match.some((m) => p.title.startsWith(m)));
     isl.get(s ? s.id : MISC.id).posts.push(p);
   }
@@ -50,7 +53,7 @@ function groupIslands(posts) {
     i.works.push(w); w.island = i;
     w.postObjs = posts.filter((p) => w.posts.includes(p.num));
   }
-  const list = [...isl.values()].filter((i) => i.posts.length || i.works.length);
+  const list = [...isl.values()].filter((i) => i.posts.length || i.works.some((w) => !w.at));
   let k = 0;
   for (const i of list) if (!i.pos) { const a = k * 2.4; i.pos = [Math.cos(a) * (120 + k * 25), Math.sin(a) * (120 + k * 25)]; k++; }
   for (const i of list) i.R = 8 + 2.2 * Math.sqrt(Math.max(1, i.posts.length)) + (i.works.some((w) => !w.at) ? 4 : 0);
@@ -203,7 +206,7 @@ function buildIsland(i) {
     else fallback();
   });
 
-  const lab = label(i.name, `${i.posts.length} 篇文字` + (i.works.length ? ` · ${i.works.length} 件 3D` : ''), i.works.length ? 'live' : '', () => focusIsland(i));
+  const lab = label(i.name, `${i.posts.length} 篇文字` + (onIsland.length ? ` · ${onIsland.length} 件 3D` : ''), onIsland.length ? 'live' : '', () => focusIsland(i));
   lab.position.set(0, onIsland.length ? 16 : 8, 0);
   g.add(lab);
   scene.add(g);
@@ -287,7 +290,7 @@ function buildDir() {
     dir.append(b);
   });
   islands.forEach((i) => {
-    const b = h('button', { className: i.works.length ? 'live' : '' }, i.name, h('span', { textContent: `${i.posts.length} 篇` }));
+    const b = h('button', { className: i.works.some((w) => !w.at) ? 'live' : '' }, i.name, h('span', { textContent: `${i.posts.length} 篇` }));
     b.onclick = () => { focusIsland(i); if (innerWidth < 600) toggleDir(false); };
     dir.append(b);
   });
