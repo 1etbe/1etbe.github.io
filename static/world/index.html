@@ -42,6 +42,7 @@ input[type=range]{width:160px;accent-color:var(--acc)}
 #dir button{width:100%;justify-content:space-between;margin:0 0 6px;background:transparent}
 #dir button span{color:var(--mute);font-size:13px}
 #dir button.live span{color:var(--acc)}
+body.bg .plate,body.bg .bar,body.bg #card,body.bg #dir,body.bg #labels,body.bg #msg{display:none!important}
 #msg{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mute);pointer-events:none}
 @media(max-width:600px){.plate{padding:10px 14px}.plate p{display:none}.bar{gap:6px;padding:6px;flex-wrap:nowrap}button,.rng,.btn{padding:0 10px;font-size:14px}.rng>span.lb{display:none}input[type=range]{width:84px}#card{top:auto;bottom:calc(max(12px,2.5vh) + 70px);right:max(10px,3vw);max-height:48vh}#dir{top:calc(max(14px,3vh) + 84px)}}
 </style>

@@ -1,0 +1,28 @@
+{{- /* 首頁背景：嵌入 /world/ 的「背景模式」。用的是同一份世界程式，世界改了這裡也會跟著變。
+       背景只能看不能點（pointer-events:none），文字前面墊一層半透明遮罩維持可讀性。 */ -}}
+{{- if .IsHome -}}
+<style>
+  html{background:#050812}
+  body.has-world-bg{background:transparent!important}
+  #world-bg{position:fixed;inset:0;width:100vw;height:100vh;border:0;z-index:-2;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
+  #world-bg.ready{opacity:1}
+  #world-bg-scrim{position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background:linear-gradient(180deg,rgba(5,8,18,.55) 0%,rgba(5,8,18,.35) 40%,rgba(5,8,18,.7) 100%)}
+  html:not(.dark) #world-bg-scrim{background:linear-gradient(180deg,rgba(250,250,250,.7) 0%,rgba(250,250,250,.5) 40%,rgba(250,250,250,.8) 100%)}
+</style>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    try {
+      var c = document.createElement('canvas');
+      if (!(c.getContext('webgl2') || c.getContext('webgl'))) return;   // 不支援 WebGL 就維持原本的首頁
+    } catch (e) { return; }
+    var f = document.createElement('iframe');
+    f.id = 'world-bg'; f.src = '/world/?bg=1'; f.title = '1etbe 的世界（背景）';
+    f.setAttribute('aria-hidden', 'true'); f.setAttribute('tabindex', '-1');
+    f.addEventListener('load', function () { setTimeout(function () { f.classList.add('ready'); }, 600); });
+    var s = document.createElement('div'); s.id = 'world-bg-scrim';
+    document.body.classList.add('has-world-bg');
+    document.body.prepend(s); document.body.prepend(f);
+  });
+</script>
+{{- end -}}

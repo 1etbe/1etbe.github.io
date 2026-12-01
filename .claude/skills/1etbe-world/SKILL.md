@@ -62,6 +62,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 - **鍵盤**：目前沒有鍵盤移動（保留給之後的角色）；滑鼠：左鍵轉、右鍵平移、滾輪縮放。
 - **手機**：版面最多兩欄、按鈕 ≥44px、卡片在下方；`flyTo` 在窄螢幕會拉遠並把目標往上挪。
 - **自動解析度**：`quality` 0.55–1，每 2 秒依平均幀時間調整；`applyPR()` 統一設定（輕量模式固定 1）。
+- **背景模式 `?bg=1`**：首頁用 iframe 嵌入 `/world/?bg=1` 當背景（`layouts/partials/extend-head-uncached.html`，只在首頁；不支援 WebGL 就不加）。背景模式下：`body.bg` 隱藏所有介面、`controls.enabled=false`、鏡頭以 0.12 速度自動環繞（減少動態時不轉）、不讀網址 hash、不畫島名標籤、解析度再乘 0.8（窄螢幕 0.6）。iframe 是 `pointer-events:none`，前面有一層半透明遮罩（深色／淺色模式各一）。世界的任何改動首頁背景都會自動跟著變。
 
 ## 颱風（works/typhoon/）
 
@@ -83,7 +84,7 @@ cd /tmp/pub && python3 -m http.server 8765   # 背景程式在回合結束後會
 
 用 puppeteer-core + `/usr/bin/google-chrome`，參數 `--use-angle=swiftshader --enable-unsafe-swiftshader`，等 8–10 秒再截圖。
 可用 `window.__worldInfo()` 看每幀畫出的 points／lines／calls 與目前解析度。
-測試項目：全景、點島與卡片、`#typhoon` 卡片、進入／配樂／Esc 離開、颱風獨立頁、手機尺寸（390×844）。
+測試項目：全景、點島與卡片、`#typhoon` 卡片、進入／配樂／Esc 離開、颱風獨立頁、手機尺寸（390×844）、首頁背景（`/`，等 12 秒，iframe 要有 `ready` class）。
 截圖用 `SendUserFile` 給網站主人看。
 
 ## 已知限制與歷史
