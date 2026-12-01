@@ -32,6 +32,8 @@ export const MISC = { id: 'misc', name: '散篇', pos: [0, 100] };
 //   posts   這件作品對應的文章編號（number 的前四碼）
 //   at      [x, z]：作品直接活在世界的這個位置（需要 works/<id>/work.js），
 //           點一下就能在世界裡原地進入
+//   onIsland 作品住在自己系列的島上（需要 works/<id>/work.js），點一下能原地進入；
+//           scale 縮放、angle 方向（度）、clear 這個半寬內不放石碑（例如路）
 //   preview 不寫 at 的小作品：放在島中央的小模型（works/<id>/preview.js），
 //           點進去會開作品自己的頁面；兩個都沒有就顯示一座發光的塔
 export const WORKS = [
@@ -47,7 +49,10 @@ export const WORKS = [
     title: '路邊的交叉鐵柵欄',
     series: 'misc',
     posts: ['0004'],
-    at: [150, 20],
+    onIsland: true,   // 住在散篇島上，像一條橫貫島的路
+    scale: 0.55,      // 縮小到島上的尺寸
+    angle: 20,        // 路的方向（度）
+    clear: 3.2,       // 路兩側這個寬度內不放石碑
   },
 ];
 

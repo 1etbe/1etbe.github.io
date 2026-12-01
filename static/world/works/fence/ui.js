@@ -1,7 +1,7 @@
 // 路邊的交叉鐵柵欄 · 介面（標題、控制列、原文面板、摸柵欄、聲音）
 //   const ui = mountUI({ core, THREE, camera, controls, center, host: 'page' | 'world', onExit });
 //   每幀 ui.update(dt, info)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
-import { SIDE, AIM, FRONT, fit } from './core.js?v=__BUILD__';
+import { AIM, fit } from './core.js?v=__BUILD__';
 import { createSound } from './sound.js?v=__BUILD__';
 
 const CSS = `
@@ -27,6 +27,18 @@ const CSS = `
 .fe a.orig{display:inline-block;margin:4px 0 0;color:var(--acc);font-size:13px}
 .fe .fe-tab{position:absolute;left:-44px;top:50%;transform:translateY(-50%);width:44px;min-height:120px;padding:14px 0;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);writing-mode:vertical-rl;letter-spacing:.25em;display:flex;align-items:center;justify-content:center}
 .fe .fe-tab[aria-expanded=true]{color:var(--acc)}
+/* 配樂：文字分頁下方的小音符；播放器放在文字面板最上方 */
+.fe .fe-mic{position:absolute;left:-44px;top:calc(50% + 68px);width:44px;height:48px;min-height:48px;display:grid;place-items:center;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);color:var(--acc);padding:0}
+.fe .fe-mic[aria-pressed=true]{background:var(--acc);color:#241a05}
+.fe .fe-mic svg{width:20px;height:20px}
+.fe .fe-pcard{margin:16px 16px 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.fe .fe-pcard[hidden]{display:none}
+.fe .plrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-bottom:6px}
+.fe .plx{min-height:36px;padding:0 10px;font-size:13px}
+.fe .pl{display:block;width:100%;aspect-ratio:16/9;min-height:180px;border:0;border-radius:10px}
+.fe .plalt{display:block;margin:6px 0 0;font-size:12px;color:var(--mute)}
+.fe .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer}
+.fe .song svg{width:14px;height:14px}
 @media(max-width:600px){.fe .fe-plate p{display:none}.fe .fe-bar{gap:6px;padding:6px}.fe button{padding:0 10px;font-size:14px}}
 @media(prefers-reduced-motion:reduce){.fe .fe-story,.fe .st{transition:none}}
 `;
@@ -41,17 +53,19 @@ const STANZAS = [
   '瀝青混著路邊機車排氣的味道\n風吹過羽化後的柵欄\n發出微微的沙沙聲\n又有晃動的嘎啦聲',
 ];
 const NUM = '0004';
+// 配樂
+const SONG = { id: 'QqZAedwzxSs', url: 'https://music.youtube.com/watch?v=QqZAedwzxSs', name: 'Hello again - liana flores' };
+const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.4L9 8.9z"/></svg>';
 let origUrl = null, origLoaded = null;
 
 export function mountUI({ core, THREE, camera, controls, center, host = 'page', onExit }) {
   if (!document.getElementById('fe-css')) { const s = document.createElement('style'); s.id = 'fe-css'; s.textContent = CSS; document.head.append(s); }
-  const C = center || new THREE.Vector3();
   const reduce = core.reduce;
   const root = document.createElement('div');
   root.className = 'fe';
   root.innerHTML = `
 <div class="fe-plate"><h1>路邊的交叉鐵柵欄</h1><p>${NUM} · writing<br>柵欄長好之後，按住一條鐵線慢慢滑過去。</p><span class="fe-lv" aria-live="polite"></span>${host === 'world' ? '<button class="fe-back" type="button">← 回到世界</button>' : '<a class="fe-back" href="../../#fence">← 回到世界</a>'}</div>
-<aside class="fe-story" aria-label="原文"><button class="fe-tab" aria-expanded="false">文字</button><div class="fe-inner"><div class="fe-tag">${NUM} · writing</div><h2>路邊的交叉鐵柵欄</h2><div class="fe-body"></div></div></aside>
+<aside class="fe-story" aria-label="原文"><button class="fe-tab" aria-expanded="false">文字</button><button class="fe-mic" aria-pressed="false" title="${SONG.name}" aria-label="播放 ${SONG.name}">${NOTE}</button><div class="fe-pcard" hidden></div><div class="fe-inner"><div class="fe-tag">${NUM} · writing</div><h2>路邊的交叉鐵柵欄</h2><button class="song" type="button">${NOTE}《${SONG.name}》</button><div class="fe-body"></div></div></aside>
 <div class="fe-bar" role="toolbar" aria-label="柵欄控制">
 <button class="b-grow">重新生長</button><button class="b-fast" aria-pressed="false">快轉</button><button class="b-snd" aria-pressed="true">聲音</button><button class="b-top" aria-pressed="false">正面</button><button class="b-spin" aria-pressed="false">自動環繞</button>
 </div>`;
@@ -71,6 +85,21 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   snd.start();                                   // 從點擊進來時就能出聲；不行的話，第一次按下畫面時再開
   const sndBtn = q('.b-snd');
   sndBtn.onclick = () => { const v = !snd.on; snd.setOn(v); sndBtn.setAttribute('aria-pressed', v); };
+
+  // ── 配樂（YouTube 嵌入，和颱風同一種做法）──
+  const mic = q('.fe-mic'), pcard = q('.fe-pcard');
+  function stopPlay() { pcard.replaceChildren(); pcard.hidden = true; mic.setAttribute('aria-pressed', 'false'); }
+  function play() {
+    const f = document.createElement('iframe'); f.className = 'pl'; f.title = SONG.name; f.allowFullscreen = true;
+    f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.src = `https://www.youtube-nocookie.com/embed/${SONG.id}?autoplay=1&rel=0`;
+    const row = document.createElement('div'); row.className = 'plrow'; const cap = document.createElement('span'); cap.textContent = '正在播放：' + SONG.name;
+    const x = document.createElement('button'); x.className = 'plx'; x.textContent = '關閉'; x.onclick = stopPlay; row.append(cap, x);
+    const alt = document.createElement('a'); alt.className = 'plalt'; alt.href = SONG.url; alt.target = '_blank'; alt.rel = 'noopener'; alt.textContent = '播放器沒出現？在 YouTube Music 開啟';
+    pcard.replaceChildren(row, f, alt); pcard.hidden = false; mic.setAttribute('aria-pressed', 'true');
+    if (!open) setOpen(true);
+  }
+  mic.onclick = () => (pcard.hidden ? play() : stopPlay());
+  q('.song').onclick = () => (pcard.hidden ? play() : null);
 
   // ── 文字面板（打開時把畫面中心往左挪）──
   let open = false, offT = 0, offC = 0, cur = -1;
@@ -92,11 +121,10 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   q('.b-grow').onclick = () => { core.regrow(); touched = false; };
   const fast = q('.b-fast');
   fast.onclick = () => { const v = core.state.speed === 1; core.state.speed = v ? 5 : 1; fast.setAttribute('aria-pressed', v); };
-  const V = (a) => new THREE.Vector3(...a).add(C);
   const tp = q('.b-top');
   tp.onclick = () => {
     const on = tp.getAttribute('aria-pressed') !== 'true'; tp.setAttribute('aria-pressed', on);
-    camera.position.copy(V(fit(on ? FRONT : SIDE))); controls.target.copy(V(AIM)); controls.update();
+    camera.position.copy(core.toWorld(fit(on ? core.views.front : core.views.side))); controls.target.copy(core.toWorld(AIM)); controls.update();
   };
   const sp = q('.b-spin');
   controls.autoRotate = false; controls.autoRotateSpeed = 0.3;
@@ -115,7 +143,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
     const local = core.group.worldToLocal(hit.point.clone());
     const [x, y] = core.toFence(local);
     const near = core.nearBar(x, y);
-    const tol = Math.max(0.16, camera.position.distanceTo(hit.point) * 0.012);
+    const tol = Math.max(0.16, camera.position.distanceTo(hit.point) * 0.012 / core.scale);   // 柵欄座標
     return { local, near: near && near.d < tol ? near : null };
   }
   function onDown(e) {
@@ -152,7 +180,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   const panOf = (local) => {
     core.group.localToWorld(tmp.copy(local)).sub(camera.position);
     camRight.setFromMatrixColumn(camera.matrixWorld, 0);
-    const d = tmp.length(); return { pan: camRight.dot(tmp) / Math.max(4, d), far: Math.min(1, 14 / Math.max(6, d)) };
+    const d = tmp.length() / core.scale; return { pan: camRight.dot(tmp) / core.scale / Math.max(4, d), far: Math.min(1, 14 / Math.max(6, d)) };
   };
   let hissLv = 0;
 

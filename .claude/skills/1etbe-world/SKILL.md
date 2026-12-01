@@ -5,7 +5,7 @@ description: 1etbe.com 的 /world/ 3D 世界：島嶼與石碑、活在世界裡
 
 # 1etbe 世界（static/world/）
 
-一片海上的群島。島＝一個系列，石碑＝一篇 writing 文章（自動讀取），活在海上的是 3D 作品（目前：颱風誕生、路邊的交叉鐵柵欄）。
+一片海上的群島。島＝一個系列，石碑＝一篇 writing 文章（自動讀取），活在世界裡的是 3D 作品（海上：颱風誕生；散篇島上：路邊的交叉鐵柵欄）。
 Three.js 0.170.0（jsdelivr importmap）、純 ES modules、沒有打包工具。
 
 ## 檔案
@@ -25,7 +25,9 @@ Three.js 0.170.0（jsdelivr importmap）、純 ES modules、沒有打包工具�
 3. 標題以 `SERIES[].match` 任一字串開頭 → 那座島；否則 → 散篇。
 4. 列在「有 `at` 的作品」`posts` 裡的文章不當石碑（「搬進」作品）；沒有文章也沒有島上作品的島不建。
 
-## 作品的兩種放法
+## 作品的三種放法
+
+（A 和 A′ 都用 `work.js`，都能原地進入；`world.js` 用 `inWorld(w)` = `w.at || w.onIsland` 判斷。）
 
 ### A. 活在世界裡（`config.js` 寫 `at: [x, z]`）——例如颱風
 
@@ -62,7 +64,14 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 - **LOD 規則**：用 `ctx.dist` 決定細節（颱風：<260 → 1、<600 → 0.3、<1100 → 0.1、更遠 → 0 只留海面）；`!ctx.inView` 時跳過昂貴的更新；進入後一律完整。粒子作品給 geometry 手動 `boundingSphere` 並開 `frustumCulled`。
 - **建議結構**（颱風的做法）：`core.js`（本體，不碰 DOM）＋ `ui.js`（介面）＋ `work.js`（世界接頭）＋ `index.html`（獨立頁，同一份 core/ui）。
 
-### B. 放在島上（不寫 `at`）
+### A′. 住在系列的島上、可以原地進入（`config.js` 寫 `onIsland: true`）——例如柵欄
+
+- config 另外可寫 `scale`（縮放）、`angle`（方向，度）、`clear`（這個半寬內不放石碑，給路用）。
+- `mount(THREE, world)` 會多收到 `world.island = { R, top, scale, angle }`（`top` 是島頂草地高度 `ISLAND_TOP` = 1.95）。作品自己縮放、決定高度；世界把它放到島中心、轉到 `angle`，`w.center` 就是作品物件的位置。
+- 不挖海洞、不掛自己的名牌（島的名牌顯示「· N 件 3D」，點島的卡片有進入按鈕）。島上的石碑排在 `clear` 帶的兩側。
+- `view` 用 getter 在進入時算，把作品座標換成相對 `w.center` 的世界座標（見 `fence/work.js` 的 `rel()`）。
+
+### B. 放在島上的小模型（不寫 `at`、不寫 `onIsland`）
 
 島中央放 `works/<id>/preview.js`（`export function create(THREE) { return { object, update(dt, ctx) } }`），點進去開 `works/<id>/index.html`；沒有 preview 就是一座發光的塔。作品頁要有 `<a href="../../#<id>">← 回到世界</a>`。
 
@@ -83,8 +92,10 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 
 ## 路邊的交叉鐵柵欄（works/fence/）
 
-- 對應文章 0004（散篇，`series: 'misc'`），`at: [150, 20]`。一塊漂在海上的瀝青，`seaHole: 0`。
-- `core.js`：瀝青（canvas 生成的紋理）、鐵條（兩族 45° 斜線 x−y=c、x+y=c，間距 S=2.5、高 H=5、長 FL=30；到頂端繞著對方捲一圈半）、交會火花、機車排氣、風。全部鐵條合成一個網格，生長用 shader 的 `uG`（生長時鐘）裁切，新長的部分白亮、`AGE` 秒後暗成灰。
+- 對應文章 0004（散篇，`series: 'misc'`），`onIsland: true, scale: 0.55, angle: 20, clear: 3.2`：一條橫貫散篇島的破爛柏油路。路長依島的大小（`2 × 0.74R / scale`）。
+- 路面是格網：`m(x, z)` = 離路緣的距離（加上咬缺和坑洞），邊緣格點往下沉進土裡；底下一層土（`SOIL`）比島的草地高一點點。裂縫、碎石、小草、咸豐草（白花瓣黃花心）都是程式產生的，草會隨風擺。獨立頁用 `ground: true` 墊一塊和島一樣的土丘。
+- 配樂：Hello again - liana flores（YouTube 嵌入，和颱風同一種做法），文字分頁下方的音符按鈕。
+- `core.js`：路（見上）、鐵條（兩族 45° 斜線 x−y=c、x+y=c，間距 S=2.5、高 H=5、長 FL=30；到頂端繞著對方捲一圈半）、交會火花、機車排氣、風。全部鐵條合成一個網格，生長用 shader 的 `uG`（生長時鐘）裁切，新長的部分白亮、`AGE` 秒後暗成灰。
 - 交會事件（`events`）＝兩根鐵條相交、第二根抵達的時刻；頂端的交會是大的一聲。`update()` 回傳這一幀發生的事件，聲音由 `ui.js` 播。
 - `sound.js`：Web Audio 即時合成（鏗、嘶嘶、沙沙、嘎啦、機車經過），沒有音檔。
 - `ui.js`：原文六段（照搬 0004，不可改寫），依生長進度亮起對應的一段；在鐵線上按住拖曳是「摸」（會暫停 OrbitControls），按在空白處才轉視角。

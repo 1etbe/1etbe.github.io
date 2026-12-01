@@ -1,4 +1,4 @@
-// 路邊的交叉鐵柵欄 · 核心（瀝青、柵欄、交會的火花、機車排氣、風）
+// 路邊的交叉鐵柵欄 · 核心（破爛的柏油路、土、小草與咸豐草、柵欄、交會的火花、機車排氣、風）
 // 不碰 DOM、不出聲音、不管相機，所以獨立頁和世界都能用同一份。
 //
 //   const fe = createFence(THREE, { grown, shared });
@@ -6,6 +6,7 @@
 //   info = { fired: [交會事件], pass: 機車經過?, rattle: 柵欄晃動?, gust: 風 0–1, progress: 0–1, settled: 已硬化? }
 //
 // grown ：一開始就已經長好（世界裡的預設，遠遠看到的是長好的柵欄）
+// scale ：整件作品的縮放（放在島上時用）；roadLength：路長（柵欄座標）；ground：底下墊一塊土丘（獨立頁用）
 // shared：要和宿主共用的 uniforms（例如世界的 uDay）
 //
 // 柵欄在自己的座標裡：沿 x 展開，長 FL、高 H，站在 z = ZF、瀝青面 y = Y0 上。
@@ -13,10 +14,13 @@
 // 生長由 uG（生長時鐘，秒）決定：鐵條在 start 秒開始長，每秒長 V。
 
 export const SIDE = [7, 5, 22], AIM = [0, 3.2, -2], FRONT = [0, 4.2, 28];
+// 在島上時，鏡頭從石碑上方往下看，才不會被石碑擋住
+export const ISLAND_SIDE = [8, 14, 22], ISLAND_FRONT = [0, 13, 25];
 // 直式螢幕（手機）：改從柵欄的一端斜看，讓整排往畫面深處延伸，再稍微拉遠
 export function fit(v, aspect = innerWidth / innerHeight) {
   if (aspect >= 1) return v;
   if (v === SIDE) v = [17, 5.5, 12];
+  else if (v === ISLAND_SIDE) v = [18, 12, 13];
   const k = Math.min(1.8, 0.8 / Math.max(aspect, 0.4));
   return [AIM[0] + (v[0] - AIM[0]) * k, AIM[1] + (v[1] - AIM[1]) * k, AIM[2] + (v[2] - AIM[2]) * k];
 }
@@ -30,7 +34,7 @@ export function createFence(THREE, opts = {}) {
   const U = {
     uG: { value: 0 }, uV: { value: V }, uAge: { value: AGE }, uTime: { value: 0 }, uWind: { value: 0 },
     uTouchP: { value: new THREE.Vector3(0, -99, 0) }, uTouchA: { value: 0 }, uRing: { value: new THREE.Vector4(0, -99, 0, 99) },
-    uScale: { value: 500 }, uPass: { value: 99 }, uDir: { value: 1 }, uDay: { value: 1 },
+    uScale: { value: 500 }, uSize: { value: 1 }, uPass: { value: 99 }, uDir: { value: 1 }, uDay: { value: 1 },
     ...(opts.shared || {}),
   };
 
@@ -107,50 +111,216 @@ export function createFence(THREE, opts = {}) {
   const disposables = [];
   const track = (o) => { disposables.push(o); return o; };
 
-  // 瀝青：一塊邊緣碎裂、漂在海上的路面
+  // ── 路：一條破爛、邊緣不整齊、半埋進土裡的柏油路 ─────────────────
+  // L：路長（在島上時由島的大小決定）、W：路寬。路面是一張格網：
+  //   m(x, z) = 離路緣多遠（>0 在路上）。邊緣與坑洞附近的格點往下沉，沉到土裡；m < 0 的三角形不畫。
+  const RR = mulberry(77);
+  const hash1 = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+  const nz1 = (x, sd) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return hash1(i + sd * 57.3) * (1 - u) + hash1(i + 1 + sd * 57.3) * u; };
+  const fbm1 = (x, sd) => nz1(x, sd) * 0.55 + nz1(x * 2.3, sd + 1) * 0.3 + nz1(x * 5.7, sd + 2) * 0.15;
+  const h2 = (x, y) => hash1(x * 157.31 + y * 113.97);
+  const nz2 = (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v; };
+  const L = Math.max(FL + 6, opts.roadLength || FL + 8), W = 9;
+  const hw = (x) => W / 2 + (fbm1(x * 0.32 + 4, 1) - 0.5) * 2.4;            // 每個 x 的路半寬（忽寬忽窄）
+  const hl = (z) => L / 2 + (fbm1(z * 0.5 + 9, 3) - 0.5) * 4.5;            // 兩端參差
+  const holeN = (x, z) => nz2(x * 0.3 + 20, z * 0.3 + 5) * 0.75 + nz2(x * 0.9, z * 0.9) * 0.25;
+  function m(x, z) {
+    let v = Math.min(hw(x) - Math.abs(z), hl(z) - Math.abs(x));
+    // 邊緣再咬掉幾口
+    v -= Math.max(0, nz2(x * 0.55 + 3, z * 0.55 + 8) - 0.62) * 9;
+    // 坑洞（柵欄腳下不挖，鐵條才有地方長）
+    if (Math.abs(z - ZF) > 1.3) v = Math.min(v, (0.66 - holeN(x, z)) * 7);
+    return v;
+  }
+  const ySurf = (x, z, mm = m(x, z)) => Y0 - 0.42 * ss(0.9, -0.1, mm) + (nz2(x * 1.3, z * 1.3) - 0.5) * 0.05;
+  const SOIL = Y0 - 0.14;                                                   // 土面（比路面低一點；島的草地再低一點）
+  const mSoil = (x, z) => Math.min(hw(x) + 1.1 + (fbm1(x * 0.7 + 30, 5) - 0.5) * 1.4 - Math.abs(z), hl(z) + 1.8 - Math.abs(x));
+  const ySoil = (x, z, ms = mSoil(x, z)) => SOIL - 0.16 * ss(0.7, -0.05, ms) + (nz2(x * 0.8 + 50, z * 0.8) - 0.5) * 0.06;
+
   function asphaltTexture() {
     const c = document.createElement('canvas'); c.width = c.height = 512;
     const g = c.getContext('2d'), r = mulberry(4);
-    g.fillStyle = '#2b2c2f'; g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 14000; i++) {
-      const v = 22 + Math.floor(r() * r() * 120), s = 0.6 + r() * 2;
-      g.fillStyle = `rgb(${v},${v},${v + 3})`; g.fillRect(r() * 512, r() * 512, s, s);
+    g.fillStyle = '#3a3b3e'; g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 16000; i++) { const v = 28 + Math.floor(r() * r() * 120), s = 0.6 + r() * 2.2; g.fillStyle = `rgb(${v},${v},${v + 3})`; g.fillRect(r() * 512, r() * 512, s, s); }
+    for (let i = 0; i < 900; i++) {   // 露出來的碎石
+      const v = 110 + Math.floor(r() * 90), s = 1.5 + r() * 3.5; g.fillStyle = `rgb(${v},${v - 3},${v - 8})`;
+      g.beginPath(); g.ellipse(r() * 512, r() * 512, s, s * (0.6 + r() * 0.4), r() * 3, 0, 7); g.fill();
     }
-    for (let i = 0; i < 260; i++) { const v = 150 + Math.floor(r() * 70); g.fillStyle = `rgba(${v},${v - 4},${v - 10},.8)`; g.fillRect(r() * 512, r() * 512, 1.4, 1.4); }
-    g.strokeStyle = 'rgba(10,10,12,.7)'; g.lineWidth = 1.2;
-    for (let i = 0; i < 5; i++) { g.beginPath(); let x = r() * 512, y = r() * 512; g.moveTo(x, y); for (let j = 0; j < 9; j++) { x += (r() - 0.5) * 40; y += (r() - 0.5) * 40; g.lineTo(x, y); } g.stroke(); }
     const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 7, 1 / 7); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     return track(t);
   }
-  const slabW = FL + 6, z0 = -6.5, z1 = 6.5, depth = 2.2;
-  const shape = new THREE.Shape();
-  const edge = [];
-  const jag = (n, f) => { for (let i = 0; i < n; i++) edge.push(f(i / n)); };
-  jag(14, (t) => [-slabW / 2 + slabW * t, -z1 + R() * 0.9]);           // 形狀的 y = −z
-  jag(5, (t) => [slabW / 2 - R() * 0.9, -z1 + (z1 - z0) * t]);
-  jag(14, (t) => [slabW / 2 - slabW * t, -z0 - R() * 0.9]);
-  jag(5, (t) => [-slabW / 2 + R() * 0.9, -z0 - (z1 - z0) * t]);
-  edge.forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
-  const slabGeo = track(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }));
-  slabGeo.rotateX(-Math.PI / 2); slabGeo.translate(0, Y0 - depth, 0);
-  const slabMat = track(new THREE.MeshStandardMaterial({ map: asphaltTexture(), color: 0xffffff, roughness: 0.96, metalness: 0 }));
-  const slab = new THREE.Mesh(slabGeo, slabMat);
-  // 路邊的白線（舊了，有點斷）
-  const lineMat = track(new THREE.MeshStandardMaterial({ color: 0xc9c4b8, roughness: 1 }));
-  const lineGeo = track(new THREE.BufferGeometry());
+  // 格網 → 只留 keep(三個頂點) 為真的三角形
+  function sheet(x0, x1, z0, z1, step, at, keep) {
+    const nx = Math.ceil((x1 - x0) / step), nz = Math.ceil((z1 - z0) / step), P = [], C = [], UV = [], M = [], I = [];
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const x = x0 + i * step + (j % 2 ? step * 0.5 : 0) * 0, z = z0 + j * step, a = at(x, z);
+      P.push(x, a.y, z); C.push(...a.c); UV.push(x / 7, z / 7); M.push(a.m);
+    }
+    const id = (i, j) => j * (nx + 1) + i;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const a = id(i, j), b = id(i + 1, j), c = id(i, j + 1), d = id(i + 1, j + 1);
+      if (keep(M[a], M[c], M[b])) I.push(a, c, b);
+      if (keep(M[b], M[c], M[d])) I.push(b, c, d);
+    }
+    const geo = track(new THREE.BufferGeometry());
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(UV, 2));
+    geo.setIndex(I); geo.computeVertexNormals();
+    return geo;
+  }
+  const xr = L / 2 + 4, zr = W / 2 + 3.5;
+  // 柏油：邊緣混著塵土的顏色，偶爾一塊比較淡
+  const roadGeo = sheet(-xr, xr, -zr, zr, 0.32, (x, z) => {
+    const mm = m(x, z), dust = Math.min(1, ss(1.4, -0.1, mm) * 0.75 + Math.max(0, nz2(x * 0.4 + 70, z * 0.4) - 0.55) * 1.2);
+    return { y: ySurf(x, z, mm), m: mm, c: [1 - 0.12 * dust, 0.97 - 0.2 * dust, 0.95 - 0.3 * dust] };
+  }, (a, b, c) => Math.min(a, b, c) > -0.05);
+  const road = new THREE.Mesh(roadGeo, track(new THREE.MeshStandardMaterial({ map: asphaltTexture(), vertexColors: true, roughness: 0.97, metalness: 0 })));
+  // 土：路底下和路邊的一圈，坑洞裡也看得到
+  const soilGeo = sheet(-xr, xr, -zr, zr, 0.45, (x, z) => {
+    const ms = mSoil(x, z), k = nz2(x * 0.7 + 90, z * 0.7);
+    return { y: ySoil(x, z, ms), m: ms, c: [0.16 + 0.06 * k, 0.11 + 0.04 * k, 0.07 + 0.03 * k] };
+  }, (a, b, c) => Math.min(a, b, c) > -0.05);
+  const soil = new THREE.Mesh(soilGeo, track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 })));
+  group.add(soil, road);
+
+  // 裂縫：幾條歪歪扭扭的線，草沿著它長
+  const cracks = [];
+  for (let k = 0; k < 9; k++) {
+    let x = (RR() - 0.5) * (L - 6), z = (RR() - 0.5) * (W - 2), a = RR() < 0.5 ? RR() * 6.28 : (RR() < 0.5 ? 0 : Math.PI) + (RR() - 0.5);
+    if (m(x, z) < 1) continue;
+    const pts = [[x, z]];
+    for (let s = 0; s < 34; s++) { a += (RR() - 0.5) * 0.9; x += Math.cos(a) * 0.35; z += Math.sin(a) * 0.35; if (m(x, z) < 0.15) break; pts.push([x, z]); }
+    if (pts.length > 4) cracks.push(pts);
+  }
   {
     const P = [], I = [];
-    for (let x = -slabW / 2 + 1.2; x < slabW / 2 - 1.2; x += 0.6) {
-      if (R() < 0.12) continue;
-      const n = P.length / 3, w = 0.07 + R() * 0.02, zz = -0.4;
-      P.push(x, Y0 + 0.01, zz - w, x + 0.6, Y0 + 0.01, zz - w, x + 0.6, Y0 + 0.01, zz + w, x, Y0 + 0.01, zz + w);
+    for (const pts of cracks) for (let i = 1; i < pts.length; i++) {
+      const [ax, az] = pts[i - 1], [bx, bz] = pts[i], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1, w = 0.035 + RR() * 0.04;
+      const ox = -dz / l * w, oz = dx / l * w, n = P.length / 3;
+      P.push(ax + ox, ySurf(ax, az) + 0.012, az + oz, ax - ox, ySurf(ax, az) + 0.012, az - oz, bx - ox, ySurf(bx, bz) + 0.012, bz - oz, bx + ox, ySurf(bx, bz) + 0.012, bz + oz);
       I.push(n, n + 2, n + 1, n, n + 3, n + 2);
     }
-    lineGeo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); lineGeo.setIndex(I); lineGeo.computeVertexNormals();
+    const g = track(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+    group.add(new THREE.Mesh(g, track(new THREE.MeshStandardMaterial({ color: 0x0e0e10, roughness: 1 }))));
   }
-  const roadLine = new THREE.Mesh(lineGeo, lineMat);
-  group.add(slab, roadLine);
+  // 路邊的白線（舊了，斷斷續續，坑洞裡沒有）
+  {
+    const P = [], I = [];
+    for (let x = -L / 2 + 1; x < L / 2 - 1; x += 0.5) {
+      const zz = 0.6;
+      if (RR() < 0.15 || m(x, zz) < 0.6 || m(x + 0.5, zz) < 0.6) continue;
+      const n = P.length / 3, w = 0.07 + RR() * 0.02;
+      P.push(x, ySurf(x, zz) + 0.01, zz - w, x + 0.5, ySurf(x + 0.5, zz) + 0.01, zz - w, x + 0.5, ySurf(x + 0.5, zz) + 0.01, zz + w, x, ySurf(x, zz) + 0.01, zz + w);
+      I.push(n, n + 2, n + 1, n, n + 3, n + 2);
+    }
+    const g = track(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals();
+    group.add(new THREE.Mesh(g, track(new THREE.MeshStandardMaterial({ color: 0xb9b4a8, roughness: 1 }))));
+  }
+  // 碎石：路緣和坑洞邊散落的小石頭
+  {
+    const gravel = new THREE.InstancedMesh(track(new THREE.IcosahedronGeometry(1, 0)), track(new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true })), 420);
+    const o = new THREE.Object3D(), col = new THREE.Color();
+    let k = 0;
+    for (let t = 0; t < 6000 && k < 420; t++) {
+      const x = (RR() - 0.5) * 2 * xr, z = (RR() - 0.5) * 2 * zr, mm = m(x, z);
+      if (mm < -0.9 || mm > 0.35 || mSoil(x, z) < 0) continue;
+      const s = 0.04 + RR() * RR() * 0.12;
+      o.position.set(x, Math.max(ySurf(x, z, mm), ySoil(x, z)) + s * 0.3, z); o.rotation.set(RR() * 3, RR() * 3, RR() * 3); o.scale.set(s, s * (0.6 + RR() * 0.5), s); o.updateMatrix();
+      gravel.setMatrixAt(k, o.matrix); const v = 0.22 + RR() * 0.35; gravel.setColorAt(k, col.setRGB(v, v * 0.97, v * 0.93)); k++;
+    }
+    gravel.count = k;
+    group.add(gravel);
+  }
+
+  // 小草和咸豐草：從裂縫、坑洞邊和路緣長出來
+  const grassGroup = new THREE.Group();
+  {
+    const P = [], C = [], A = [], I = [];
+    const vtx = (x, y, z, c, h) => { P.push(x, y, z); C.push(...c); A.push(h); return P.length / 3 - 1; };
+    const green = () => { const t = RR(); return [0.07 + 0.12 * t + RR() * 0.04, 0.2 + 0.16 * t, 0.04 + 0.04 * t]; };
+    function blade(x, y, z, h, a, lean) {
+      const w = 0.035 + RR() * 0.03, ca = Math.cos(a), sa = Math.sin(a), lx = Math.cos(a + 1.57) * lean, lz = Math.sin(a + 1.57) * lean;
+      const g0 = green(), g1 = g0.map((v) => v * 1.2), base = g0.map((v) => v * 0.8);
+      const p0 = vtx(x - ca * w, y, z - sa * w, base, 0), p1 = vtx(x + ca * w, y, z + sa * w, base, 0);
+      const p2 = vtx(x - ca * w * 0.6 + lx * 0.4, y + h * 0.55, z - sa * w * 0.6 + lz * 0.4, g0, 0.55), p3 = vtx(x + ca * w * 0.6 + lx * 0.4, y + h * 0.55, z + sa * w * 0.6 + lz * 0.4, g0, 0.55);
+      const p4 = vtx(x + lx, y + h, z + lz, g1, 1);
+      I.push(p0, p1, p3, p0, p3, p2, p2, p3, p4);
+    }
+    function tuft(x, z, big) {
+      const y = Math.max(ySurf(x, z), ySoil(x, z)) - 0.02, n = 4 + Math.floor(RR() * (big ? 9 : 5));
+      for (let i = 0; i < n; i++) blade(x + (RR() - 0.5) * 0.25, y, z + (RR() - 0.5) * 0.25, (0.18 + RR() * 0.42) * (big ? 1.3 : 1), RR() * 6.28, (RR() - 0.3) * 0.25);
+    }
+    function quad(a, b, c, d) { I.push(a, b, c, a, c, d); }
+    // 咸豐草：細莖、幾片葉子、五片白花瓣圍著黃色的花心
+    function bidens(x, z) {
+      const y = Math.max(ySurf(x, z), ySoil(x, z)) - 0.02, h = 0.9 + RR() * 0.9, bend = (RR() - 0.5) * 0.5, bendZ = (RR() - 0.5) * 0.5;
+      const st = [0.1, 0.2, 0.05], seg = 6, pts = [];
+      for (let i = 0; i <= seg; i++) { const t = i / seg; pts.push([x + bend * t * t, y + h * t, z + bendZ * t * t]); }
+      for (let i = 0; i < seg; i++) {
+        const [ax, ay, az] = pts[i], [bx, by, bz] = pts[i + 1], w = 0.018, t0 = i / seg, t1 = (i + 1) / seg;
+        quad(vtx(ax - w, ay, az, st, t0), vtx(ax + w, ay, az, st, t0), vtx(bx + w, by, bz, st, t1), vtx(bx - w, by, bz, st, t1));
+        quad(vtx(ax, ay, az - w, st, t0), vtx(ax, ay, az + w, st, t0), vtx(bx, by, bz + w, st, t1), vtx(bx, by, bz - w, st, t1));
+      }
+      for (let k = 0; k < 3; k++) {   // 葉子
+        const t = 0.2 + k * 0.22, [px, py, pz] = pts[Math.round(t * seg)], a = RR() * 6.28, l = 0.22 + RR() * 0.12, lw = 0.07, lc = green();
+        const dx = Math.cos(a), dz = Math.sin(a);
+        quad(vtx(px, py, pz, lc, t), vtx(px + dx * l * 0.5 - dz * lw, py + 0.05, pz + dz * l * 0.5 + dx * lw, lc, t), vtx(px + dx * l, py + 0.02, pz + dz * l, lc, t), vtx(px + dx * l * 0.5 + dz * lw, py + 0.05, pz + dz * l * 0.5 - dx * lw, lc, t));
+      }
+      const [cx, cy, cz] = pts[seg], tilt = 0.35, ta = RR() * 6.28, up = [Math.cos(ta) * tilt, 1, Math.sin(ta) * tilt];
+      const nrm = Math.hypot(...up); up[0] /= nrm; up[1] /= nrm; up[2] /= nrm;
+      const ax1 = [up[1], -up[0], 0], l1 = Math.hypot(...ax1); ax1[0] /= l1; ax1[1] /= l1;
+      const ax2 = [up[1] * ax1[2] - up[2] * ax1[1], up[2] * ax1[0] - up[0] * ax1[2], up[0] * ax1[1] - up[1] * ax1[0]];
+      const at = (r, an, lift) => [cx + (ax1[0] * Math.cos(an) + ax2[0] * Math.sin(an)) * r + up[0] * lift, cy + (ax1[1] * Math.cos(an) + ax2[1] * Math.sin(an)) * r + up[1] * lift, cz + (ax1[2] * Math.cos(an) + ax2[2] * Math.sin(an)) * r + up[2] * lift];
+      const white = [0.96, 0.96, 0.93], yel = [0.98, 0.74, 0.12], r0 = RR() * 6.28;
+      for (let p = 0; p < 5; p++) {   // 花瓣
+        const an = r0 + p * 1.2566;
+        quad(vtx(...at(0.05, an - 0.35, 0.01), white, 1), vtx(...at(0.27, an - 0.2, -0.02), white, 1), vtx(...at(0.3, an + 0.2, -0.02), white, 1), vtx(...at(0.05, an + 0.35, 0.01), white, 1));
+      }
+      const c0 = vtx(...at(0, 0, 0.06), yel, 1);
+      for (let p = 0; p < 7; p++) I.push(c0, vtx(...at(0.085, (p / 7) * 6.28, 0.03), yel, 1), vtx(...at(0.085, ((p + 1) / 7) * 6.28, 0.03), yel, 1));
+    }
+    // 放哪裡：裂縫上、坑洞邊、路緣
+    for (const pts of cracks) for (let i = 0; i < pts.length; i += 2) if (RR() < 0.55) tuft(pts[i][0], pts[i][1], RR() < 0.3);
+    let nb = 0;
+    for (let t = 0; t < 9000; t++) {
+      const x = (RR() - 0.5) * 2 * xr, z = (RR() - 0.5) * 2 * zr, mm = m(x, z);
+      if (mSoil(x, z) < 0.1 || Math.abs(z - ZF) < 0.35) continue;
+      const edge = mm > -0.6 && mm < 0.5;
+      if (edge && RR() < 0.07) tuft(x, z, RR() < 0.5);
+      if (edge && nb < 22 && RR() < 0.006) { bidens(x, z); nb++; }
+    }
+    for (const pts of cracks) if (nb < 30 && RR() < 0.7) { const p = pts[Math.floor(RR() * pts.length)]; bidens(p[0], p[1]); nb++; }
+    const g = track(new THREE.BufferGeometry());
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(P.length).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+    g.setAttribute('aH', new THREE.Float32BufferAttribute(A, 1));
+    g.setIndex(I); g.computeBoundingSphere();
+    const mat = track(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = U.uTime; sh.uniforms.uWind = U.uWind;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aH;uniform float uTime,uWind;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+float sw=aH*aH*(.05+uWind*.16),ph=uTime*1.8+position.x*.7+position.z*.4;
+transformed.x+=sin(ph)*sw;transformed.z+=cos(ph*.8+1.)*sw*.6;`);
+    };
+    mat.customProgramCacheKey = () => 'fence-grass';
+    grassGroup.add(new THREE.Mesh(g, mat));
+  }
+  group.add(grassGroup);
+
+  // 獨立頁：路底下墊一塊和世界的島一樣的土丘（在世界裡，路就鋪在散篇島上）
+  if (opts.ground) {
+    const gr = L / 2 + 4;
+    const rock = new THREE.Mesh(track(new THREE.CylinderGeometry(gr * 1.05, gr * 1.2, 4, 11)), track(new THREE.MeshStandardMaterial({ color: 0x8a8170, roughness: 1, flatShading: true })));
+    rock.position.y = SOIL - 0.08 - 0.3 - 2;
+    const top = new THREE.Mesh(track(new THREE.CylinderGeometry(gr * 0.98, gr * 1.04, 0.6, 11)), track(new THREE.MeshStandardMaterial({ color: 0x4f5f46, roughness: 1, flatShading: true })));
+    top.position.y = SOIL - 0.08 - 0.3;
+    group.add(rock, top);
+  }
 
   // 鐵條：全部合成一個網格（一次繪製）
   const RAD = 6;
@@ -216,9 +386,9 @@ float rd=abs(distance(vLoc,uRing.xyz)-uRing.w*3.5);totalEmissiveRadiance+=vec3(.
   spGeo.setAttribute('aBig', new THREE.Float32BufferAttribute(events.map((e) => e.big), 1));
   const spMat = track(new THREE.ShaderMaterial({
     uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute float aT,aBig;uniform float uG,uScale;varying float vA;
+    vertexShader: `attribute float aT,aBig;uniform float uG,uScale,uSize;varying float vA;
  void main(){float d=uG-aT;vA=d>0.?exp(-d*2.2)*(.8+.6*aBig):0.;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;
-  gl_PointSize=vA>.004?min(max((.4+.45*aBig)*(1.+d*1.6)*uScale/-mv.z,1.),72.):0.;}`,
+  gl_PointSize=vA>.004?min(max((.4+.45*aBig)*(1.+d*1.6)*uSize*uScale/-mv.z,1.),72.):0.;}`,
     fragmentShader: `varying float vA;void main(){vec2 q=gl_PointCoord-.5;float d=length(q)*2.;if(d>1.)discard;
  float star=(max(0.,1.-abs(q.x)*14.)+max(0.,1.-abs(q.y)*14.))*(1.-d);float a=(pow(1.-d,2.2)+star*.7)*vA;gl_FragColor=vec4(vec3(1.,.95,.84)*a,a);}`,
   }));
@@ -233,17 +403,17 @@ float rd=abs(distance(vLoc,uRing.xyz)-uRing.w*3.5);totalEmissiveRadiance+=vec3(.
   exGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(EN * 3), 3));
   exGeo.setAttribute('aO', new THREE.Float32BufferAttribute(eO, 1));
   exGeo.setAttribute('aR', new THREE.Float32BufferAttribute(eR, 3));
-  exGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), 30);
+  exGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 3, 0), L / 2 + 6);
   const exMat = track(new THREE.ShaderMaterial({
     uniforms: U, transparent: true, depthWrite: false,
-    vertexShader: `attribute float aO;attribute vec3 aR;uniform float uPass,uDir,uScale,uWind,uDay;varying float vA;varying vec3 vC;
+    vertexShader: `attribute float aO;attribute vec3 aR;uniform float uPass,uDir,uScale,uSize,uWind,uDay;varying float vA;varying vec3 vC;
  void main(){float age=uPass-aO;vA=0.;
-  vec3 p=vec3(uDir*(-${(slabW / 2 + 2).toFixed(1)}+aO/3.*${(slabW + 4).toFixed(1)}),${(Y0 + 0.35).toFixed(2)},3.2);
+  vec3 p=vec3(uDir*(-${(L / 2 + 2).toFixed(1)}+aO/3.*${(L + 4).toFixed(1)}),${(Y0 + 0.35).toFixed(2)},2.4);
   if(age>0.&&age<13.){p+=vec3(aR.x*.35*age-uDir*.25*age,.22*age+aR.y*.15*age,-.42*age+aR.z*.3*age);
    vA=.065*smoothstep(0.,.3,age)*(1.-smoothstep(2.5,12.,age));}
   vC=mix(vec3(.16,.17,.2),vec3(.6,.63,.68),uDay);
   vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
-  gl_PointSize=vA>.002?min(max((.3+age*.2)*uScale/-mv.z,1.),160.):0.;}`,
+  gl_PointSize=vA>.002?min(max((.3+age*.2)*uSize*uScale/-mv.z,1.),160.):0.;}`,
     fragmentShader: `varying float vA;varying vec3 vC;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;gl_FragColor=vec4(vC,pow(1.-d,1.8)*vA);}`,
   }));
   const exhaust = new THREE.Points(exGeo, exMat);
@@ -259,6 +429,12 @@ float rd=abs(distance(vLoc,uRing.xyz)-uRing.w*3.5);totalEmissiveRadiance+=vec3(.
 
   // ── 狀態 ────────────────────────────────────────────────
   const state = { G: 0, speed: 1, ei: 0, detail: 1, touchA: 0, passT: 0, nextPass: 6 + R() * 6, gust: 0, rattleArm: true };
+  // 縮放（放到島上時）：點的大小也跟著縮
+  const scale = opts.scale || 1;
+  group.scale.setScalar(scale); U.uSize.value = scale;
+  // 柵欄座標 → 世界座標（鏡頭位置用）
+  const toWorld = (a) => { group.updateMatrixWorld(true); return group.localToWorld(new THREE.Vector3(...a)); };
+
   function setGrown() { state.G = doneT + AGE * 4; state.ei = events.length; U.uG.value = state.G; }
   function regrow() { state.G = 0; state.ei = 0; U.uG.value = 0; U.uRing.value.w = 99; }
   if (opts.grown) setGrown();
@@ -286,7 +462,7 @@ float rd=abs(distance(vLoc,uRing.xyz)-uRing.w*3.5);totalEmissiveRadiance+=vec3(.
 
   function setDetail(f) {
     state.detail = f;
-    fence.visible = sparks.visible = exhaust.visible = f > 0;
+    fence.visible = sparks.visible = exhaust.visible = grassGroup.visible = f > 0;
   }
 
   function update(dt) {
@@ -322,5 +498,6 @@ float rd=abs(distance(vLoc,uRing.xyz)-uRing.w*3.5);totalEmissiveRadiance+=vec3(.
     group.clear();
   }
 
-  return { group, U, state, update, regrow, setGrown, setDetail, nearBar, toFence, setTouch, ring, hitPlane, events, doneT, reduce, dispose };
+  const views = opts.island ? { side: ISLAND_SIDE, front: ISLAND_FRONT } : { side: SIDE, front: FRONT };
+  return { views, group, U, state, update, regrow, setGrown, setDetail, nearBar, toFence, setTouch, ring, hitPlane, events, doneT, reduce, dispose, scale, toWorld, SOIL, Y0, L };
 }

@@ -74,7 +74,7 @@ vec3 skyCol(vec3 v){float h=max(v.y,0.);vec3 dayZ=vec3(.16,.34,.68),dayH=vec3(.6
   }
   applyTime(hour());
 
-  const fe = createFence(THREE, { grown: false, shared: { uDay: U.uDay } });
+  const fe = createFence(THREE, { grown: false, ground: true, shared: { uDay: U.uDay } });
   scene.add(fe.group);
   let ui = null;
   function resize() {
