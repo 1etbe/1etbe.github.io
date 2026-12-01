@@ -227,16 +227,19 @@ async function mountWorldWork(w) {
   scene.add(inst.object);
   w.inst = inst;
   w.center = new THREE.Vector3(w.at[0], 0, w.at[1]);
-  const hit = new THREE.Mesh(new THREE.CylinderGeometry(inst.hitRadius, inst.hitRadius, 16, 16), new THREE.MeshBasicMaterial({ visible: false }));
-  hit.position.set(w.at[0], 8, w.at[1]);
+  const hitH = inst.hitHeight || 16;
+  const hit = new THREE.Mesh(new THREE.CylinderGeometry(inst.hitRadius, inst.hitRadius, hitH, 16), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.set(w.at[0], hitH / 2, w.at[1]);
   hit.userData = { kind: 'work', work: w, island: w.island };
   scene.add(hit); pickables.push(hit);
-  if (holeN < 4) U.uHoles.value[holeN++].set(w.at[0], w.at[1], 110, 0);
+  // 作品自己畫海的話（例如颱風）在世界的海上挖洞；seaHole: 0 代表不挖（例如漂在海上的瀝青）
+  const hole = inst.seaHole ?? 110;
+  if (hole > 0 && holeN < 4) U.uHoles.value[holeN++].set(w.at[0], w.at[1], hole, 0);
   const lab = label(w.title, '點一下進入', 'live work', () => focusWork(w));
-  lab.position.set(w.at[0], 24, w.at[1]);
+  lab.position.set(w.at[0], inst.labelY ?? 24, w.at[1]);
   scene.add(lab);
   w.label = lab;
-  inst.__sphere = new THREE.Sphere(w.center.clone().setY(8), 70);
+  inst.__sphere = new THREE.Sphere(w.center.clone().setY(8), inst.boundRadius ?? 70);
   live.push(inst);
 }
 
@@ -324,7 +327,7 @@ function focusIsland(i, open = true) {
 }
 function focusWork(w) {
   if (!w.center) return;
-  flyTo(w.center.clone().setY(w.at ? 6 : 5), w.at ? 150 : 34);
+  flyTo(w.center.clone().setY(w.at ? 6 : 5), w.at ? (w.inst && w.inst.focusDistance) || 150 : 34);
   setSelected(null); showCard('work', w, w.island);
   history.replaceState(null, '', '#' + w.id);
 }

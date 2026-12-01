@@ -245,7 +245,13 @@ vec4 birdC(vec3 b,float dth,float cap){float rr=mix(uOuter*(.3+.5*b.x),uEye*(.55
     parts.mist.geometry.setDrawRange(0, Math.ceil(parts.nM * f));
   }
 
+  // 把自己清乾淨（世界之後「走遠就卸載」時會用到）
+  function dispose() {
+    objs.forEach((o) => { group.remove(o); o.geometry.dispose(); }); objs = []; parts = null; BIRDS = null;
+    [cloudMat, seaMat, birdMat, mistMat].forEach((m) => m.dispose());
+  }
+
   build(!!opts.lite);
   apply(state.Lc);
-  return { group, U, state, build, update, setDetail, reduce };
+  return { group, U, state, build, update, setDetail, reduce, dispose };
 }

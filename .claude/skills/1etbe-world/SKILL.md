@@ -5,7 +5,7 @@ description: 1etbe.com 的 /world/ 3D 世界：島嶼與石碑、活在世界裡
 
 # 1etbe 世界（static/world/）
 
-一片海上的群島。島＝一個系列，石碑＝一篇 writing 文章（自動讀取），活在海上的是 3D 作品（目前：颱風誕生）。
+一片海上的群島。島＝一個系列，石碑＝一篇 writing 文章（自動讀取），活在海上的是 3D 作品（目前：颱風誕生、路邊的交叉鐵柵欄）。
 Three.js 0.170.0（jsdelivr importmap）、純 ES modules、沒有打包工具。
 
 ## 檔案
@@ -42,11 +42,18 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
     exit(), resize(),
     dispose(),         // 把自己清乾淨：geometry／material／texture 全部 .dispose()、移除 DOM 與事件；
                        // 世界之後「走遠就卸載」會呼叫它（見擴充計畫第 1 項）
+    // 以下選填（不寫就用預設值）：
+    seaHole,           // 在世界的海挖洞的半徑，預設 110；0 = 不挖（作品不畫自己的海時，例如柵欄）
+    labelY,            // 名牌高度，預設 24
+    hitHeight,         // 點選圓柱高度，預設 16
+    focusDistance,     // 點名牌時鏡頭飛過去的距離，預設 150
+    boundRadius,       // 判斷「在不在畫面裡」的球半徑，預設 70
   };
 }
 ```
 
-- **每件新作品都要實作 `dispose()`**（即使世界目前還不會呼叫）。⚠️ 颱風目前還沒有 `dispose()`：做下一件作品時一併替它補上（`core.js` 加一個釋放 cloud/sea/bird/mist 的 geometry 與 material 的函式，`work.js` 的 `dispose()` 先 `exit()` 再呼叫它）。
+- **每件新作品都要實作 `dispose()`**（即使世界目前還不會呼叫）。颱風與柵欄都已經有了。
+- `view` 可以寫成 getter（`get view() { ... }`），進入時才算——柵欄用它在直式螢幕改鏡頭角度。
 
 - 進入時世界會隱藏自己的介面、改 controls 限制、飛到 `view.side`；離開時還原。Esc 也會離開。
 - 網址 `#<id>` 飛到作品、`#<id>/in` 直接進入。
@@ -74,6 +81,15 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 - `ui.js`：標題、控制列、五階段文字（`STAGES`，原文照搬，不可改寫）、配樂（YouTube nocookie 嵌入，在文字面板頂端）、BPM 對照：≤40% 「—」、41–60% 144/233/377/610/987、≤70% 1200、<80% 1597、80–83% 0、>83% 2584。
 - 五階段對應文章：0056、0058、0060、0061、0063（0062 也列在 posts 裡）。
 
+## 路邊的交叉鐵柵欄（works/fence/）
+
+- 對應文章 0004（散篇，`series: 'misc'`），`at: [150, 20]`。一塊漂在海上的瀝青，`seaHole: 0`。
+- `core.js`：瀝青（canvas 生成的紋理）、鐵條（兩族 45° 斜線 x−y=c、x+y=c，間距 S=2.5、高 H=5、長 FL=30；到頂端繞著對方捲一圈半）、交會火花、機車排氣、風。全部鐵條合成一個網格，生長用 shader 的 `uG`（生長時鐘）裁切，新長的部分白亮、`AGE` 秒後暗成灰。
+- 交會事件（`events`）＝兩根鐵條相交、第二根抵達的時刻；頂端的交會是大的一聲。`update()` 回傳這一幀發生的事件，聲音由 `ui.js` 播。
+- `sound.js`：Web Audio 即時合成（鏗、嘶嘶、沙沙、嘎啦、機車經過），沒有音檔。
+- `ui.js`：原文六段（照搬 0004，不可改寫），依生長進度亮起對應的一段；在鐵線上按住拖曳是「摸」（會暫停 OrbitControls），按在空白處才轉視角。
+- 世界裡遠看是長好的；進入時重新從瀝青長出來。鏡頭距離 >700 只留瀝青（鐵線太細會閃）。
+
 ## 本機測試流程
 
 ```bash
@@ -88,7 +104,8 @@ cd /tmp/pub && python3 -m http.server 8765   # 背景程式在回合結束後會
 
 用 puppeteer-core + `/usr/bin/google-chrome`，參數 `--use-angle=swiftshader --enable-unsafe-swiftshader`，等 8–10 秒再截圖。
 可用 `window.__worldInfo()` 看每幀畫出的 points／lines／calls 與目前解析度。
-測試項目：全景、點島與卡片、`#typhoon` 卡片、進入／配樂／Esc 離開、颱風獨立頁、手機尺寸（390×844）、首頁背景（`/`，等 12 秒，iframe 要有 `ready` class）。
+測試項目：全景、點島與卡片、`#typhoon` 卡片、進入／配樂／Esc 離開、颱風獨立頁、`#fence` 卡片與進入、柵欄獨立頁（`?auto` 跳過「開始」按鈕）、手機尺寸（390×844）、首頁背景（`/`，等 12 秒，iframe 要有 `ready` class）。
+測試時用 `evaluateOnNewDocument` 設 `localStorage` 的 `world.live='0'`、`world.time='14.5'`，截圖才會是白天。
 截圖用 `SendUserFile` 給網站主人看。
 
 ## 擴充計畫（容量上限與升級時機）

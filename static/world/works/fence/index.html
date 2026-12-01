@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>路邊的交叉鐵柵欄</title>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#0b0e14;color:#eef1f6;font:15px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#msg{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#b8c2d6;pointer-events:none}
+#go{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,8,14,.55);z-index:9}
+#go button{min-height:48px;padding:0 22px;border-radius:12px;border:0;background:#f2c14e;color:#241a05;font:600 16px "Noto Sans TC",sans-serif;cursor:pointer}
+#go[hidden]{display:none}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@400;600&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script>setTimeout(function(){if(!window.__ok){var m=document.getElementById('msg');if(m)m.textContent='場景沒有載入成功。可能是網路擋住了 Three.js，或這個瀏覽器不支援 WebGL。'}},12000)</script>
+</head>
+<body>
+<canvas id="c" aria-label="路邊的交叉鐵柵欄：鐵條從瀝青裡一條條長出來，交叉成菱形的格子"></canvas>
+<div id="msg">瀝青正在變熱⋯</div>
+<div id="go" hidden><button type="button">開始（有聲音）</button></div>
+<script type="module">
+// 獨立頁：只負責舞台（天空、海、光、相機）；柵欄本體在 core.js，介面在 ui.js，聲音在 sound.js
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { createFence, SIDE, AIM, fit } from './core.js?v=__BUILD__';
+import { mountUI } from './ui.js?v=__BUILD__';
+const msg = document.getElementById('msg');
+try {
+  const canvas = document.getElementById('c');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 900);
+  camera.position.set(...fit(SIDE));
+  const controls = new OrbitControls(camera, canvas);
+  controls.target.set(...AIM); controls.enableDamping = true; controls.minDistance = 3; controls.maxDistance = 70; controls.maxPolarAngle = Math.PI * 0.495;
+
+  // 和世界同一個時間（localStorage 的 world.time／world.live）
+  const store = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const realHour = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
+  const live = store('world.live') !== '0', saved = parseFloat(store('world.time'));
+  const hour = () => (live || !isFinite(saved) ? realHour() : saved);
+  const U = { uSun: { value: new THREE.Vector3(0, 1, 0) }, uDay: { value: 1 }, uDusk: { value: 0 } };
+  const SKY = `uniform vec3 uSun;uniform float uDay,uDusk;
+vec3 skyCol(vec3 v){float h=max(v.y,0.);vec3 dayZ=vec3(.16,.34,.68),dayH=vec3(.62,.72,.86),nZ=vec3(.02,.035,.09),nH=vec3(.09,.12,.22);
+ vec3 c=mix(mix(nH,dayH,uDay),mix(nZ,dayZ,uDay),smoothstep(0.,.5,h));float s=max(dot(normalize(v),uSun),0.);
+ c=mix(c,vec3(1.,.5,.26),uDusk*pow(s,3.)*(1.-smoothstep(0.,.4,h))*.9);
+ c+=vec3(1.,.86,.62)*(pow(s,10.)*.2+pow(s,400.)*2.)*smoothstep(-.1,.05,uSun.y);
+ if(v.y<0.)c=mix(c,mix(nH,dayH,uDay)*.6,smoothstep(0.,-.1,v.y));return c;}`;
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(800, 48, 24), new THREE.ShaderMaterial({
+    uniforms: U, side: THREE.BackSide, depthWrite: false,
+    vertexShader: `varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: SKY + `varying vec3 vP;void main(){gl_FragColor=vec4(skyCol(normalize(vP)),1.);}`,
+  }));
+  sky.renderOrder = -1;
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(700, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0b2236, roughness: 0.35, metalness: 0.2 }));
+  sea.position.y = -0.2;
+  const sunLight = new THREE.DirectionalLight(0xffffff, 1.5), hemi = new THREE.HemisphereLight(0xbcd2ff, 0x2a2418, 0.6);
+  scene.add(sky, sea, sunLight, sunLight.target, hemi);
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function applyTime(t) {
+    const a = ((t - 6) / 24) * Math.PI * 2, sun = new THREE.Vector3(Math.cos(a), Math.sin(a), -0.35).normalize();
+    U.uSun.value.copy(sun);
+    const day = ss(-0.18, 0.22, sun.y), dusk = Math.exp(-(sun.y * sun.y) / 0.03);
+    U.uDay.value = day; U.uDusk.value = dusk;
+    sunLight.position.copy(sun).multiplyScalar(200); sunLight.intensity = 0.05 + 1.6 * day;
+    sunLight.color.setRGB(1, 0.75 + 0.25 * day * (1 - dusk), 0.55 + 0.45 * day * (1 - dusk));
+    hemi.intensity = 0.55 + 0.35 * day; hemi.color.setRGB(0.45 + 0.3 * day, 0.55 + 0.27 * day, 0.85);
+    scene.fog = scene.fog || new THREE.Fog(0x000000, 120, 600);
+    scene.fog.color.copy(new THREE.Color().setRGB(0.09 + 0.53 * day, 0.12 + 0.6 * day, 0.22 + 0.64 * day));
+  }
+  applyTime(hour());
+
+  const fe = createFence(THREE, { grown: false, shared: { uDay: U.uDay } });
+  scene.add(fe.group);
+  let ui = null;
+  function resize() {
+    renderer.setSize(innerWidth, innerHeight, false);
+    if (ui) ui.resize(); else { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+    fe.U.uScale.value = renderer.getDrawingBufferSize(new THREE.Vector2()).y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  }
+  resize(); addEventListener('resize', resize);
+  // 瀏覽器規定聲音要等使用者按一下才能開始：先停在第一幀，按「開始」才長
+  const go = document.getElementById('go');
+  let started = false;
+  function start() { if (started) return; started = true; go.hidden = true; fe.regrow(); ui = mountUI({ core: fe, THREE, camera, controls, host: 'page' }); resize(); }
+  go.querySelector('button').onclick = start;
+
+  const clock = new THREE.Clock(); let first = true, tick = 0;
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    if (tick++ % 120 === 0) applyTime(hour());
+    if (started) ui.update(dt, fe.update(dt));
+    controls.update(); renderer.render(scene, camera);
+    if (first) { first = false; window.__ok = true; msg.style.display = 'none'; go.hidden = false; if (new URLSearchParams(location.search).has('auto')) start(); }
+  });
+} catch (err) { window.__ok = true; msg.textContent = '這個瀏覽器無法顯示 3D 場景（WebGL）：' + (err && err.message ? err.message : err); }
+</script>
+</body>
+</html>

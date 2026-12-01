@@ -28,7 +28,7 @@ export const MISC = { id: 'misc', name: '散篇', pos: [0, 100] };
 
 // 3D 作品：
 //   id      作品資料夾名稱（works/<id>/）
-//   series  屬於哪個系列（對應上面的 id）
+//   series  屬於哪個系列（對應上面的 id；不屬於任何系列就寫 'misc'，算散篇）
 //   posts   這件作品對應的文章編號（number 的前四碼）
 //   at      [x, z]：作品直接活在世界的這個位置（需要 works/<id>/work.js），
 //           點一下就能在世界裡原地進入
@@ -41,6 +41,13 @@ export const WORKS = [
     series: 'wind',
     posts: ['0056', '0058', '0060', '0061', '0062', '0063'],
     at: [0, -150],
+  },
+  {
+    id: 'fence',
+    title: '路邊的交叉鐵柵欄',
+    series: 'misc',
+    posts: ['0004'],
+    at: [150, 20],
   },
 ];
 
