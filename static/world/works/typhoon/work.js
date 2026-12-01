@@ -41,5 +41,6 @@ export function mount(THREE, world) {
       if (!ty.state.lite) ty.build(true);
     },
     resize() { if (ui) ui.resize(); },
+    dispose() { this.exit(); ty.dispose(); },
   };
 }

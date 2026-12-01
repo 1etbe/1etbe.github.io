@@ -23,6 +23,9 @@ function rng(seed) {
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
 }
+// 「活在世界裡、可以原地進入」的作品：在海上（at）或在系列的島上（onIsland）
+const inWorld = (w) => !!(w.at || w.onIsland);
+const ISLAND_TOP = 1.95;   // 島頂草地的高度
 const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); return h >>> 0; };
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -45,7 +48,7 @@ function groupIslands(posts) {
   for (const s of SERIES) isl.set(s.id, mk(s));
   isl.set(MISC.id, mk(MISC));
   // 已經長成「活在世界裡的作品」（有 at）的文章，不再當石碑；它們住在作品裡
-  const claimed = new Set(WORKS.filter((w) => w.at).flatMap((w) => w.posts));
+  const claimed = new Set(WORKS.filter(inWorld).flatMap((w) => w.posts));
   for (const p of posts) {
     if (claimed.has(p.num)) continue;
     const s = SERIES.find((s) => s.match.some((m) => p.title.startsWith(m)));
@@ -184,11 +187,20 @@ function buildIsland(i) {
   rock.userData = top.userData = { kind: 'island', island: i };
   pickables.push(rock, top);
 
-  const onIsland = i.works.filter((w) => !w.at);
+  const onIsland = i.works.filter((w) => !w.at && !w.onIsland);   // 島中央的小模型或發光塔
+  const living = i.works.filter((w) => w.onIsland);                // 住在島上、可以原地進入的作品（例如橫貫島上的路）
   const posts = [...i.posts].sort((a, b) => a.num.localeCompare(b.num));
   const ring = i.R * (onIsland.length ? 0.62 : 0.5);
+  // 石碑的角度；島上有路（clear）時，石碑排在路的兩側，不擋路
+  const strip = living.find((w) => w.clear);
+  const angleOf = (n, N) => {
+    if (!strip) return (n / N) * Math.PI * 2 + 0.3;
+    const phi = -((strip.angle || 0) * Math.PI) / 180, d = Math.asin(Math.min(0.95, (strip.clear + 0.9) / ring)), arc = Math.PI - 2 * d;
+    const t = ((n + 0.5) / N) * 2 * arc;
+    return t < arc ? phi + d + t : phi + Math.PI + d + (t - arc);
+  };
   posts.forEach((p, n) => {
-    const a = (n / posts.length) * Math.PI * 2 + 0.3;
+    const a = angleOf(n, posts.length);
     const h = 1.6 + r() * 1.2;
     const s = new THREE.Mesh(new THREE.BoxGeometry(0.9, h, 0.45), stoneMat);
     s.position.set(Math.cos(a) * ring, 1.95 + h / 2, Math.sin(a) * ring);
@@ -214,29 +226,45 @@ function buildIsland(i) {
     else fallback();
   });
 
-  const lab = label(i.name, `${i.posts.length} 篇文字` + (onIsland.length ? ` · ${onIsland.length} 件 3D` : ''), onIsland.length ? 'live' : '', () => focusIsland(i));
-  lab.position.set(0, onIsland.length ? 16 : 8, 0);
+  const n3d = onIsland.length + living.length;
+  const lab = label(i.name, `${i.posts.length} 篇文字` + (n3d ? ` · ${n3d} 件 3D` : ''), n3d ? 'live' : '', () => focusIsland(i));
+  lab.position.set(0, onIsland.length ? 16 : living.length ? 10 : 8, 0);
   g.add(lab);
   scene.add(g);
 }
 
 async function mountWorldWork(w) {
   const m = await import(`./works/${w.id}/work.js?v=__BUILD__`);
-  const inst = m.mount(THREE, { skyGLSL: SKY, shared: { uSun: U.uSun, uDay: U.uDay, uDusk: U.uDusk } });
-  inst.object.position.set(w.at[0], 0, w.at[1]);
+  // onIsland：作品放在自己系列的島上。世界給作品島的大小、島頂高度、縮放與方向（config 的 scale／angle），
+  // 作品自己決定縮放和高度；世界負責放到島的中心、轉到 angle。
+  const isl = w.onIsland ? w.island : null;
+  const inst = m.mount(THREE, {
+    skyGLSL: SKY, shared: { uSun: U.uSun, uDay: U.uDay, uDusk: U.uDusk },
+    island: isl ? { R: isl.R, top: ISLAND_TOP, scale: w.scale || 1, angle: w.angle || 0 } : null,
+  });
+  const [x, z] = isl ? isl.pos : w.at;
+  inst.object.position.x = x; inst.object.position.z = z;
+  if (isl) inst.object.rotation.y = ((w.angle || 0) * Math.PI) / 180;
   scene.add(inst.object);
+  inst.object.updateMatrixWorld(true);
   w.inst = inst;
-  w.center = new THREE.Vector3(w.at[0], 0, w.at[1]);
-  const hit = new THREE.Mesh(new THREE.CylinderGeometry(inst.hitRadius, inst.hitRadius, 16, 16), new THREE.MeshBasicMaterial({ visible: false }));
-  hit.position.set(w.at[0], 8, w.at[1]);
+  w.center = isl ? inst.object.position.clone() : new THREE.Vector3(x, 0, z);
+  const hitH = inst.hitHeight || 16;
+  const hit = new THREE.Mesh(new THREE.CylinderGeometry(inst.hitRadius, inst.hitRadius, hitH, 16), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.set(x, (isl ? ISLAND_TOP : 0) + hitH / 2, z);
   hit.userData = { kind: 'work', work: w, island: w.island };
   scene.add(hit); pickables.push(hit);
-  if (holeN < 4) U.uHoles.value[holeN++].set(w.at[0], w.at[1], 110, 0);
-  const lab = label(w.title, '點一下進入', 'live work', () => focusWork(w));
-  lab.position.set(w.at[0], 24, w.at[1]);
-  scene.add(lab);
-  w.label = lab;
-  inst.__sphere = new THREE.Sphere(w.center.clone().setY(8), 70);
+  if (!isl) {
+    // 作品自己畫海的話（例如颱風）在世界的海上挖洞；seaHole: 0 代表不挖
+    const hole = inst.seaHole ?? 110;
+    if (hole > 0 && holeN < 4) U.uHoles.value[holeN++].set(x, z, hole, 0);
+    // 島上的作品不另外掛名牌（島的名牌會寫「· 1 件 3D」）
+    const lab = label(w.title, '點一下進入', 'live work', () => focusWork(w));
+    lab.position.set(x, inst.labelY ?? 24, z);
+    scene.add(lab);
+    w.label = lab;
+  }
+  inst.__sphere = new THREE.Sphere(w.center.clone().setY(8), inst.boundRadius ?? 70);
   live.push(inst);
 }
 
@@ -247,7 +275,7 @@ function h(tag, props = {}, ...kids) { const e = document.createElement(tag); Ob
 function postLink(p) { return h('li', {}, h('a', { href: p.url }, h('span', {}, p.num), p.title)); }
 function workOf(p) { return WORKS.find((w) => w.posts.includes(p.num)); }
 function enterBtn(w, text) {
-  if (w.at) { const b = h('button', { className: 'btn primary', textContent: text }); b.onclick = () => enterWork(w); return b; }
+  if (inWorld(w)) { const b = h('button', { className: 'btn primary', textContent: text }); b.onclick = () => enterWork(w); return b; }
   return h('a', { className: 'btn primary', href: `works/${w.id}/`, textContent: text });
 }
 
@@ -280,7 +308,7 @@ function showCard(kind, data, island) {
   } else {
     card.append(x, h('div', { className: 'tag', textContent: `${island.name} · 3D 作品` }), h('h2', { textContent: data.title }));
     const acts = h('div', { className: 'acts' }, enterBtn(data, '進入作品'));
-    if (data.at) acts.append(h('a', { className: 'btn', href: `works/${data.id}/`, textContent: '單獨開啟' }));
+    if (inWorld(data)) acts.append(h('a', { className: 'btn', href: `works/${data.id}/`, textContent: '單獨開啟' }));
     card.append(acts);
     const ul = h('ul');
     (data.postObjs || []).forEach((p) => ul.append(postLink(p)));
@@ -293,7 +321,7 @@ function closeCard() { card.hidden = true; setSelected(null); }
 const dir = $('dir'), dirBtn = $('dirBtn');
 function buildDir() {
   dir.replaceChildren();
-  WORKS.filter((w) => w.at).forEach((w) => {
+  WORKS.filter(inWorld).forEach((w) => {
     const b = h('button', { className: 'live' }, w.title, h('span', { textContent: '3D' }));
     b.onclick = () => { focusWork(w); if (innerWidth < 600) toggleDir(false); };
     dir.append(b);
@@ -324,7 +352,7 @@ function focusIsland(i, open = true) {
 }
 function focusWork(w) {
   if (!w.center) return;
-  flyTo(w.center.clone().setY(w.at ? 6 : 5), w.at ? 150 : 34);
+  flyTo(w.center.clone().setY(w.at ? 6 : 5), inWorld(w) ? (w.inst && w.inst.focusDistance) || 150 : 34);
   setSelected(null); showCard('work', w, w.island);
   history.replaceState(null, '', '#' + w.id);
 }
@@ -423,7 +451,7 @@ resize();
 const posts = await loadPosts();
 islands = groupIslands(posts);
 islands.forEach(buildIsland);
-await Promise.all(WORKS.filter((w) => w.at).map((w) => mountWorldWork(w).catch((e) => console.warn('作品載入失敗', w.id, e))));
+await Promise.all(WORKS.filter(inWorld).map((w) => mountWorldWork(w).catch((e) => console.warn('作品載入失敗', w.id, e))));
 buildDir();
 
 const tag = BG ? [] : decodeURIComponent(location.hash.slice(1)).split('/');
