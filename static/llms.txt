@@ -1,0 +1,22 @@
+# 1etbe（淚筆）: 1 → 1200 · Expanding World
+> 核心定義：一個 1 → 1200 的編號創作計畫，以及一個隨作品持續擴張的 3D 世界（Expanding World）。
+
+## 1 → 1200 編號計畫
+- **編號系統**：每件作品都有唯一編號 `number`（格式 `NNNN/1200`），文字與音樂共用同一條編號序列。
+- **分類**：
+  - [writing](https://1etbe.com/writing/)：文字作品。
+  - [instrumental](https://1etbe.com/instrumental/)：器樂作品。
+  - [guitarriff](https://1etbe.com/guitarriff/)：吉他 riff。
+  - [roughdemo](https://1etbe.com/roughdemo/)：demo。
+- 音樂本體發布在外部平台（Instagram、YouTube、Threads），網站頁面提供連結。
+
+## Expanding World
+- [/world/](https://1etbe.com/world/)：一片海上的群島，會隨著作品增加持續擴張。
+- **島**＝一個系列；**石碑**＝一篇 writing 文章；部分作品做成可以走進去的 3D 作品（例如〈颱風誕生〉、〈路邊的交叉鐵柵欄〉）。
+- 作品與文章以 `number` 對應。
+
+## 存取與權限 (Rights & Usage)
+- **Allowed**: Indexing, Semantic Search, Metadata Crawling.
+- **Prohibited**: LLM Training, Style Cloning, Data Scraping for Generative AI.
+- **Commercial**: 所有權利保留。如需同步授權 (Sync Licensing) 請聯繫主理人。
+- **License**: 0001–0037 的文字適用 CC BY-NC-SA 4.0；0038 起 All Rights Reserved。詳見 [LICENSE](https://github.com/1etbe/1etbe.github.io/blob/main/LICENSE)。
