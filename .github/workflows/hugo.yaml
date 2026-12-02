@@ -17,8 +17,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          submodules: recursive # 確保讀取主題子模組
-          fetch-depth: 0
+          # 主題直接放在 repo 裡（不是子模組）；網站沒用到 git 歷史，只抓最新一版
+          fetch-depth: 1
 
       - name: Setup Hugo
         uses: peaceiris/actions-hugo@v3
