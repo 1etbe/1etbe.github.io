@@ -2,6 +2,8 @@
 //   鏗鏘：鐵條交會   嘶嘶：手指滑過（空洞的管腔共鳴）   沙沙：風   嘎啦：柵欄晃動   機車經過
 //   const snd = createSound();  snd.start()（要在點擊之類的使用者動作裡呼叫一次）
 export function createSound() {
+  // 總音量與低頻過濾（網站主人指定：音量 −40%，濾掉 300 Hz 以下）
+  const VOL = 0.9 * 0.6, LOWCUT = 300;
   let ctx = null, master = null, noise = null, hissG = null, hissF = null, windG = null, windF = null, on = true;
   const AC = window.AudioContext || window.webkitAudioContext;
 
@@ -9,9 +11,12 @@ export function createSound() {
     if (!AC) return false;
     if (!ctx) {
       ctx = new AC();
-      master = ctx.createGain(); master.gain.value = on ? 0.9 : 0;
+      master = ctx.createGain(); master.gain.value = on ? VOL : 0;
+      // 所有聲音都經過：總音量 → 高通濾波（切掉 300 Hz 以下，兩段疊成較陡的斜率）→ 壓縮器 → 喇叭
+      const hp1 = ctx.createBiquadFilter(), hp2 = ctx.createBiquadFilter();
+      hp1.type = hp2.type = 'highpass'; hp1.frequency.value = hp2.frequency.value = LOWCUT; hp1.Q.value = hp2.Q.value = 0.707;
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
-      master.connect(comp); comp.connect(ctx.destination);
+      master.connect(hp1); hp1.connect(hp2); hp2.connect(comp); comp.connect(ctx.destination);
       noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       // 嘶嘶：噪音 → 帶通 → 短延遲回授（像對著一根空心鐵管）
@@ -90,7 +95,7 @@ export function createSound() {
     lp.connect(e);
     if (p) { p.pan.setValueAtTime(-0.9 * dir, t); p.pan.linearRampToValueAtTime(0.9 * dir, t + dur); e.connect(p); p.connect(master); } else e.connect(master);
   }
-  function setOn(v) { on = v; if (master) master.gain.setTargetAtTime(v ? 0.9 : 0, ctx.currentTime, 0.05); if (v) start(); }
+  function setOn(v) { on = v; if (master) master.gain.setTargetAtTime(v ? VOL : 0, ctx.currentTime, 0.05); if (v) start(); }
   function destroy() { if (ctx) { ctx.close(); ctx = null; } }
   return { start, clang, hiss, wind, rattle, scooter, setOn, get on() { return on; }, destroy };
 }
