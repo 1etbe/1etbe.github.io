@@ -108,7 +108,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 ## 颱風（works/typhoon/）
 
 - `core.js`：雲、海、海鳥、血霧、強度邏輯（`state.Lt` 目標、`state.Lc` 目前、`state.birth`）；`setDetail(0–1)`；`seaRadius` 有值＝世界模式。
-- `ui.js`：標題、控制列、五階段文字（`STAGES`，原文照搬，不可改寫）、配樂（YouTube nocookie 嵌入，在文字面板頂端）、BPM 對照：≤40% 「—」、41–60% 144/233/377/610/987、≤70% 1200、<80% 1597、80–83% 0、>83% 2584。
+- `ui.js`：標題、控制列、五階段文字（`STAGES`，原文照搬，不可改寫）、配樂（YouTube nocookie 嵌入，在文字面板頂端；原文裡的《曲名》行做成音符按鈕，點了播放，和柵欄一樣）、BPM 對照：≤40% 「—」、41–60% 144/233/377/610/987、≤70% 1200、<80% 1597、80–83% 0、>83% 2584。
 - 五階段對應文章：0056、0058、0060、0061、0063（0062 也列在 posts 裡）。
 
 ## 路邊的交叉鐵柵欄（works/fence/）
