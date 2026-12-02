@@ -26,7 +26,8 @@ const CSS = `
 .ty .ty-tag{color:var(--acc);font-size:13px}
 .ty h2{font:600 20px/1.3 "Noto Serif TC",serif;margin:4px 0 12px}
 .ty .ty-inner p{margin:0 0 10px;white-space:pre-line;font-size:15px;line-height:1.75}
-.ty .ty-inner p.song{color:var(--acc);font-size:13px;margin:14px 0 6px}
+.ty .ty-inner .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:14px 0 6px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
+.ty .ty-inner .song svg{width:14px;height:14px;flex:none}
 .ty a.orig{display:inline-block;margin:6px 0 0;color:var(--acc);font-size:13px}
 .ty .ty-tab{position:absolute;left:-44px;top:50%;transform:translateY(-50%);width:44px;min-height:150px;padding:14px 0;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);writing-mode:vertical-rl;letter-spacing:.25em;display:flex;align-items:center;justify-content:center;gap:12px}
 .ty .ty-tab[aria-expanded=true]{color:var(--acc)}
@@ -90,7 +91,16 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
 
   // 五階段文字
   let curStage = -1, stTimer = 0, open = false, offT = 0, offC = 0;
-  function para(t) { const e = document.createElement('p'); e.textContent = t; if (t.startsWith('《')) e.className = 'song'; return [e]; }
+  // 原文裡的《曲名》：做成和柵欄一樣的音符按鈕，點了播放配樂（文字照原文，不改）
+  function para(t) {
+    if (t.startsWith('《')) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'song'; b.innerHTML = NOTE;
+      b.append(t); b.setAttribute('aria-label', '播放 ' + KY.name);
+      b.onclick = () => (pcard.hidden ? play(KY) : null);
+      return [b];
+    }
+    const e = document.createElement('p'); e.textContent = t; return [e];
+  }
   function showStage(i, force) {
     if (i === curStage && !force) return; curStage = i; tabN.textContent = `${i + 1}/5`;
     if (!open) { tab.classList.remove('ping'); void tab.offsetWidth; tab.classList.add('ping'); }

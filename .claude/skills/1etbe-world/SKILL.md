@@ -44,6 +44,7 @@ Three.js 0.170.0（jsdelivr importmap）、純 ES modules、沒有打包工具�
 2. `world.js` 讀它；`num` = `number` 前四碼。
 3. 標題以 `SERIES[].match` 任一字串開頭 → 那座島；否則 → 散篇。
 4. 列在「有 `at` 的作品」`posts` 裡的文章不當石碑（「搬進」作品）；沒有文章也沒有島上作品的島不建。
+5. 島上文章的順序在 `groupIslands` 用 `sortPosts(posts, order)` 排好一次：系列有 `order`（標題開頭清單）就先依它分組、組內照編號；沒有就照編號。石碑繞圈（`buildIsland`）與島卡片清單都直接用 `i.posts` 的順序。日晷用 `order` 排成朝→午→夕→夜。
 
 ## 作品的三種放法
 
@@ -107,7 +108,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 ## 颱風（works/typhoon/）
 
 - `core.js`：雲、海、海鳥、血霧、強度邏輯（`state.Lt` 目標、`state.Lc` 目前、`state.birth`）；`setDetail(0–1)`；`seaRadius` 有值＝世界模式。
-- `ui.js`：標題、控制列、五階段文字（`STAGES`，原文照搬，不可改寫）、配樂（YouTube nocookie 嵌入，在文字面板頂端）、BPM 對照：≤40% 「—」、41–60% 144/233/377/610/987、≤70% 1200、<80% 1597、80–83% 0、>83% 2584。
+- `ui.js`：標題、控制列、五階段文字（`STAGES`，原文照搬，不可改寫）、配樂（YouTube nocookie 嵌入，在文字面板頂端；原文裡的《曲名》行做成音符按鈕，點了播放，和柵欄一樣）、BPM 對照：≤40% 「—」、41–60% 144/233/377/610/987、≤70% 1200、<80% 1597、80–83% 0、>83% 2584。
 - 五階段對應文章：0056、0058、0060、0061、0063（0062 也列在 posts 裡）。
 
 ## 路邊的交叉鐵柵欄（works/fence/）

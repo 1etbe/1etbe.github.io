@@ -44,7 +44,7 @@ async function loadPosts() {
 }
 function groupIslands(posts) {
   const isl = new Map();
-  const mk = (s) => ({ id: s.id, name: s.name, pos: s.pos, posts: [], works: [] });
+  const mk = (s) => ({ id: s.id, name: s.name, pos: s.pos, order: s.order, posts: [], works: [] });
   for (const s of SERIES) isl.set(s.id, mk(s));
   isl.set(MISC.id, mk(MISC));
   // 已經長成「活在世界裡的作品」（有 at）的文章，不再當石碑；它們住在作品裡
@@ -63,7 +63,13 @@ function groupIslands(posts) {
   let k = 0;
   for (const i of list) if (!i.pos) { const a = k * 2.4; i.pos = [Math.cos(a) * (120 + k * 25), Math.sin(a) * (120 + k * 25)]; k++; }
   for (const i of list) i.R = 8 + 2.2 * Math.sqrt(Math.max(1, i.posts.length)) + (i.works.some((w) => !w.at) ? 4 : 0);
+  for (const i of list) i.posts = sortPosts(i.posts, i.order);
   return list;
+}
+// 島上文章的順序：有 order 就先照 order 分組（例如日晷的朝→午→夕→夜），組內照編號
+function sortPosts(posts, order) {
+  const rank = (p) => { const k = (order || []).findIndex((m) => p.title.startsWith(m)); return k < 0 ? Infinity : k; };
+  return [...posts].sort((a, b) => rank(a) - rank(b) || a.num.localeCompare(b.num));
 }
 
 // ── 場景 ──────────────────────────────────────────────────
@@ -189,7 +195,7 @@ function buildIsland(i) {
 
   const onIsland = i.works.filter((w) => !w.at && !w.onIsland);   // 島中央的小模型或發光塔
   const living = i.works.filter((w) => w.onIsland);                // 住在島上、可以原地進入的作品（例如橫貫島上的路）
-  const posts = [...i.posts].sort((a, b) => a.num.localeCompare(b.num));
+  const posts = i.posts;   // groupIslands 已經排好（order 或編號）
   const ring = i.R * (onIsland.length ? 0.62 : 0.5);
   // 石碑的角度；島上有路（clear）時，石碑排在路的兩側，不擋路
   const strip = living.find((w) => w.clear);
@@ -295,7 +301,7 @@ function showCard(kind, data, island) {
       card.append(acts);
     }
     const ul = h('ul');
-    [...data.posts].sort((a, b) => a.num.localeCompare(b.num)).forEach((p) => ul.append(postLink(p)));
+    data.posts.forEach((p) => ul.append(postLink(p)));
     card.append(ul);
   } else if (kind === 'post') {
     const w = workOf(data);
