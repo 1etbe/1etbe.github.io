@@ -6,7 +6,7 @@ authors: ["1etbe"]
 1etbe 淚筆 💧✍️  
 1 -> 1200  
 
-{{< button href="/world/" >}}進入世界 →{{< /button >}}
+{{< button href="/world/" >}}world →{{< /button >}}
 
 正職：觀測員・博物學家。項目：萬物。  
 目標製作音樂專輯！  
