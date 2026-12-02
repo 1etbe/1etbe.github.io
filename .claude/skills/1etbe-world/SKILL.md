@@ -44,6 +44,7 @@ Three.js 0.170.0（jsdelivr importmap）、純 ES modules、沒有打包工具�
 2. `world.js` 讀它；`num` = `number` 前四碼。
 3. 標題以 `SERIES[].match` 任一字串開頭 → 那座島；否則 → 散篇。
 4. 列在「有 `at` 的作品」`posts` 裡的文章不當石碑（「搬進」作品）；沒有文章也沒有島上作品的島不建。
+5. 島上文章的順序在 `groupIslands` 用 `sortPosts(posts, order)` 排好一次：系列有 `order`（標題開頭清單）就先依它分組、組內照編號；沒有就照編號。石碑繞圈（`buildIsland`）與島卡片清單都直接用 `i.posts` 的順序。日晷用 `order` 排成朝→午→夕→夜。
 
 ## 作品的三種放法
 
