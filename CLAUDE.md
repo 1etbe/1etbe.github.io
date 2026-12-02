@@ -13,7 +13,7 @@
 ## 網站結構
 
 - `hugo.toml`：網站設定。`[outputs]` 讓每個分類多輸出 `index.json`，世界用它讀文章清單。
-- `themes/blowfish`：git 子模組，固定在某個 commit；不要隨便更新。
+- `themes/blowfish`：Blowfish **v2.98.0**，檔案直接放在 repo 裡（不是子模組）；不要隨便更新，也不要改裡面的檔案——客製一律放在網站自己的 `layouts/`、`assets/`。曾經改成子模組，但網站主人在 Windows 上 pull 時舊資料夾刪不掉，已還原（#19）；`exampleSite` 也因為同樣原因保留不刪。
 - `layouts/_default/list.json`：分類的 JSON 輸出樣板。
 - `layouts/partials/extend-head-uncached.html`：Blowfish 的擴充點；只在首頁把 `/world/?bg=1` 嵌成背景。
 - `static/world/`：3D 世界（原封不動發布到 `/world/`）。細節見技能 `1etbe-world`。

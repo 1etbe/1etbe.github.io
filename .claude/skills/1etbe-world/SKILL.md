@@ -125,7 +125,6 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 
 ```bash
 # Hugo 0.155.3（和部署一致）：github.com/gohugoio/hugo/releases 下載 hugo_extended_0.155.3_linux-amd64.tar.gz
-git submodule update --init --depth 1
 hugo --minify -d /tmp/pub
 find /tmp/pub/world -type f \( -name '*.js' -o -name '*.html' \) -exec sed -i "s/__BUILD__/test1234/g" {} +
 # 沙盒連不到 jsdelivr 時：npm i three@0.170.0，複製 build/ 與 examples/ 到 /tmp/pub/_three/，
