@@ -3,6 +3,8 @@ title = "1etbe"
 theme = "blowfish"
 defaultContentLanguage = "zh-tw"
 hasCJKLanguage = true
+# 只用繁體中文；Blowfish 主題內建的英文（en）關掉，免得多長出一個 /en/ 首頁
+disableLanguages = ["en"]
 
 
 [params]
