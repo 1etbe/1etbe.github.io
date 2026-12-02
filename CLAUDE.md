@@ -13,7 +13,7 @@
 ## 網站結構
 
 - `hugo.toml`：網站設定。`[outputs]` 讓每個分類多輸出 `index.json`，世界用它讀文章清單。
-- `themes/blowfish`：git 子模組，固定在 Blowfish **v2.98.0**（commit `d0a1a5b`）；不要隨便更新。repo 裡只記這個版本號，主題檔案本身不在 repo 裡；clone 之後要跑 `git submodule update --init --depth 1` 才有檔案。主題的客製一律放在網站自己的 `layouts/`、`assets/`，不改子模組裡的檔案。
+- `themes/blowfish`：git 子模組，固定在某個 commit；不要隨便更新。
 - `layouts/_default/list.json`：分類的 JSON 輸出樣板。
 - `layouts/partials/extend-head-uncached.html`：Blowfish 的擴充點；只在首頁把 `/world/?bg=1` 嵌成背景。
 - `static/world/`：3D 世界（原封不動發布到 `/world/`）。細節見技能 `1etbe-world`。
@@ -23,8 +23,6 @@
 ## 升級
 
 Hugo、Blowfish、Three.js 都是固定版本。要升級時：開分支、一起升到互相相容的版本、本機建置與瀏覽器測試、發 PR。
-
-升級 Blowfish：`cd themes/blowfish && git fetch --depth 1 origin tag vX.Y.Z && git checkout vX.Y.Z`，回到網站根目錄 `git add themes/blowfish` 提交（只會改一行版本指標）。
 
 ## 技能
 

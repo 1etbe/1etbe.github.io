@@ -1,7 +1,6 @@
 @echo off
 echo [1/4] Syncing from Cloud...
 git pull origin main
-git submodule update --init --depth 1
 
 echo.
 echo [2/4] Staging local changes...
