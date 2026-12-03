@@ -359,7 +359,8 @@ transformed.x+=sin(ph)*sw;transformed.z+=cos(ph*.8+1.)*sw*.6;`);
   barGeo.setIndex(idx);
   barGeo.computeBoundingSphere();
   // 灰鐵：新長出來的部分先是白鐵的亮光，再慢慢黯淡、硬化成灰
-  const barMat = track(new THREE.MeshStandardMaterial({ color: 0x7c8289, metalness: 0.55, roughness: 0.42 }));
+  // 淺灰色（RGB 225, 223, 217）；金屬感調低一點，沒有環境貼圖時金屬面才不會變暗
+  const barMat = track(new THREE.MeshStandardMaterial({ color: 0xe1dfd9, metalness: 0.25, roughness: 0.45 }));
   barMat.onBeforeCompile = (sh) => {
     for (const k of ['uG', 'uV', 'uAge', 'uTime', 'uWind', 'uTouchP', 'uTouchA', 'uRing']) sh.uniforms[k] = U[k];
     sh.vertexShader = sh.vertexShader
