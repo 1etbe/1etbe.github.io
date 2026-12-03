@@ -4,6 +4,8 @@
 export function createSound() {
   // 總音量與低頻過濾（網站主人指定：音量 −40%，濾掉 300 Hz 以下）
   const VOL = 0.9 * 0.6, LOWCUT = 300;
+  // 摸鐵線（嘶嘶）的效果：tremolo 速度（Hz）與深度（0–1）、回音的間隔（秒）與音量、殘響長度（秒）與音量
+  const TREM_RATE = 5.5, TREM_DEPTH = 0.6, ECHO_TIME = 0.32, ECHO_MIX = 0.4, VERB_TIME = 2.2, VERB_MIX = 0.35;
   let ctx = null, master = null, noise = null, hissG = null, hissF = null, windG = null, windF = null, on = true;
   const AC = window.AudioContext || window.webkitAudioContext;
 
@@ -24,7 +26,18 @@ export function createSound() {
       const sum = ctx.createGain(), dl = ctx.createDelay(0.05), fb = ctx.createGain();
       dl.delayTime.value = 0.0042; fb.gain.value = 0.62;
       hissG = ctx.createGain(); hissG.gain.value = 0;
-      hs.connect(hissF); hissF.connect(sum); sum.connect(dl); dl.connect(fb); fb.connect(sum); sum.connect(hissG); hissG.connect(master);
+      hs.connect(hissF); hissF.connect(sum); sum.connect(dl); dl.connect(fb); fb.connect(sum); sum.connect(hissG);
+      // 摸鐵線的聲音再加效果（網站主人指定）：tremolo → 原聲＋回音一次（delay 不回授）＋殘響
+      const trem = ctx.createGain(), lfo = ctx.createOscillator(), depth = ctx.createGain();
+      trem.gain.value = 1 - TREM_DEPTH / 2; depth.gain.value = TREM_DEPTH / 2;
+      lfo.type = 'sine'; lfo.frequency.value = TREM_RATE; lfo.connect(depth); depth.connect(trem.gain); lfo.start();
+      hissG.connect(trem); trem.connect(master);
+      const echo = ctx.createDelay(1), echoG = ctx.createGain();
+      echo.delayTime.value = ECHO_TIME; echoG.gain.value = ECHO_MIX;
+      trem.connect(echo); echo.connect(echoG); echoG.connect(master);
+      const verb = ctx.createConvolver(), verbG = ctx.createGain();
+      verb.buffer = impulse(VERB_TIME); verbG.gain.value = VERB_MIX;
+      trem.connect(verb); echoG.connect(verb); verb.connect(verbG); verbG.connect(master);
       // 沙沙：柔和的風
       const ws = loop(); windF = ctx.createBiquadFilter(); windF.type = 'bandpass'; windF.frequency.value = 1300; windF.Q.value = 0.6;
       windG = ctx.createGain(); windG.gain.value = 0;
@@ -32,6 +45,12 @@ export function createSound() {
     }
     if (ctx.state === 'suspended') ctx.resume();
     return true;
+  }
+  // 殘響用的脈衝響應：左右聲道各一段指數衰減的噪音
+  function impulse(sec) {
+    const n = Math.floor(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
+    return b;
   }
   function loop() { const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true; s.loopStart = Math.random(); s.start(); return s; }
   const ready = () => ctx && ctx.state === 'running' && on;
