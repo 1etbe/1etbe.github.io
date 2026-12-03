@@ -5,7 +5,7 @@ description: 1etbe.com 的 /world/ 3D 世界：島嶼與石碑、活在世界裡
 
 # 1etbe 世界（static/world/）
 
-一片海上的群島。島＝一個系列，石碑＝一篇 writing 文章（自動讀取），活在世界裡的是 3D 作品（海上：颱風誕生；散篇島上：路邊的交叉鐵柵欄）。
+一片海上的群島。島＝一個系列，石碑＝一篇 writing 文章（自動讀取），活在世界裡的是 3D 作品（海上：颱風誕生；散篇島上：路邊的交叉鐵柵欄、窗台上的盆栽）。
 Three.js 0.170.0（jsdelivr importmap）、純 ES modules、沒有打包工具。
 
 ## 做一件新作品的流程（和網站主人約好的，照這個順序走）
@@ -87,7 +87,8 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 
 ### A′. 住在系列的島上、可以原地進入（`config.js` 寫 `onIsland: true`）——例如柵欄
 
-- config 另外可寫 `scale`（縮放）、`angle`（方向，度）、`clear`（這個半寬內不放石碑，給路用）。
+- config 另外可寫 `scale`（縮放）、`angle`（方向，度）、`clear`（這個半寬內不放石碑，給路用）、`spot`（`[沿長軸, 橫過長軸]`，相對島中心；不寫就在島中心）。
+- 島的形狀：`SERIES`／`MISC` 可寫 `size`（R 乘上去）、`stretch`＋`axis`（沿 axis 度方向拉長，石碑仍排在中間的圓上）。`world.island` 會多給 `stretch`。
 - `mount(THREE, world)` 會多收到 `world.island = { R, top, scale, angle }`（`top` 是島頂草地高度 `ISLAND_TOP` = 1.95）。作品自己縮放、決定高度；世界把它放到島中心、轉到 `angle`，`w.center` 就是作品物件的位置。
 - 不挖海洞、不掛自己的名牌（島的名牌顯示「· N 件 3D」，點島的卡片有進入按鈕）。島上的石碑排在 `clear` 帶的兩側。
 - `view` 用 getter 在進入時算，把作品座標換成相對 `w.center` 的世界座標（見 `fence/work.js` 的 `rel()`）。
@@ -113,7 +114,8 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 
 ## 路邊的交叉鐵柵欄（works/fence/）
 
-- 對應文章 0004（散篇，`series: 'misc'`），`onIsland: true, scale: 0.55, angle: 20, clear: 3.2`：一條橫貫散篇島的破爛柏油路。路長依島的大小（`2 × 0.74R / scale`）。
+- 對應文章 0004（散篇，`series: 'misc'`），`onIsland: true, scale: 0.55, angle: 20, clear: 3.2`：一條橫貫散篇島的破爛柏油路。路長依島的大小（`2 × 0.74R × stretch / scale`）。
+- 島上的柵欄可以拉長、等比例縮小：config 的 `fenceSpan`（沿路的起迄，世界單位，目前 [-8.3, 13]）與選填的 `fenceHeight`（世界單位，目前 0.465；原本 2.75）。`work.js` 換算成 `createFence` 的 `k`（只縮鐵條與火花，路不縮）、`cx`、`fenceLength`；`core.aim`／`core.views` 跟著換，`fit(v, aspect, aim)`。獨立頁不受影響（k=1）。
 - 路面是格網：`m(x, z)` = 離路緣的距離（加上咬缺和坑洞），邊緣格點往下沉進土裡；底下一層土（`SOIL`）比島的草地高一點點。裂縫、碎石、小草、咸豐草（白花瓣黃花心）都是程式產生的，草會隨風擺。獨立頁用 `ground: true` 墊一塊和島一樣的土丘。
 - 配樂：Hello again - liana flores（YouTube 嵌入，和颱風同一種做法），文字分頁下方的音符按鈕。
 - `core.js`：路（見上）、鐵條（兩族 45° 斜線 x−y=c、x+y=c，間距 S=2.5、高 H=5、長 FL=30；到頂端繞著對方捲一圈半）、交會火花、機車排氣、風。全部鐵條合成一個網格，生長用 shader 的 `uG`（生長時鐘）裁切，新長的部分白亮、`AGE` 秒後暗成灰。
@@ -121,6 +123,13 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 - `sound.js`：Web Audio 即時合成（鏗、嘶嘶、沙沙、嘎啦、機車經過），沒有音檔。
 - `ui.js`：原文六段（照搬 0004，不可改寫），依生長進度亮起對應的一段；在鐵線上按住拖曳是「摸」（會暫停 OrbitControls），按在空白處才轉視角。
 - 世界裡遠看是長好的；進入時重新從瀝青長出來。鏡頭距離 >700 只留瀝青（鐵線太細會閃）。
+
+## 窗台上的盆栽（works/pothos/）
+
+- 對應文章 0006（散篇），`onIsland: true, scale: 0.5, angle: 183, spot: [16, -6.5]`：路北側、柵欄盡頭的一棟破損大樓；陽台在頂樓（那一戶一路完整到屋頂，其他部分塌了），朝北面向颱風；前面開放、左右兩側是白鐵窗（拉長六角格），盆栽放在陽台前緣，兩條藤垂到外面。
+- 大樓、陽台、鐵窗、瓦礫是**實體網格**（自己堆的方塊，合成兩個 Mesh：混凝土、鐵窗），受世界的燈照；黃金葛、盆、土、浮塵是**點**。
+- 葉影／盆影／鐵窗格影：建置時用 CPU 算（`shadeAt`），烘進葉子的點（`aLit`）和地磚、陽台後牆的 canvas 貼圖（牆的門窗用 alphaTest 挖空）。
+- `ui.js`：原文八段（照搬 0006）、配樂 La femme d'argent - Air、近看盆栽（站在盆栽後面越過它往外看，遠處就是颱風；只在牆這一側擺動、不會穿牆）／看整棟、風、自動環繞。進入時把相機 `near` 暫時調成 0.02，離開還原。LOD：距離 <90 才畫點，大樓一直都在。
 
 ## 本機測試流程
 

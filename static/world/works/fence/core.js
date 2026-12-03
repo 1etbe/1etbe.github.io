@@ -7,6 +7,8 @@
 //
 // grown ：一開始就已經長好（世界裡的預設，遠遠看到的是長好的柵欄）
 // scale ：整件作品的縮放（放在島上時用）；roadLength：路長（柵欄座標）；ground：底下墊一塊土丘（獨立頁用）
+// k     ：只把柵欄（鐵條、火花）等比例縮小，形狀不變；路不跟著縮（島上用，讓柵欄只有一層樓高）
+// fenceLength：柵欄的長度（縮小前的柵欄座標，預設 FL）；cx：柵欄中心在路上的位置（路的座標）
 // shared：要和宿主共用的 uniforms（例如世界的 uDay）
 //
 // 柵欄在自己的座標裡：沿 x 展開，長 FL、高 H，站在 z = ZF、瀝青面 y = Y0 上。
@@ -17,12 +19,12 @@ export const SIDE = [7, 5, 22], AIM = [0, 3.2, -2], FRONT = [0, 4.2, 28];
 // 在島上時，鏡頭從石碑上方往下看，才不會被石碑擋住
 export const ISLAND_SIDE = [8, 14, 22], ISLAND_FRONT = [0, 13, 25];
 // 直式螢幕（手機）：改從柵欄的一端斜看，讓整排往畫面深處延伸，再稍微拉遠
-export function fit(v, aspect = innerWidth / innerHeight) {
+export function fit(v, aspect = innerWidth / innerHeight, aim = AIM) {
   if (aspect >= 1) return v;
   if (v === SIDE) v = [17, 5.5, 12];
   else if (v === ISLAND_SIDE) v = [18, 12, 13];
   const k = Math.min(1.8, 0.8 / Math.max(aspect, 0.4));
-  return [AIM[0] + (v[0] - AIM[0]) * k, AIM[1] + (v[1] - AIM[1]) * k, AIM[2] + (v[2] - AIM[2]) * k];
+  return [aim[0] + (v[0] - aim[0]) * k, aim[1] + (v[1] - aim[1]) * k, aim[2] + (v[2] - aim[2]) * k];
 }
 const FL = 30, H = 5, S = 2.5, Y0 = 0.8, ZF = -2, V = 0.22, AGE = 6, R_BAR = 0.085, R_POST = 0.13;
 
@@ -40,16 +42,19 @@ export function createFence(THREE, opts = {}) {
 
   // ── 鐵條的路徑 ──────────────────────────────────────────
   // 兩族斜線：A 往右上（x − y = c），B 往左上（x + y = c）。c 每隔 S 一條，合起來就是菱形的棋盤。
+  // 縮小（k < 1）時：柵欄座標不變，只在放進網格時乘上 k；路徑的取樣也跟著放粗一點，免得頂點太多
+  const K = opts.k || 1, CX = opts.cx || 0, FLN = opts.fenceLength || FL, coarse = Math.max(1, 0.35 / K);
+  const KR = K < 1 ? Math.min(1, K * 1.8) / K : 1;   // 鐵條粗細：縮小時稍微粗一點，遠看才不會斷斷續續
   const bars = [];
-  const half = FL / 2;
+  const half = FLN / 2;
   function line(x0, y0, x1, y1, pts) {
-    const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.06));
+    const n = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (0.06 * coarse)));
     for (let i = pts.length ? 1 : 0; i <= n; i++) { const t = i / n; pts.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 0]); }
   }
   // 到頂端後，依著對方轉彎：一圈半的渦卷，圓心剛好落在對方的鐵條上，所以是「繞著對方」捲；前後微微錯開
   function curl(pts, heading, sigma) {
     let [x, y] = pts[pts.length - 1], th = heading, turned = 0;
-    const T = 1.75 * Math.PI, rho0 = 0.55, ds = 0.05;
+    const T = 1.75 * Math.PI, rho0 = 0.55, ds = 0.05 * coarse;
     while (turned < T) {
       const rho = rho0 * (1 - 0.7 * turned / T), d = ds / rho;
       th += sigma * d; turned += d; x += Math.cos(th) * ds; y += Math.sin(th) * ds;
@@ -84,7 +89,8 @@ export function createFence(THREE, opts = {}) {
   // 生長順序：從瀝青竄出的一條一條、隨機錯開；從柱子長出的，等柱子長到那個高度才開始
   const fromGround = bars.filter((b) => !b.post);
   for (let i = fromGround.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [fromGround[i], fromGround[j]] = [fromGround[j], fromGround[i]]; }
-  fromGround.forEach((b, i) => { b.start = 1.5 + i * 0.95 + R() * 0.5; });
+  const gap = 0.95 * Math.min(1, FL / FLN);   // 柵欄變長時，一條一條冒出來的間隔縮短，長完的時間差不多
+  fromGround.forEach((b, i) => { b.start = 1.5 + i * gap + R() * 0.5; });
   bars.filter((b) => b.post).forEach((b) => { b.start = b.y0 / V; });
   const all = [...posts, ...bars];
   for (const b of all) {
@@ -102,7 +108,7 @@ export function createFence(THREE, opts = {}) {
     if (y <= 1e-6 || y > H + 1e-6 || Math.abs(x) >= half - 1e-6) continue;
     if (y < a.y0 - 1e-6 || y > a.y1 + 1e-6 || y < b.y0 - 1e-6 || y > b.y1 + 1e-6) continue;
     const t = Math.max(a.start + (y - a.y0) * Math.SQRT2 / V, b.start + (y - b.y0) * Math.SQRT2 / V);
-    events.push({ t, x, y, big: Math.abs(y - H) < 1e-6 ? 1 : 0, local: new THREE.Vector3(x, Y0 + y, ZF) });
+    events.push({ t, x, y, big: Math.abs(y - H) < 1e-6 ? 1 : 0, local: new THREE.Vector3(CX + K * x, Y0 + K * y, ZF) });
   }
   events.sort((p, q) => p.t - q.t);
 
@@ -121,7 +127,7 @@ export function createFence(THREE, opts = {}) {
   const h2 = (x, y) => hash1(x * 157.31 + y * 113.97);
   const nz2 = (x, y) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
     return (h2(i, j) * (1 - u) + h2(i + 1, j) * u) * (1 - v) + (h2(i, j + 1) * (1 - u) + h2(i + 1, j + 1) * u) * v; };
-  const L = Math.max(FL + 6, opts.roadLength || FL + 8), W = 9;
+  const L = Math.max(K * FLN + 6, opts.roadLength || FL + 8), W = 9;
   const hw = (x) => W / 2 + (fbm1(x * 0.32 + 4, 1) - 0.5) * 2.4;            // 每個 x 的路半寬（忽寬忽窄）
   const hl = (z) => L / 2 + (fbm1(z * 0.5 + 9, 3) - 0.5) * 4.5;            // 兩端參差
   const holeN = (x, z) => nz2(x * 0.3 + 20, z * 0.3 + 5) * 0.75 + nz2(x * 0.9, z * 0.9) * 0.25;
@@ -327,7 +333,7 @@ transformed.x+=sin(ph)*sw;transformed.z+=cos(ph*.8+1.)*sw*.6;`);
   const pos = [], nor = [], aS = [], aSt = [], idx = [];
   const t3 = new THREE.Vector3(), n1 = new THREE.Vector3(), n2 = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
   for (const b of all) {
-    const r = b.fam === 'P' ? R_POST : R_BAR, P = b.pts, base = pos.length / 3;
+    const r = (b.fam === 'P' ? R_POST : R_BAR) * KR, P = b.pts, base = pos.length / 3;
     for (let i = 0; i < P.length; i++) {
       const a = P[Math.max(0, i - 1)], c = P[Math.min(P.length - 1, i + 1)];
       t3.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]).normalize();
@@ -335,7 +341,7 @@ transformed.x+=sin(ph)*sw;transformed.z+=cos(ph*.8+1.)*sw*.6;`);
       for (let j = 0; j < RAD; j++) {
         const an = (j / RAD) * Math.PI * 2, cs = Math.cos(an), sn = Math.sin(an);
         const nx = n1.x * cs + n2.x * sn, ny = n1.y * cs + n2.y * sn, nz = n1.z * cs + n2.z * sn;
-        pos.push(P[i][0] + nx * r, Y0 + P[i][1] + ny * r, ZF + P[i][2] + nz * r); nor.push(nx, ny, nz);
+        pos.push(CX + K * (P[i][0] + nx * r), Y0 + K * (P[i][1] + ny * r), ZF + K * (P[i][2] + nz * r)); nor.push(nx, ny, nz);
         aS.push(P[i][3]); aSt.push(b.start);
       }
       if (i) for (let j = 0; j < RAD; j++) {
@@ -360,8 +366,8 @@ transformed.x+=sin(ph)*sw;transformed.z+=cos(ph*.8+1.)*sw*.6;`);
 attribute float aS,aStart;uniform float uTime,uWind;varying float vS,vStart;varying vec3 vLoc;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vS=aS;vStart=aStart;vLoc=transformed;
-float hy=clamp((transformed.y-${Y0.toFixed(2)})/${H.toFixed(1)},0.,1.3);
-transformed.z+=uWind*(.075*sin(uTime*2.3+transformed.x*.35)+.02*sin(uTime*17.+transformed.x*1.3))*hy*hy;`);
+float hy=clamp((transformed.y-${Y0.toFixed(2)})/${(H * K).toFixed(3)},0.,1.3);
+transformed.z+=uWind*(.075*sin(uTime*2.3+transformed.x*${(0.35 / K).toFixed(3)})+.02*sin(uTime*17.+transformed.x*${(1.3 / K).toFixed(3)}))*hy*hy*${K.toFixed(3)};`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform float uG,uV,uAge,uTouchA;uniform vec3 uTouchP;uniform vec4 uRing;varying float vS,vStart;varying vec3 vLoc;`)
@@ -372,8 +378,8 @@ float ageS=(grown-vS)/uV,fresh=exp(-ageS/uAge),tip=exp(-(grown-vS)/.14);`)
 diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.94,.96,.98),fresh);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 totalEmissiveRadiance+=vec3(.86,.92,1.)*(fresh*.9+tip*2.4);
-float dT=distance(vLoc,uTouchP);totalEmissiveRadiance+=vec3(1.,.83,.58)*uTouchA*exp(-dT*dT/.22)*1.7;
-float rd=abs(distance(vLoc,uRing.xyz)-uRing.w*3.5);totalEmissiveRadiance+=vec3(.82,.88,1.)*exp(-rd*rd/.03)*exp(-uRing.w*1.4)*.8;`);
+float dT=distance(vLoc,uTouchP)/${K.toFixed(3)};totalEmissiveRadiance+=vec3(1.,.83,.58)*uTouchA*exp(-dT*dT/.22)*1.7;
+float rd=abs(distance(vLoc,uRing.xyz)/${K.toFixed(3)}-uRing.w*3.5);totalEmissiveRadiance+=vec3(.82,.88,1.)*exp(-rd*rd/.03)*exp(-uRing.w*1.4)*.8;`);
   };
   barMat.customProgramCacheKey = () => 'fence-bar';
   const fence = new THREE.Mesh(barGeo, barMat);
@@ -381,14 +387,14 @@ float rd=abs(distance(vLoc,uRing.xyz)-uRing.w*3.5);totalEmissiveRadiance+=vec3(.
 
   // 擊掌的火花
   const spGeo = track(new THREE.BufferGeometry());
-  spGeo.setAttribute('position', new THREE.Float32BufferAttribute(events.flatMap((e) => [e.x, Y0 + e.y, ZF + 0.02]), 3));
+  spGeo.setAttribute('position', new THREE.Float32BufferAttribute(events.flatMap((e) => [CX + K * e.x, Y0 + K * e.y, ZF + 0.02]), 3));
   spGeo.setAttribute('aT', new THREE.Float32BufferAttribute(events.map((e) => e.t), 1));
   spGeo.setAttribute('aBig', new THREE.Float32BufferAttribute(events.map((e) => e.big), 1));
   const spMat = track(new THREE.ShaderMaterial({
     uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute float aT,aBig;uniform float uG,uScale,uSize;varying float vA;
  void main(){float d=uG-aT;vA=d>0.?exp(-d*2.2)*(.8+.6*aBig):0.;vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;
-  gl_PointSize=vA>.004?min(max((.4+.45*aBig)*(1.+d*1.6)*uSize*uScale/-mv.z,1.),72.):0.;}`,
+  gl_PointSize=vA>.004?min(max((.4+.45*aBig)*(1.+d*1.6)*uSize*${K.toFixed(3)}*uScale/-mv.z,1.),72.):0.;}`,
     fragmentShader: `varying float vA;void main(){vec2 q=gl_PointCoord-.5;float d=length(q)*2.;if(d>1.)discard;
  float star=(max(0.,1.-abs(q.x)*14.)+max(0.,1.-abs(q.y)*14.))*(1.-d);float a=(pow(1.-d,2.2)+star*.7)*vA;gl_FragColor=vec4(vec3(1.,.95,.84)*a,a);}`,
   }));
@@ -421,10 +427,10 @@ float rd=abs(distance(vLoc,uRing.xyz)-uRing.w*3.5);totalEmissiveRadiance+=vec3(.
   group.add(exhaust);
 
   // 點選用的隱形平面（摸柵欄）
-  const hitGeo = track(new THREE.PlaneGeometry(FL + 3, H + 3));
+  const hitGeo = track(new THREE.PlaneGeometry(K * (FLN + 3), K * (H + 3)));
   const hitMat = track(new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
   const hitPlane = new THREE.Mesh(hitGeo, hitMat);
-  hitPlane.position.set(0, Y0 + H / 2 + 0.5, ZF);
+  hitPlane.position.set(CX, Y0 + K * (H / 2 + 0.5), ZF);
   group.add(hitPlane);
 
   // ── 狀態 ────────────────────────────────────────────────
@@ -454,9 +460,9 @@ float rd=abs(distance(vLoc,uRing.xyz)-uRing.w*3.5);totalEmissiveRadiance+=vec3(.
         if (d < bd) { bd = d; best = p; }
       }
     }
-    return best ? { d: Math.sqrt(bd), local: new THREE.Vector3(best[0], Y0 + best[1], ZF + best[2]) } : null;
+    return best ? { d: Math.sqrt(bd), local: new THREE.Vector3(CX + K * best[0], Y0 + K * best[1], ZF + K * best[2]) } : null;
   }
-  const toFence = (local) => [local.x, local.y - Y0];
+  const toFence = (local) => [(local.x - CX) / K, (local.y - Y0) / K];
   function setTouch(local, a) { if (local) U.uTouchP.value.copy(local); state.touchA = a; }
   function ring(local) { U.uRing.value.set(local.x, local.y, local.z, 0); }
 
@@ -498,6 +504,9 @@ float rd=abs(distance(vLoc,uRing.xyz)-uRing.w*3.5);totalEmissiveRadiance+=vec3(.
     group.clear();
   }
 
-  const views = opts.island ? { side: ISLAND_SIDE, front: ISLAND_FRONT } : { side: SIDE, front: FRONT };
-  return { views, group, U, state, update, regrow, setGrown, setDetail, nearBar, toFence, setTouch, ring, hitPlane, events, doneT, reduce, dispose, scale, toWorld, SOIL, Y0, L };
+  // 鏡頭：縮小的柵欄（一層樓高）從斜前方低低地看過去
+  let views = opts.island ? { side: ISLAND_SIDE, front: ISLAND_FRONT } : { side: SIDE, front: FRONT }, aim = AIM;
+  if (K < 1) { aim = [CX + 3, Y0 + K * H * 0.5, ZF]; views = { side: [CX + 11, Y0 + 3.6, ZF + 9], front: [CX + 3, Y0 + 3.2, ZF + 11] }; }
+  // scale：給介面算「摸」的容許距離與聲音的遠近，用柵欄座標（含 k）
+  return { views, aim, group, U, state, update, regrow, setGrown, setDetail, nearBar, toFence, setTouch, ring, hitPlane, events, doneT, reduce, dispose, scale: scale * K, toWorld, SOIL, Y0, L };
 }

@@ -44,7 +44,7 @@ async function loadPosts() {
 }
 function groupIslands(posts) {
   const isl = new Map();
-  const mk = (s) => ({ id: s.id, name: s.name, pos: s.pos, order: s.order, posts: [], works: [] });
+  const mk = (s) => ({ id: s.id, name: s.name, pos: s.pos, order: s.order, size: s.size || 1, stretch: s.stretch || 1, axis: s.axis || 0, posts: [], works: [] });
   for (const s of SERIES) isl.set(s.id, mk(s));
   isl.set(MISC.id, mk(MISC));
   // 已經長成「活在世界裡的作品」（有 at）的文章，不再當石碑；它們住在作品裡
@@ -62,7 +62,7 @@ function groupIslands(posts) {
   const list = [...isl.values()].filter((i) => i.posts.length || i.works.some((w) => !w.at));
   let k = 0;
   for (const i of list) if (!i.pos) { const a = k * 2.4; i.pos = [Math.cos(a) * (120 + k * 25), Math.sin(a) * (120 + k * 25)]; k++; }
-  for (const i of list) i.R = 8 + 2.2 * Math.sqrt(Math.max(1, i.posts.length)) + (i.works.some((w) => !w.at) ? 4 : 0);
+  for (const i of list) i.R = (8 + 2.2 * Math.sqrt(Math.max(1, i.posts.length)) + (i.works.some((w) => !w.at) ? 4 : 0)) * i.size;
   for (const i of list) i.posts = sortPosts(i.posts, i.order);
   return list;
 }
@@ -189,7 +189,11 @@ function buildIsland(i) {
   rock.position.y = -0.5;
   const top = new THREE.Mesh(new THREE.CylinderGeometry(i.R * 0.78, i.R * 0.86, 0.6, seg), new THREE.MeshStandardMaterial({ color: 0x4f5f46, roughness: 1, flatShading: true }));
   top.position.y = 1.65; top.rotation.y = r() * 3;
-  g.add(rock, top);
+  // 島的形狀：沿 axis 方向拉長 stretch 倍（石碑仍排在中間的圓上）
+  const body = new THREE.Group();
+  body.rotation.y = (i.axis * Math.PI) / 180; body.scale.set(i.stretch, 1, 1);
+  body.add(rock, top);
+  g.add(body);
   rock.userData = top.userData = { kind: 'island', island: i };
   pickables.push(rock, top);
 
@@ -245,10 +249,12 @@ async function mountWorldWork(w) {
   // 作品自己決定縮放和高度；世界負責放到島的中心、轉到 angle。
   const isl = w.onIsland ? w.island : null;
   const inst = m.mount(THREE, {
-    skyGLSL: SKY, shared: { uSun: U.uSun, uDay: U.uDay, uDusk: U.uDusk },
-    island: isl ? { R: isl.R, top: ISLAND_TOP, scale: w.scale || 1, angle: w.angle || 0 } : null,
+    skyGLSL: SKY, shared: { uSun: U.uSun, uDay: U.uDay, uDusk: U.uDusk }, cfg: w,
+    island: isl ? { R: isl.R, top: ISLAND_TOP, scale: w.scale || 1, angle: w.angle || 0, stretch: isl.stretch || 1 } : null,
   });
-  const [x, z] = isl ? isl.pos : w.at;
+  let [x, z] = isl ? isl.pos : w.at;
+  // spot：[沿島的長軸, 橫過長軸]，換成世界座標
+  if (isl && w.spot) { const a = ((isl.axis || 0) * Math.PI) / 180, [u, v] = w.spot; x += u * Math.cos(a) + v * Math.sin(a); z += -u * Math.sin(a) + v * Math.cos(a); }
   inst.object.position.x = x; inst.object.position.z = z;
   if (isl) inst.object.rotation.y = ((w.angle || 0) * Math.PI) / 180;
   scene.add(inst.object);
@@ -352,7 +358,7 @@ function flyTo(target, dist) {
 }
 controls.addEventListener('start', () => { fly = null; });
 function focusIsland(i, open = true) {
-  flyTo(new THREE.Vector3(i.pos[0], 3, i.pos[1]), i.R * 3.2 + 20);
+  flyTo(new THREE.Vector3(i.pos[0], 3, i.pos[1]), i.R * 3.2 * Math.sqrt(i.stretch || 1) + 20);
   if (open) { setSelected(null); showCard('island', i); }
   history.replaceState(null, '', '#' + i.id);
 }

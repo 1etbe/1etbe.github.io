@@ -124,7 +124,8 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   const tp = q('.b-top');
   tp.onclick = () => {
     const on = tp.getAttribute('aria-pressed') !== 'true'; tp.setAttribute('aria-pressed', on);
-    camera.position.copy(core.toWorld(fit(on ? core.views.front : core.views.side))); controls.target.copy(core.toWorld(AIM)); controls.update();
+    const aim = core.aim || AIM;
+    camera.position.copy(core.toWorld(fit(on ? core.views.front : core.views.side, undefined, aim))); controls.target.copy(core.toWorld(aim)); controls.update();
   };
   const sp = q('.b-spin');
   controls.autoRotate = false; controls.autoRotateSpeed = 0.3;

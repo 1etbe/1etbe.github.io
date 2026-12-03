@@ -27,7 +27,9 @@ export const SERIES = [
 ];
 
 // 散篇島的位置
-export const MISC = { id: 'misc', name: '散篇', pos: [0, 100] };
+// 島的形狀（選填，系列的島也可以寫）：size 整體放大、stretch 沿 axis 方向（度）拉長的倍數
+//   散篇島拉長，讓柵欄的路從頭穿到尾，路邊還放得下盆栽的大樓
+export const MISC = { id: 'misc', name: '散篇', pos: [0, 100], size: 1.15, stretch: 1.6, axis: 20 };
 
 // 3D 作品：
 //   id      作品資料夾名稱（works/<id>/）
@@ -36,7 +38,8 @@ export const MISC = { id: 'misc', name: '散篇', pos: [0, 100] };
 //   at      [x, z]：作品直接活在世界的這個位置（需要 works/<id>/work.js），
 //           點一下就能在世界裡原地進入
 //   onIsland 作品住在自己系列的島上（需要 works/<id>/work.js），點一下能原地進入；
-//           scale 縮放、angle 方向（度）、clear 這個半寬內不放石碑（例如路）
+//           scale 縮放、angle 方向（度）、clear 這個半寬內不放石碑（例如路）、
+//           spot [沿長軸, 橫過長軸] 在島上的位置（不寫就放在島中心）
 //   preview 不寫 at 的小作品：放在島中央的小模型（works/<id>/preview.js），
 //           點進去會開作品自己的頁面；兩個都沒有就顯示一座發光的塔
 export const WORKS = [
@@ -56,6 +59,18 @@ export const WORKS = [
     scale: 0.55,      // 縮小到島上的尺寸
     angle: 20,        // 路的方向（度）
     clear: 3.2,       // 路兩側這個寬度內不放石碑
+    fenceHeight: 0.465,       // 柵欄的高度（等比例縮小，形狀不變；原本是 2.75）
+    fenceSpan: [-8.3, 13],    // 柵欄沿著路從哪裡到哪裡（島中心是 0，往盆栽大樓那頭是正）
+  },
+  {
+    id: 'pothos',
+    title: '窗台上的盆栽',
+    series: 'misc',
+    posts: ['0006'],
+    onIsland: true,   // 住在散篇島上：路邊的一棟破損大樓
+    scale: 0.5,
+    angle: 183,       // 大樓的方向（度）：陽台朝北，面向遠處的颱風
+    spot: [16, -6.5], // 在島上的位置：[沿著島的長軸, 橫過長軸]（不寫就放在島中心；橫過長軸負的是路的北側）
   },
 ];
 
