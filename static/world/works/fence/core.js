@@ -9,7 +9,7 @@
 // scale ：整件作品的縮放（放在島上時用）；roadLength：路長（柵欄座標）；ground：底下墊一塊土丘（獨立頁用）
 // k     ：只把柵欄（鐵條、火花）等比例縮小，形狀不變；路不跟著縮（島上用，讓柵欄只有一層樓高）
 // fenceLength：柵欄的長度（縮小前的柵欄座標，預設 FL）；cx：柵欄中心在路上的位置（路的座標）
-// lookDir：[x, z]（路的座標），縮小的柵欄進入時鏡頭朝這個方向看（例如遠處的颱風）
+// view：{ from, at }（路的座標）進入時的鏡頭位置與看的點（島上用，由 config 的 enterView 換算）
 // shared：要和宿主共用的 uniforms（例如世界的 uDay）
 //
 // 柵欄在自己的座標裡：沿 x 展開，長 FL、高 H，站在 z = ZF、瀝青面 y = Y0 上。
@@ -511,9 +511,7 @@ float rd=abs(distance(vLoc,uRing.xyz)/${K.toFixed(3)}-uRing.w*3.5);totalEmissive
   if (K < 1) {
     aim = [CX + 3, Y0 + K * H * 0.55, ZF];
     views = { side: [CX + 11, Y0 + 3.6, ZF + 9], front: [CX + 3, Y0 + 3.2, ZF + 11] };
-    // lookDir（柵欄座標的 xz 方向）：鏡頭從路的另一側低低地朝這個方向看過去，讓遠處的東西（颱風）在柵欄後面
-    if (opts.lookDir) { const [dx, dz] = opts.lookDir, l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
-      views.side = [aim[0] - ux * 6, Y0 + 1.15, aim[2] - uz * 6]; }
+    if (opts.view) { views.side = opts.view.from; aim = opts.view.at; }
   }
   // scale：給介面算「摸」的容許距離與聲音的遠近，用柵欄座標（含 k）
   return { views, aim, group, U, state, update, regrow, setGrown, setDetail, nearBar, toFence, setTouch, ring, hitPlane, events, doneT, reduce, dispose, scale: scale * K, toWorld, SOIL, Y0, L };
