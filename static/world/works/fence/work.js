@@ -18,13 +18,17 @@ export function mount(THREE, world) {
     const [a, b] = cfg.fenceSpan || [-8.25, 8.25];
     cx = (a + b) / 2 / s; fenceLength = (b - a) / s / k;
   }
-  // config 的 lookToward（世界的 [x, z]）：進入時鏡頭朝那裡看，換成路自己的座標方向
-  let lookDir;
-  if (isl && cfg.lookToward && isl.pos) {
-    const th = ((isl.angle || 0) * Math.PI) / 180, wx = cfg.lookToward[0] - isl.pos[0], wz = cfg.lookToward[1] - isl.pos[1];
-    lookDir = [wx * Math.cos(th) - wz * Math.sin(th), wx * Math.sin(th) + wz * Math.cos(th)];
+  // config 的 enterView：進入時的鏡頭（世界單位，沿島的長軸／橫過長軸，島中心是 0；高度從路面算）
+  //   from: [沿長軸, 橫過長軸, 高度]  鏡頭站的地方；at: [沿長軸, 高度]  看柵欄上的哪一點
+  //   atPortrait（選填）：手機直式畫面時改看的點
+  let view, atP;
+  if (isl && cfg.enterView) {
+    const { from, at, atPortrait } = cfg.enterView, Y0 = 0.8, ZF = -2;   // 路面高度、柵欄所在（路的座標）
+    const pt = (q) => [q[0] / s, Y0 + q[1] / s, ZF];
+    view = { from: [from[0] / s, Y0 + from[2] / s, from[1] / s], at: pt(at) };
+    if (atPortrait) atP = pt(atPortrait);
   }
-  const fe = createFence(THREE, { grown: true, island: !!isl, scale: s, roadLength, k, cx, fenceLength, lookDir, shared: { uDay: world.shared.uDay } });
+  const fe = createFence(THREE, { grown: true, island: !!isl, scale: s, roadLength, k, cx, fenceLength, view, shared: { uDay: world.shared.uDay } });
   // 土面比島的草地高一點點，路緣沉下去就像埋進土裡
   if (isl) fe.group.position.y = isl.top + 0.03 - fe.SOIL * s;
   let ui = null;
@@ -40,7 +44,7 @@ export function mount(THREE, world) {
     focusDistance: isl ? 48 : 70,
     boundRadius: isl ? 20 : 24,
     // 進入時才算：依螢幕直橫、作品的縮放與方向
-    get view() { return { side: rel(fit(fe.views.side, undefined, fe.aim)), aim: rel(fe.aim), minDistance: (k && k < 1 ? 1.2 : 3) * s, maxDistance: 70 * s }; },
+    get view() { const aim = atP && innerWidth < innerHeight ? atP : fe.aim; return { side: rel(fit(fe.views.side, undefined, aim)), aim: rel(aim), minDistance: (k && k < 1 ? 1.2 : 3) * s, maxDistance: 70 * s }; },
     update(dt, ctx) {
       fe.U.uScale.value = ctx.pointScale;
       if (ui) { if (fe.state.detail !== 1) fe.setDetail(1); ui.update(dt, fe.update(dt)); return; }
