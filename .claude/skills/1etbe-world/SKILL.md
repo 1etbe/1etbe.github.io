@@ -115,7 +115,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 ## 路邊的交叉鐵柵欄（works/fence/）
 
 - 對應文章 0004（散篇，`series: 'misc'`），`onIsland: true, scale: 0.55, angle: 20, clear: 3.2`：一條橫貫散篇島的破爛柏油路。路長依島的大小（`2 × 0.74R × stretch / scale`）。
-- 島上的柵欄可以拉長、等比例縮小：config 的 `fenceSpan`（沿路的起迄，世界單位，目前 [-8.3, 13]，原本的大小）與選填的 `fenceHeight`（世界單位，原本 2.75）。`work.js` 換算成 `createFence` 的 `k`（只縮鐵條與火花，路不縮）、`cx`、`fenceLength`；`core.aim`／`core.views` 跟著換，`fit(v, aspect, aim)`。獨立頁不受影響（k=1）。
+- 島上的柵欄可以拉長、等比例縮小：config 的 `fenceSpan`（沿路的起迄，世界單位，目前 [-8.3, 13]）與選填的 `fenceHeight`（世界單位，目前 0.465；原本 2.75）。`work.js` 換算成 `createFence` 的 `k`（只縮鐵條與火花，路不縮）、`cx`、`fenceLength`；`core.aim`／`core.views` 跟著換，`fit(v, aspect, aim)`。獨立頁不受影響（k=1）。
 - 路面是格網：`m(x, z)` = 離路緣的距離（加上咬缺和坑洞），邊緣格點往下沉進土裡；底下一層土（`SOIL`）比島的草地高一點點。裂縫、碎石、小草、咸豐草（白花瓣黃花心）都是程式產生的，草會隨風擺。獨立頁用 `ground: true` 墊一塊和島一樣的土丘。
 - 配樂：Hello again - liana flores（YouTube 嵌入，和颱風同一種做法），文字分頁下方的音符按鈕。
 - `core.js`：路（見上）、鐵條（兩族 45° 斜線 x−y=c、x+y=c，間距 S=2.5、高 H=5、長 FL=30；到頂端繞著對方捲一圈半）、交會火花、機車排氣、風。全部鐵條合成一個網格，生長用 shader 的 `uG`（生長時鐘）裁切，新長的部分白亮、`AGE` 秒後暗成灰。
