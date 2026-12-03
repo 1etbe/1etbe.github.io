@@ -20,18 +20,20 @@ export function mount(THREE, world) {
   }
   // config 的 enterView：進入時的鏡頭（世界單位，沿島的長軸／橫過長軸，島中心是 0；高度從路面算）
   //   from: [沿長軸, 橫過長軸, 高度]  鏡頭站的地方；at: [沿長軸, 高度]  看柵欄上的哪一點
-  //   atPortrait（選填）：手機直式畫面時改看的點
-  let view, atP;
+  //   narrow（選填）：{ from, at }，畫面窄（手機、或文字面板打開後剩下的寬度不夠）時改用這個
+  let view, narrow;
   if (isl && cfg.enterView) {
-    const { from, at, atPortrait } = cfg.enterView, Y0 = 0.8, ZF = -2;   // 路面高度、柵欄所在（路的座標）
-    const pt = (q) => [q[0] / s, Y0 + q[1] / s, ZF];
-    view = { from: [from[0] / s, Y0 + from[2] / s, from[1] / s], at: pt(at) };
-    if (atPortrait) atP = pt(atPortrait);
+    const Y0 = 0.8, ZF = -2;   // 路面高度、柵欄所在（路的座標）
+    const cv = (v) => ({ from: [v.from[0] / s, Y0 + v.from[2] / s, v.from[1] / s], at: [v.at[0] / s, Y0 + v.at[1] / s, ZF] });
+    view = cv(cfg.enterView);
+    if (cfg.enterView.narrow) narrow = cv(cfg.enterView.narrow);
   }
+  // 畫面扣掉文字面板（寬螢幕進來時面板會打開）後的寬高比
+  const visibleAspect = () => { const W = innerWidth, P = W >= 1000 ? Math.min(340, W * 0.86) : 0; return (W - P) / innerHeight; };
   const fe = createFence(THREE, { grown: true, island: !!isl, scale: s, roadLength, k, cx, fenceLength, view, shared: { uDay: world.shared.uDay } });
   // 土面比島的草地高一點點，路緣沉下去就像埋進土裡
   if (isl) fe.group.position.y = isl.top + 0.03 - fe.SOIL * s;
-  let ui = null;
+  let ui = null, cam = null, fov0 = 0;
   // LOD：鐵線和草很細，太遠只會閃爍，所以遠處只留路面
   const far = isl ? 420 : 700;
   const rel = (a) => fe.toWorld(a).sub(fe.group.position).toArray();
@@ -44,7 +46,11 @@ export function mount(THREE, world) {
     focusDistance: isl ? 48 : 70,
     boundRadius: isl ? 20 : 24,
     // 進入時才算：依螢幕直橫、作品的縮放與方向
-    get view() { const aim = atP && innerWidth < innerHeight ? atP : fe.aim; return { side: rel(fit(fe.views.side, undefined, aim)), aim: rel(aim), minDistance: (k && k < 1 ? 1.2 : 3) * s, maxDistance: 70 * s }; },
+    get view() {
+      const md = (k && k < 1 ? 1.2 : 3) * s;
+      if (narrow && visibleAspect() < 1.5) return { side: rel(narrow.from), aim: rel(narrow.at), minDistance: md, maxDistance: 70 * s };
+      return { side: rel(fit(fe.views.side, undefined, fe.aim)), aim: rel(fe.aim), minDistance: md, maxDistance: 70 * s };
+    },
     update(dt, ctx) {
       fe.U.uScale.value = ctx.pointScale;
       if (ui) { if (fe.state.detail !== 1) fe.setDetail(1); ui.update(dt, fe.update(dt)); return; }
@@ -54,11 +60,14 @@ export function mount(THREE, world) {
       else fe.U.uTime.value += dt;
     },
     enter(env) {
+      // 手機直式用 narrow 鏡頭時，畫面太窄放不下大樓和颱風：暫時把視角放寬，離開時還原
+      if (narrow && visibleAspect() < 0.75) { fov0 = env.camera.fov; env.camera.fov = 80; env.camera.updateProjectionMatrix(); cam = env.camera; }
       fe.regrow();
       ui = mountUI({ core: fe, THREE, camera: env.camera, controls: env.controls, center: env.center, host: 'world', onExit: env.onExit });
     },
     exit() {
       if (ui) { ui.destroy(); ui = null; }
+      if (cam && fov0) { cam.fov = fov0; cam.updateProjectionMatrix(); fov0 = 0; }
       fe.state.speed = 1;
     },
     resize() { if (ui) ui.resize(); },

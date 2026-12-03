@@ -18,7 +18,7 @@ export const PX = -1.75, PZ = BZ1 - 0.32, PRAD = 0.17, PH = 0.22;
 //   near：站在陽台上、盆栽後面，越過盆栽往外看（陽台朝外的方向就是遠處的颱風）；只在牆這一側擺動，不會穿牆
 //   far ：看整棟
 export const VIEWS = {
-  near: { t: [PX, Y0 + 0.35, BZ1 + 0.5], p: [PX - 0.15, Y0 + 0.7, BZ0 + 0.12], min: 0.8, max: 2, az: 0.9, back: true, minPol: 1.0, spd: 0.3 },
+  near: { t: [PX, Y0 + 0.44, BZ1 + 0.55], p: [PX, Y0 + 0.72, BD - 0.3], min: 0.8, max: 2.7, az: 0.9, back: true, minPol: 1.0, spd: 0.3 },
   far: { t: [-1, 6, 1], p: [19, 10, 22], min: 5, max: 48, az: Infinity, minPol: 0, spd: 0.35 },
 };
 
