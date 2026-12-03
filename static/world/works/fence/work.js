@@ -18,7 +18,13 @@ export function mount(THREE, world) {
     const [a, b] = cfg.fenceSpan || [-8.25, 8.25];
     cx = (a + b) / 2 / s; fenceLength = (b - a) / s / k;
   }
-  const fe = createFence(THREE, { grown: true, island: !!isl, scale: s, roadLength, k, cx, fenceLength, shared: { uDay: world.shared.uDay } });
+  // config 的 lookToward（世界的 [x, z]）：進入時鏡頭朝那裡看，換成路自己的座標方向
+  let lookDir;
+  if (isl && cfg.lookToward && isl.pos) {
+    const th = ((isl.angle || 0) * Math.PI) / 180, wx = cfg.lookToward[0] - isl.pos[0], wz = cfg.lookToward[1] - isl.pos[1];
+    lookDir = [wx * Math.cos(th) - wz * Math.sin(th), wx * Math.sin(th) + wz * Math.cos(th)];
+  }
+  const fe = createFence(THREE, { grown: true, island: !!isl, scale: s, roadLength, k, cx, fenceLength, lookDir, shared: { uDay: world.shared.uDay } });
   // 土面比島的草地高一點點，路緣沉下去就像埋進土裡
   if (isl) fe.group.position.y = isl.top + 0.03 - fe.SOIL * s;
   let ui = null;
