@@ -1,5 +1,5 @@
 // 路邊的交叉鐵柵欄 · 聲音（全部用 Web Audio 即時合成，沒有音檔）
-//   鏗鏘：鐵條交會   嘶嘶：手指滑過（空洞的管腔共鳴）   沙沙：風   嘎啦：柵欄晃動   機車經過
+//   叮：鐵條交會（E 大調五聲音階隨機選音）  嘶嘶：手指滑過（空洞的管腔共鳴）   沙沙：風   嘎啦：柵欄晃動   機車經過
 //   const snd = createSound();  snd.start()（要在點擊之類的使用者動作裡呼叫一次）
 export function createSound() {
   // 總音量與低頻過濾（網站主人指定：音量 −40%，濾掉 300 Hz 以下）
@@ -42,14 +42,17 @@ export function createSound() {
     s.connect(bp); bp.connect(e); e.connect(out); s.start(t, Math.random() * 1.5, dur + 0.02);
   }
 
-  // 鏗：幾個不成倍數的泛音（鐵的聲音），很快衰減
+  // 叮：鐵條交會時，從 E 大調五聲音階（E F# G# B C#）兩個八度裡隨機挑一個音
+  //   E4 F#4 G#4 B4 C#5 · E5 F#5 G#5 B5 C#6 · E6（網站主人指定）
+  //   基音最響、泛音很淡，音高才聽得清楚；只留一點點不成倍數的泛音當鐵的質感
+  const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24].map((s) => 329.63 * Math.pow(2, s / 12));
   let lastClang = 0;
   function clang(pan = 0, big = 0, far = 1) {
     if (!ready()) return;
     const t = ctx.currentTime; if (t - lastClang < 0.07) return; lastClang = t;
-    const out = panner(pan), f0 = (big ? 380 : 560) * (0.85 + Math.random() * 0.3), g0 = (big ? 0.11 : 0.07) * far;
-    [[1, 1, 1.4], [2.32, 0.55, 0.8], [4.25, 0.32, 0.45], [6.63, 0.18, 0.28]].forEach(([r, a, dec]) => {
-      const o = ctx.createOscillator(), e = ctx.createGain(); o.type = 'sine'; o.frequency.value = f0 * r * (1 + (Math.random() - 0.5) * 0.01);
+    const out = panner(pan), f0 = SCALE[Math.floor(Math.random() * SCALE.length)], g0 = (big ? 0.11 : 0.07) * far;
+    [[1, 1, 1.6], [2, 0.22, 0.9], [2.76, 0.12, 0.5], [5.4, 0.05, 0.25]].forEach(([r, a, dec]) => {
+      const o = ctx.createOscillator(), e = ctx.createGain(); o.type = 'sine'; o.frequency.value = f0 * r;
       e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g0 * a, t + 0.003); e.gain.exponentialRampToValueAtTime(0.0001, t + dec * (big ? 1.4 : 1));
       o.connect(e); e.connect(out); o.start(t); o.stop(t + dec * 1.5 + 0.05);
     });
