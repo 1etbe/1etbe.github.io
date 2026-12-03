@@ -254,7 +254,9 @@ function grassField(i, strip, stones) {
   const P = [], C = [], H = [], S = [], F = [];
   const ax = (i.axis * Math.PI) / 180, ca = Math.cos(ax), sa = Math.sin(ax);
   const sphi = strip ? -((strip.angle || 0) * Math.PI) / 180 : 0, sClear = strip ? strip.clear + 0.6 : 0;
-  const R0 = i.R * 0.72, area = Math.PI * R0 * R0 * i.stretch, N = Math.floor(area * 28);
+  // 手機（觸控、螢幕窄）只長一半的草
+  const phone = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
+  const R0 = i.R * 0.72, area = Math.PI * R0 * R0 * i.stretch, N = Math.floor(area * 28 * (phone ? 0.5 : 1));
   const nz = (x, z) => { const s = Math.sin(x * 0.11 + 3.1) * Math.cos(z * 0.13 - 1.7) + 0.6 * Math.sin(x * 0.27 + z * 0.21 + 5) + 0.35 * Math.sin(x * 0.6 - z * 0.5); return s * 0.5 + 0.5; };
   const dark = [0.07, 0.17, 0.05], green = [0.24, 0.42, 0.13], light = [0.55, 0.7, 0.3], straw = [0.72, 0.6, 0.28], rust = [0.55, 0.38, 0.16];
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -293,7 +295,7 @@ function grassField(i, strip, stones) {
   });
   const grass = new THREE.Points(geo, mat);
   // 朦朧：貼著草尖飄的一層很淡的柔光
-  const HN = Math.floor(area * 1.1), HP = [], HS = [];
+  const HN = Math.floor(area * 1.1 * (phone ? 0.6 : 1)), HP = [], HS = [];
   for (let k = 0; k < HN; k++) { const rr = Math.sqrt(r()) * R0, a = r() * Math.PI * 2, u = Math.cos(a) * rr * i.stretch, v = Math.sin(a) * rr;
     HP.push(u * ca + v * sa, ISLAND_TOP + 0.1 + r() * 0.6, -u * sa + v * ca); HS.push(r()); }
   const hg = new THREE.BufferGeometry();
@@ -303,7 +305,7 @@ function grassField(i, strip, stones) {
     uniforms: grassU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute float aS;uniform float uTime,uDay,uDusk,uScale;varying float vA;varying vec3 vC;
       void main(){vec3 p=position;p.x+=sin(uTime*.12+aS*40.)*.8;p.z+=cos(uTime*.1+aS*31.)*.8;p.y+=sin(uTime*.3+aS*20.)*.12;
-        vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp((1.4+aS*1.6)*uScale/-mv.z,1.,220.);
+        vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp((1.4+aS*1.6)*uScale/-mv.z,1.,64.);
         vA=(.06+.035*sin(uTime*.5+aS*60.))*(.4+.6*uDay)*smoothstep(2.,8.,-mv.z);
         vC=mix(vec3(.45,.55,.85),vec3(1.,.95,.78),uDay)+vec3(.5,.22,.04)*uDusk;}`,
     fragmentShader: `varying float vA;varying vec3 vC;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;float a=exp(-d*d*3.)*vA;gl_FragColor=vec4(vC*a,a);}`,
