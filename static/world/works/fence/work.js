@@ -1,7 +1,7 @@
 // 路邊的交叉鐵柵欄 · 放進世界的版本（格式見 typhoon/work.js 與 README）
 // 住在散篇島上（config：onIsland），縮小成一條橫貫島的破爛柏油路，柵欄立在路邊。
 // world.island = { R: 島半徑, top: 島頂草地高度, scale, angle, stretch: 島沿長軸拉長的倍數 }；沒有 island 時就當成海上的作品。
-import { createFence, AIM, fit } from './core.js?v=__BUILD__';
+import { createFence, fit } from './core.js?v=__BUILD__';
 import { mountUI } from './ui.js?v=__BUILD__';
 
 export function mount(THREE, world) {
@@ -10,7 +10,15 @@ export function mount(THREE, world) {
   // 路長：橫貫島頂（島頂草地半徑約 0.78R，兩端留一點參差）；島被拉長時（stretch，沿路的方向）路也跟著變長
   const roadLength = isl ? (2 * 0.74 * isl.R * (isl.stretch || 1)) / s : undefined;
   // 在世界裡遠遠看到的是已經長好的柵欄；走進去時才從瀝青重新長出來
-  const fe = createFence(THREE, { grown: true, island: !!isl, scale: s, roadLength, shared: { uDay: world.shared.uDay } });
+  // config 的 fenceHeight（世界單位）：柵欄等比例縮小到這個高度；fenceSpan：[起, 迄]，柵欄沿著路從哪裡到哪裡（世界單位，島中心是 0）
+  const cfg = world.cfg || {};
+  let k, cx, fenceLength;
+  if (isl && cfg.fenceHeight) {
+    k = cfg.fenceHeight / (5 * s);                  // 5 = 柵欄原本的高度（柵欄座標）
+    const [a, b] = cfg.fenceSpan || [-8.25, 8.25];
+    cx = (a + b) / 2 / s; fenceLength = (b - a) / s / k;
+  }
+  const fe = createFence(THREE, { grown: true, island: !!isl, scale: s, roadLength, k, cx, fenceLength, shared: { uDay: world.shared.uDay } });
   // 土面比島的草地高一點點，路緣沉下去就像埋進土裡
   if (isl) fe.group.position.y = isl.top + 0.03 - fe.SOIL * s;
   let ui = null;
@@ -26,7 +34,7 @@ export function mount(THREE, world) {
     focusDistance: isl ? 48 : 70,
     boundRadius: isl ? 20 : 24,
     // 進入時才算：依螢幕直橫、作品的縮放與方向
-    get view() { return { side: rel(fit(fe.views.side)), aim: rel(AIM), minDistance: 3 * s, maxDistance: 70 * s }; },
+    get view() { return { side: rel(fit(fe.views.side, undefined, fe.aim)), aim: rel(fe.aim), minDistance: (k ? 1.2 : 3) * s, maxDistance: 70 * s }; },
     update(dt, ctx) {
       fe.U.uScale.value = ctx.pointScale;
       if (ui) { if (fe.state.detail !== 1) fe.setDetail(1); ui.update(dt, fe.update(dt)); return; }

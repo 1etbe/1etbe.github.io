@@ -249,7 +249,7 @@ async function mountWorldWork(w) {
   // 作品自己決定縮放和高度；世界負責放到島的中心、轉到 angle。
   const isl = w.onIsland ? w.island : null;
   const inst = m.mount(THREE, {
-    skyGLSL: SKY, shared: { uSun: U.uSun, uDay: U.uDay, uDusk: U.uDusk },
+    skyGLSL: SKY, shared: { uSun: U.uSun, uDay: U.uDay, uDusk: U.uDusk }, cfg: w,
     island: isl ? { R: isl.R, top: ISLAND_TOP, scale: w.scale || 1, angle: w.angle || 0, stretch: isl.stretch || 1 } : null,
   });
   let [x, z] = isl ? isl.pos : w.at;

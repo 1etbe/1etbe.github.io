@@ -7,13 +7,15 @@
 // world：放在島上（不鋪大片地面、浮塵範圍小一點、建築點數少一點）
 // scale：整件作品的縮放（點的大小會跟著換算，見 update 前設定 U.uScale）
 //
-// 自己的座標：大樓底面中心在原點，陽台在三樓的 +z 面，盆栽在陽台上。
+// 自己的座標：大樓底面中心在原點，陽台在三樓的 +z 面（前面不裝鐵窗，開放），盆栽在陽台上。
 export const BW = 4.5, BD = 3, FL = 7, FH = 1.55, BH = FL * FH;
-export const Y0 = 3 * FH, BX0 = -4, BX1 = 0, BZ0 = BD, BZ1 = BD + 1.6;
-export const PX = -1.75, PZ = BD + 1.05, PRAD = 0.17, PH = 0.22;
-// 兩種鏡頭（自己的座標）：近看盆栽（只在陽台正面這半邊擺動）、看整棟
+export const Y0 = 2 * FH, BX0 = -4, BX1 = 0, BZ0 = BD, BZ1 = BD + 1.6;
+export const PX = -1.75, PZ = BZ1 - 0.32, PRAD = 0.17, PH = 0.22;   // 盆栽放在陽台前緣
+// 兩種鏡頭（自己的座標）：
+//   near：站在陽台上、盆栽後面，越過盆栽往外看（陽台朝外的方向就是遠處的颱風）；只在牆這一側擺動，不會穿牆
+//   far ：看整棟
 export const VIEWS = {
-  near: { t: [PX + 0.05, Y0 + 0.22, PZ + 0.05], p: [PX + 1.35, Y0 + 1.55, PZ + 2.5], min: 1.1, max: 14, az: 1.25, minPol: 0.75, spd: 0.45 },
+  near: { t: [PX, Y0 + 0.35, BZ1 + 0.5], p: [PX - 0.15, Y0 + 0.7, BD + 0.2], min: 0.8, max: 2, az: 0.9, back: true, minPol: 1.0, spd: 0.3 },
   far: { t: [0, 4.5, 0], p: [19, 8.5, 21], min: 5, max: 48, az: Infinity, minPol: 0, spd: 0.35 },
 };
 
@@ -73,12 +75,12 @@ export function createPothos(THREE, opts = {}) {
   // 島上時地面是平的（島的草地）；獨立頁時遠處有起伏
   const groundY = (x, z) => { if (inWorld) return 0; const f = Math.max(Math.abs(x) / (BW + 1), Math.abs(z) / (BD + 0.8)); return (fbm(x * 0.12 + 50, z * 0.12 + 50) - 0.5) * 1.5 * cl(f - 1, 0, 1) * 1.2; };
 
-  // 鐵窗：拉長的六角格
+  // 鐵窗：拉長的六角格（只有左右兩側；前面開放）
   const ZG = BZ1 - 0.03, GY0 = Y0 + 0.13, GY1 = Y0 + FH - 0.03, RY = [GY0, Y0 + 1.0, GY1];
   const GS = 0.18, GA = GS * 0.5, GP = 0.27;
   const tri = (t) => { const f = t - Math.floor(t); return Math.abs(4 * f - 2) - 1; };
   const latt = (i, y) => (i % 2 ? 1 : -1) * GA * cl(tri((y - GY0) / GP) * 1.5, -1, 1);
-  const panels = [{ ax: 'x', u0: BX0, u1: BX1, pl: ZG, lit: 0.8 }, { ax: 'z', u0: BZ0 + 0.05, u1: ZG, pl: BX1 - 0.03, lit: 0.85 }, { ax: 'z', u0: BZ0 + 0.05, u1: ZG, pl: BX0 + 0.03, lit: 0.45 }];
+  const panels = [{ ax: 'z', u0: BZ0 + 0.05, u1: ZG, pl: BX1 - 0.03, lit: 0.85 }, { ax: 'z', u0: BZ0 + 0.05, u1: ZG, pl: BX0 + 0.03, lit: 0.45 }];
   panels.forEach((g) => { g.n = Math.floor((g.u1 - g.u0) / GS); g.st = g.u0 + ((g.u1 - g.u0) - g.n * GS) / 2; });
   const gHit = (g, u, y) => { if (y < GY0 - 0.015 || y > GY1 + 0.015) return false; for (const ry of RY) if (Math.abs(y - ry - 0.006) < 0.014) return true;
     const i = Math.round((u - g.st) / GS); for (let j = i - 1; j <= i + 1; j++) { if (j < 0 || j > g.n) continue; if (Math.abs(u - (g.st + j * GS + latt(j, y))) < 0.01) return true; } return false; };
@@ -178,11 +180,11 @@ export function createPothos(THREE, opts = {}) {
       const id = LVS.length; LVS.push({ c: B.clone().addScaledVector(Dd, Ls * 0.45), n: N.clone(), r: Ls * 0.33 });
       const nd = N.dot(LD), lit = 0.34 + 0.38 * Math.abs(nd), drp = dead ? 0.5 : 0.06 + R() * 0.16, fo = dead ? 0.6 : 0.05 + R() * 0.1;
       if (dead) lc.copy(C.dead); else { lc.copy(C.lime).lerp(C.deep, age); if (nd < 0) lc.lerp(C.glow, 0.25 * -nd); }
-      const np = Math.max(12, Math.floor(Ls * Ls * 4400));
+      const np = Math.max(16, Math.floor(Ls * Ls * 8000));
       cur = id;
       for (let q = 0; q < np; q++) { const u = Math.pow(R(), 0.8), hw = Ls * 0.56 * 1.9 * Math.sqrt(u) * Math.pow(1 - u, 1.05), s = R() * 2 - 1, x = s * hw, off = fo * Math.abs(x) - drp * u * u * Ls;
         col.copy(lc); const as = Math.abs(s); if (as < 0.09) col.lerp(C.rib, 0.45); else if (as > 0.86) col.lerp(C.rib, 0.12); col.offsetHSL(0, 0, (R() - 0.5) * 0.05);
-        put(B.x + Dd.x * u * Ls + Sd.x * x + N.x * off, B.y + Dd.y * u * Ls + Sd.y * x + N.y * off, B.z + Dd.z * u * Ls + Sd.z * x + N.z * off, col, 0.019, sw, lit * (0.92 + R() * 0.12)); }
+        put(B.x + Dd.x * u * Ls + Sd.x * x + N.x * off, B.y + Dd.y * u * Ls + Sd.y * x + N.y * off, B.z + Dd.z * u * Ls + Sd.z * x + N.z * off, col, 0.0145, sw, lit * (0.92 + R() * 0.12)); }
       cur = -1; };
     const curve = (pp, c, s, sw0, sw1, lit) => { const m = pp.length - 1;
       for (let i = 0; i < m; i++) { const a = pp[i], b = pp[i + 1], n = Math.max(1, Math.ceil(a.distanceTo(b) / 0.011));
@@ -215,14 +217,17 @@ export function createPothos(THREE, opts = {}) {
       const tp = pp[pp.length - 1], tv = tp.clone().sub(pp[pp.length - 2]).normalize();
       leaf(tp, tv.clone().addScaledVector(UP, 0.6), UP, 0.04, 0, 0.14, false); };
     for (let k = 0; k < 8; k++) { const side = k % 2 ? 1 : -1, a = (side > 0 ? 0 : Math.PI) + (R() - 0.5) * 1.4; trail(a, 0.6 + R() * 1.4, side); }
-    // 一條往上爬在鐵窗上
-    { const pp = [new V(PX - 0.08, soilY + 0.01, PZ + 0.06), new V(PX - 0.12, soilY + 0.05, PZ + PRAD + 0.02), new V(PX - 0.2, Y0 + 0.12, PZ + PRAD + 0.14), new V(PX - 0.28, Y0 + 0.07, ZG - 0.05)];
-      let x = PX - 0.28, y = Y0 + 0.07; while (y < Y0 + 1.32) { y += 0.045; x += (R() - 0.5) * 0.05; pp.push(new V(x, y, ZG - 0.045 + (R() - 0.5) * 0.01)); }
-      curve(pp, C.stem, 0.013, 0.08, 0.3, 0.62); let sg = 1;
-      for (let i = 4; i < pp.length; i += 2) { const p = pp[i], prog = i / pp.length; sg = -sg; const B = p.clone().add(new V(sg * 0.025, 0.01, -0.01));
-        curve([p, B], C.stem, 0.011, 0.2, 0.25, 0.6);
-        leaf(B, new V(sg * 0.75, 0.45, -0.12), new V((R() - 0.5) * 0.3, 0.15, 1), (0.125 - 0.05 * prog) * (0.85 + R() * 0.3), R() * 0.35, 0.2 + prog * 0.2, false);
-        put(p.x, p.y - 0.006, p.z - 0.004, C.root, 0.011, 0, 0.4); } }
+    // 越過陽台邊緣、垂到外面的藤（前面沒有鐵窗了）
+    const hangVine = (dx, len) => {
+      const pp = [new V(PX + dx * 0.5, soilY + 0.01, PZ + PRAD * 0.6), new V(PX + dx * 0.7, soilY + 0.04, PZ + PRAD + 0.03), new V(PX + dx, Y0 + 0.14, BZ1 - 0.06), new V(PX + dx + 0.01, Y0 + 0.12, BZ1 + 0.03)];
+      let x = PX + dx, y = Y0 + 0.08; while (y > Y0 - len) { y -= 0.045; x += (R() - 0.5) * 0.03; pp.push(new V(x, y, BZ1 + 0.05 + (R() - 0.5) * 0.012)); }
+      curve(pp, C.stem, 0.012, 0.1, 0.5, 0.62); let sg = 1;
+      for (let i = 3; i < pp.length; i += 2) { const p = pp[i], prog = i / pp.length; sg = -sg;
+        const B = p.clone().add(new V(sg * 0.025, -0.005, 0.015));
+        curve([p, B], C.stem, 0.011, 0.3, 0.4, 0.6);
+        leaf(B, new V(sg * 0.6, -0.5, 0.35), new V((R() - 0.5) * 0.3, 0.2, 1), (0.13 - 0.05 * prog) * (0.85 + R() * 0.3), R() * 0.35, 0.3 + prog * 0.25, false);
+        put(p.x, p.y - 0.006, p.z, C.root, 0.011, 0, 0.4); } };
+    hangVine(0.1, 1.0); hangVine(-0.12, 0.6);
     // 有白色小石子的土，和兩色的盆、盆底的盤子
     cur = -2;
     for (let k = 0; k < 500; k++) { const r = Math.sqrt(R()) * PRAD * 0.93, a = R() * 6.283, peb = R() < 0.2;
@@ -251,8 +256,7 @@ export function createPothos(THREE, opts = {}) {
       if (id !== -2 && y < Y0 + PH) { const tm = (Y0 + PH - y) / ly;
         for (let s = 1; s <= 5; s++) { const t = tm * s / 5, qx = x + lx * t - PX, qz = z + lz * t - PZ; if (qx * qx + qz * qz < PRAD * PRAD) { f *= 0.55; break; } } }
       if (id !== -3) {
-        if (z < ZG - 0.005) { const t = (ZG - z) / lz, qx = x + lx * t, qy = y + ly * t; if (qx > BX0 && qx < BX1 && gHit(panels[0], qx, qy)) f *= 0.7; }
-        if (x < BX1 - 0.035) { const t = (BX1 - 0.03 - x) / lx, qz = z + lz * t, qy = y + ly * t; if (qz > BZ0 && qz < ZG && gHit(panels[1], qz, qy)) f *= 0.7; } }
+        if (x < BX1 - 0.035) { const t = (BX1 - 0.03 - x) / lx, qz = z + lz * t, qy = y + ly * t; if (qz > BZ0 && qz < ZG && gHit(panels[0], qz, qy)) f *= 0.7; } }
       L[i] *= f; if (lh) { CO[i * 3] *= 0.92; CO[i * 3 + 2] *= 0.75; } }
 
     const g = new THREE.BufferGeometry();

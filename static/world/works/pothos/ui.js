@@ -115,12 +115,13 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   if (camera.near > 0.02) { camera.near = 0.02; camera.updateProjectionMatrix(); }
   const s = core.scale;
   const front = core.toWorld([0, 0, 1]).sub(core.toWorld([0, 0, 0]));
-  const phi = Math.atan2(front.x, front.z);   // 陽台朝向的方位角（世界座標）
+  const phi = Math.atan2(front.x, front.z);   // 陽台朝外的方位角（世界座標）
   const spd0 = controls.autoRotateSpeed;
   let view = 'near', tw = null, spin = false;
+  const mid = (v) => { const c = phi + (v.back ? Math.PI : 0); return Math.atan2(Math.sin(c), Math.cos(c)); };   // 可以擺動的方位中心
   function limits(v) {
     controls.minDistance = v.min * s; controls.maxDistance = v.max * s; controls.minPolarAngle = v.minPol;
-    controls.minAzimuthAngle = isFinite(v.az) ? phi - v.az : -Infinity; controls.maxAzimuthAngle = isFinite(v.az) ? phi + v.az : Infinity;
+    controls.minAzimuthAngle = isFinite(v.az) ? mid(v) - v.az : -Infinity; controls.maxAzimuthAngle = isFinite(v.az) ? mid(v) + v.az : Infinity;
     controls.autoRotateSpeed = v.spd;
   }
   function freeLimits() { controls.minDistance = 0.001; controls.maxDistance = 1e4; controls.minAzimuthAngle = -Infinity; controls.maxAzimuthAngle = Infinity; controls.minPolarAngle = 0; }
@@ -155,7 +156,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
       controls.autoRotate = spin && !tw && settle <= 0;
       if (controls.autoRotate && view === 'near') {
         const az = controls.getAzimuthalAngle(), v = VIEWS.near;
-        let d = az - phi; d = Math.atan2(Math.sin(d), Math.cos(d));
+        let d = az - mid(v); d = Math.atan2(Math.sin(d), Math.cos(d));
         if (d > v.az - 0.04) controls.autoRotateSpeed = Math.abs(v.spd); else if (d < -v.az + 0.04) controls.autoRotateSpeed = -Math.abs(v.spd);
       }
       if (offC !== offT) { offC = Math.abs(offT - offC) < 0.5 ? offT : offC + (offT - offC) * Math.min(1, dt * 8); applyView(); }

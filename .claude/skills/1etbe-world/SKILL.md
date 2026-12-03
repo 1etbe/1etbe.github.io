@@ -114,7 +114,8 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 
 ## 路邊的交叉鐵柵欄（works/fence/）
 
-- 對應文章 0004（散篇，`series: 'misc'`），`onIsland: true, scale: 0.55, angle: 20, clear: 3.2`：一條橫貫散篇島的破爛柏油路。路長依島的大小（`2 × 0.74R / scale`）。
+- 對應文章 0004（散篇，`series: 'misc'`），`onIsland: true, scale: 0.55, angle: 20, clear: 3.2`：一條橫貫散篇島的破爛柏油路。路長依島的大小（`2 × 0.74R × stretch / scale`）。
+- 島上的柵欄可以等比例縮小、拉長：config 的 `fenceHeight`（世界單位，目前 0.465＝盆栽大樓一層樓）與 `fenceSpan`（沿路的起迄，世界單位）。`work.js` 換算成 `createFence` 的 `k`（只縮鐵條與火花，路不縮）、`cx`、`fenceLength`；`core.aim`／`core.views` 跟著換，`fit(v, aspect, aim)`。獨立頁不受影響（k=1）。
 - 路面是格網：`m(x, z)` = 離路緣的距離（加上咬缺和坑洞），邊緣格點往下沉進土裡；底下一層土（`SOIL`）比島的草地高一點點。裂縫、碎石、小草、咸豐草（白花瓣黃花心）都是程式產生的，草會隨風擺。獨立頁用 `ground: true` 墊一塊和島一樣的土丘。
 - 配樂：Hello again - liana flores（YouTube 嵌入，和颱風同一種做法），文字分頁下方的音符按鈕。
 - `core.js`：路（見上）、鐵條（兩族 45° 斜線 x−y=c、x+y=c，間距 S=2.5、高 H=5、長 FL=30；到頂端繞著對方捲一圈半）、交會火花、機車排氣、風。全部鐵條合成一個網格，生長用 shader 的 `uG`（生長時鐘）裁切，新長的部分白亮、`AGE` 秒後暗成灰。
@@ -125,9 +126,9 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 
 ## 窗台上的盆栽（works/pothos/）
 
-- 對應文章 0006（散篇），`onIsland: true, scale: 0.3, angle: 20, spot: [15, 7]`：柵欄的路旁一棟破損大樓，三樓陽台、白鐵窗（拉長六角格）後一盆黃金葛。全部是點（粒子），沒有網格。
+- 對應文章 0006（散篇），`onIsland: true, scale: 0.3, angle: 183, spot: [16, -6.5]`：路北側、柵欄盡頭的一棟破損大樓；三樓陽台朝北（面向颱風），前面開放、左右兩側是白鐵窗（拉長六角格），盆栽放在陽台前緣，兩條藤垂到外面。全部是點（粒子），沒有網格。
 - `core.js`：建築、陽台、鐵窗、葉子都用同一個 `Points`；葉影／盆影／鐵窗格影在建置時用 CPU 算好烘進 `aLit`（光的方向固定）。光照依世界時間混合清晨與夜晚（`setLight(day, dusk)`）。LOD：<70 全部、<520 只畫大樓（`setDrawRange`）、更遠不畫。世界裡點最小 1.7px。
-- `ui.js`：原文八段（照搬 0006）、配樂 La femme d'argent - Air（YouTube 嵌入，和柵欄同做法）、近看盆栽／看整棟兩種鏡頭、風、自動環繞（近看時只在陽台正面左右擺）。進入時把相機 `near` 暫時調成 0.02，離開還原。
+- `ui.js`：原文八段（照搬 0006）、配樂 La femme d'argent - Air（YouTube 嵌入，和柵欄同做法）、近看盆栽（站在盆栽後面越過它往外看，遠處就是颱風；只在牆這一側擺動、不會穿牆）／看整棟兩種鏡頭、風、自動環繞。進入時把相機 `near` 暫時調成 0.02，離開還原。
 
 ## 本機測試流程
 
