@@ -179,7 +179,14 @@ export function createPothos(THREE, opts = {}) {
     aabb(B, BX0, Y0, BZ1 - 0.08, BX1, Y0 + 0.12, BZ1, C.curb);
     aabb(B, BX0, Y0, BZ0, BX0 + 0.06, Y0 + 0.12, BZ1 - 0.08, C.curb);
     aabb(B, BX1 - 0.06, Y0, BZ0, BX1, Y0 + 0.12, BZ1 - 0.08, C.curb);
-    aabb(B, BX0 - 0.05, Y0 + FH, BD - WT, BX1 + 0.05, Y0 + FH + 0.18, BZ1 + 0.03, mx(C.slab, C.c1, 0.5));
+    // 陽台的屋頂：和大樓的樓板一樣，一塊一塊的混凝土（厚薄、高低、顏色各有一點差）
+    { const xs = [BX0 - 0.05, BX1 + 0.05], zs = [BD - WT, BZ1 + 0.03], nx = Math.round((xs[1] - xs[0]) / 0.5), nzc = Math.round((zs[1] - zs[0]) / 0.45);
+      const dx = (xs[1] - xs[0]) / nx, dz = (zs[1] - zs[0]) / nzc;
+      for (let a = 0; a < nx; a++) for (let b = 0; b < nzc; b++) {
+        // 用 hash 而不是 R()：不動到後面盆栽的亂數，盆栽長得和原本一樣
+        const h1 = hash(a * 3.7 + 11, b * 5.3 + 7), h2 = hash(a * 1.9 + 31, b * 2.7 + 3), h3 = hash(a * 6.1 + 5, b * 4.1 + 17);
+        const x0 = xs[0] + a * dx, z0 = zs[0] + b * dz, top = Y0 + FH + 0.16 + (h1 - 0.5) * 0.05, bot = Y0 + FH + (h2 - 0.5) * 0.02;
+        aabb(B, x0, bot, z0, x0 + dx, top, z0 + dz, mx(C.slab, C.c1, h3 * 0.5).multiplyScalar(0.92 + h1 * 0.12)); } }
     // 門窗的白框（後面不放暗色的東西，看進去就是大樓裡面）
     const fr = (x0, y0, x1, y1) => { const z = BZ0 + 0.012; beam(B, [x0, y0, z], [x1, y0, z], 0.05, C.white); beam(B, [x0, y1, z], [x1, y1, z], 0.05, C.white); beam(B, [x0, y0, z], [x0, y1, z], 0.05, C.white); beam(B, [x1, y0, z], [x1, y1, z], 0.05, C.white); };
     fr(-3.55, Y0, -2.35, Y0 + 1.25); fr(-1.15, Y0 + 0.5, -0.35, Y0 + 1.2);
