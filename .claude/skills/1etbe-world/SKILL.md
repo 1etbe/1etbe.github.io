@@ -5,7 +5,7 @@ description: 1etbe.com 的 /world/ 3D 世界：島嶼與石碑、活在世界裡
 
 # 1etbe 世界（static/world/）
 
-一片海上的群島。島＝一個系列，石碑＝一篇 writing 文章（自動讀取），活在世界裡的是 3D 作品（海上：颱風誕生；散篇島上：路邊的交叉鐵柵欄）。
+一片海上的群島。島＝一個系列，石碑＝一篇 writing 文章（自動讀取），活在世界裡的是 3D 作品（海上：颱風誕生；散篇島上：路邊的交叉鐵柵欄、窗台上的盆栽）。
 Three.js 0.170.0（jsdelivr importmap）、純 ES modules、沒有打包工具。
 
 ## 做一件新作品的流程（和網站主人約好的，照這個順序走）
@@ -87,7 +87,8 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 
 ### A′. 住在系列的島上、可以原地進入（`config.js` 寫 `onIsland: true`）——例如柵欄
 
-- config 另外可寫 `scale`（縮放）、`angle`（方向，度）、`clear`（這個半寬內不放石碑，給路用）。
+- config 另外可寫 `scale`（縮放）、`angle`（方向，度）、`clear`（這個半寬內不放石碑，給路用）、`spot`（`[沿長軸, 橫過長軸]`，相對島中心；不寫就在島中心）。
+- 島的形狀：`SERIES`／`MISC` 可寫 `size`（R 乘上去）、`stretch`＋`axis`（沿 axis 度方向拉長，石碑仍排在中間的圓上）。`world.island` 會多給 `stretch`。
 - `mount(THREE, world)` 會多收到 `world.island = { R, top, scale, angle }`（`top` 是島頂草地高度 `ISLAND_TOP` = 1.95）。作品自己縮放、決定高度；世界把它放到島中心、轉到 `angle`，`w.center` 就是作品物件的位置。
 - 不挖海洞、不掛自己的名牌（島的名牌顯示「· N 件 3D」，點島的卡片有進入按鈕）。島上的石碑排在 `clear` 帶的兩側。
 - `view` 用 getter 在進入時算，把作品座標換成相對 `w.center` 的世界座標（見 `fence/work.js` 的 `rel()`）。
@@ -121,6 +122,12 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 - `sound.js`：Web Audio 即時合成（鏗、嘶嘶、沙沙、嘎啦、機車經過），沒有音檔。
 - `ui.js`：原文六段（照搬 0004，不可改寫），依生長進度亮起對應的一段；在鐵線上按住拖曳是「摸」（會暫停 OrbitControls），按在空白處才轉視角。
 - 世界裡遠看是長好的；進入時重新從瀝青長出來。鏡頭距離 >700 只留瀝青（鐵線太細會閃）。
+
+## 窗台上的盆栽（works/pothos/）
+
+- 對應文章 0006（散篇），`onIsland: true, scale: 0.3, angle: 20, spot: [15, 7]`：柵欄的路旁一棟破損大樓，三樓陽台、白鐵窗（拉長六角格）後一盆黃金葛。全部是點（粒子），沒有網格。
+- `core.js`：建築、陽台、鐵窗、葉子都用同一個 `Points`；葉影／盆影／鐵窗格影在建置時用 CPU 算好烘進 `aLit`（光的方向固定）。光照依世界時間混合清晨與夜晚（`setLight(day, dusk)`）。LOD：<70 全部、<520 只畫大樓（`setDrawRange`）、更遠不畫。世界裡點最小 1.7px。
+- `ui.js`：原文八段（照搬 0006）、配樂 La femme d'argent - Air（YouTube 嵌入，和柵欄同做法）、近看盆栽／看整棟兩種鏡頭、風、自動環繞（近看時只在陽台正面左右擺）。進入時把相機 `near` 暫時調成 0.02，離開還原。
 
 ## 本機測試流程
 

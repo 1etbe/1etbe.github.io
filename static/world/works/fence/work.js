@@ -1,14 +1,14 @@
 // 路邊的交叉鐵柵欄 · 放進世界的版本（格式見 typhoon/work.js 與 README）
 // 住在散篇島上（config：onIsland），縮小成一條橫貫島的破爛柏油路，柵欄立在路邊。
-// world.island = { R: 島半徑, top: 島頂草地高度, scale, angle }；沒有 island 時就當成海上的作品。
+// world.island = { R: 島半徑, top: 島頂草地高度, scale, angle, stretch: 島沿長軸拉長的倍數 }；沒有 island 時就當成海上的作品。
 import { createFence, AIM, fit } from './core.js?v=__BUILD__';
 import { mountUI } from './ui.js?v=__BUILD__';
 
 export function mount(THREE, world) {
   const isl = world.island;
   const s = isl ? isl.scale : 1;
-  // 路長：橫貫島頂（島頂草地半徑約 0.78R，兩端留一點參差）
-  const roadLength = isl ? (2 * 0.74 * isl.R) / s : undefined;
+  // 路長：橫貫島頂（島頂草地半徑約 0.78R，兩端留一點參差）；島被拉長時（stretch，沿路的方向）路也跟著變長
+  const roadLength = isl ? (2 * 0.74 * isl.R * (isl.stretch || 1)) / s : undefined;
   // 在世界裡遠遠看到的是已經長好的柵欄；走進去時才從瀝青重新長出來
   const fe = createFence(THREE, { grown: true, island: !!isl, scale: s, roadLength, shared: { uDay: world.shared.uDay } });
   // 土面比島的草地高一點點，路緣沉下去就像埋進土裡
