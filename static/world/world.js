@@ -331,7 +331,7 @@ async function mountWorldWork(w) {
   const isl = w.onIsland ? w.island : null;
   const inst = m.mount(THREE, {
     skyGLSL: SKY, shared: { uSun: U.uSun, uDay: U.uDay, uDusk: U.uDusk }, cfg: w,
-    island: isl ? { R: isl.R, top: ISLAND_TOP, scale: w.scale || 1, angle: w.angle || 0, stretch: isl.stretch || 1 } : null,
+    island: isl ? { R: isl.R, top: ISLAND_TOP, scale: w.scale || 1, angle: w.angle || 0, stretch: isl.stretch || 1, pos: isl.pos } : null,
   });
   let [x, z] = isl ? isl.pos : w.at;
   // spot：[沿島的長軸, 橫過長軸]，換成世界座標
