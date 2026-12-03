@@ -89,6 +89,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 
 - config 另外可寫 `scale`（縮放）、`angle`（方向，度）、`clear`（這個半寬內不放石碑，給路用）、`spot`（`[沿長軸, 橫過長軸]`，相對島中心；不寫就在島中心）。
 - 島的形狀：`SERIES`／`MISC` 可寫 `size`（R 乘上去）、`stretch`＋`axis`（沿 axis 度方向拉長，石碑仍排在中間的圓上）。`world.island` 會多給 `stretch`。
+- 粒子草地：島寫 `grass: true`（目前只有散篇島）→ `world.js` 的 `grassField()`：每根草一串點（約 0.032 一點），枯黃區用低頻雜訊決定，路（`clear` 帶＋0.6）與石碑旁不長；上面一層 additive 的柔光點。遠近用 `setDrawRange`（草的順序本來就隨機）：<70 全部、<160 一半、<320 四分之一、更遠 12%。顏色跟 `uDay`／`uDusk`，點大小用 `grassU.uScale`（每幀設成 pointScale）。
 - `mount(THREE, world)` 會多收到 `world.island = { R, top, scale, angle }`（`top` 是島頂草地高度 `ISLAND_TOP` = 1.95）。作品自己縮放、決定高度；世界把它放到島中心、轉到 `angle`，`w.center` 就是作品物件的位置。
 - 不挖海洞、不掛自己的名牌（島的名牌顯示「· N 件 3D」，點島的卡片有進入按鈕）。島上的石碑排在 `clear` 帶的兩側。
 - `view` 用 getter 在進入時算，把作品座標換成相對 `w.center` 的世界座標（見 `fence/work.js` 的 `rel()`）。

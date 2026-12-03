@@ -44,7 +44,7 @@ async function loadPosts() {
 }
 function groupIslands(posts) {
   const isl = new Map();
-  const mk = (s) => ({ id: s.id, name: s.name, pos: s.pos, order: s.order, size: s.size || 1, stretch: s.stretch || 1, axis: s.axis || 0, posts: [], works: [] });
+  const mk = (s) => ({ id: s.id, name: s.name, pos: s.pos, order: s.order, size: s.size || 1, stretch: s.stretch || 1, axis: s.axis || 0, grass: s.grass, posts: [], works: [] });
   for (const s of SERIES) isl.set(s.id, mk(s));
   isl.set(MISC.id, mk(MISC));
   // 已經長成「活在世界裡的作品」（有 at）的文章，不再當石碑；它們住在作品裡
@@ -219,6 +219,7 @@ function buildIsland(i) {
     s.userData = { kind: 'post', post: p, island: i };
     g.add(s); pickables.push(s);
   });
+  if (i.grass) g.add(grassField(i, strip, posts.map((p, n) => { const a = angleOf(n, posts.length); return [Math.cos(a) * ring, Math.sin(a) * ring]; })));
 
   // 小型作品放在島中央（preview.js），大型作品用 at 放在海上（work.js）
   onIsland.forEach((w, n) => {
@@ -241,6 +242,86 @@ function buildIsland(i) {
   lab.position.set(0, onIsland.length ? 16 : living.length ? 10 : 8, 0);
   g.add(lab);
   scene.add(g);
+}
+
+// ── 粒子草地（config 的島寫 grass: true）──────────────────────
+// 一根草＝一串點，底部深綠、往上變亮；有幾片區域泛黃枯掉；上面飄一層很淡的柔光，做出朦朧感。
+// 路（clear 帶）和石碑旁邊不長；草跟著世界的時間變亮變暗，隨風擺。
+const grassU = { uTime: U.uTime, uDay: U.uDay, uDusk: U.uDusk, uScale: { value: 800 } };
+const grassMats = [];
+function grassField(i, strip, stones) {
+  const r = rng(hash(i.id + ':grass'));
+  const P = [], C = [], H = [], S = [], F = [];
+  const ax = (i.axis * Math.PI) / 180, ca = Math.cos(ax), sa = Math.sin(ax);
+  const sphi = strip ? -((strip.angle || 0) * Math.PI) / 180 : 0, sClear = strip ? strip.clear + 0.6 : 0;
+  const R0 = i.R * 0.72, area = Math.PI * R0 * R0 * i.stretch, N = Math.floor(area * 15);
+  const nz = (x, z) => { const s = Math.sin(x * 0.11 + 3.1) * Math.cos(z * 0.13 - 1.7) + 0.6 * Math.sin(x * 0.27 + z * 0.21 + 5) + 0.35 * Math.sin(x * 0.6 - z * 0.5); return s * 0.5 + 0.5; };
+  const dark = [0.07, 0.17, 0.05], green = [0.24, 0.42, 0.13], light = [0.55, 0.7, 0.3], straw = [0.72, 0.6, 0.28], rust = [0.55, 0.38, 0.16];
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  for (let k = 0; k < N; k++) {
+    const rr = Math.sqrt(r()) * R0, a = r() * Math.PI * 2, u = Math.cos(a) * rr * i.stretch, v = Math.sin(a) * rr;
+    const x = u * ca + v * sa, z = -u * sa + v * ca;                                 // 島的長軸座標 → 島的座標
+    if (strip && Math.abs(-Math.sin(sphi) * x + Math.cos(sphi) * z) < sClear + (r() - 0.5) * 0.8) continue;
+    if (stones.some(([sx, sz]) => (sx - x) ** 2 + (sz - z) ** 2 < 0.55)) continue;
+    const dry = Math.max(0, nz(x + i.pos[0], z + i.pos[1]) - 0.62) * 3.2 + (r() < 0.07 ? 0.5 : 0);   // 枯黃的區域，和零星幾根
+    const h = 0.28 + r() * 0.42 * (1 - Math.min(0.5, dry * 0.4)), lean = r() * Math.PI * 2, lx = Math.cos(lean) * h * 0.35, lz = Math.sin(lean) * h * 0.35;
+    const n = Math.max(6, Math.round(h / 0.032)), ph = r() * 6.283, tone = 0.85 + r() * 0.3;
+    for (let q = 0; q < n; q++) {
+      const t = q / (n - 1);
+      P.push(x + lx * t * t, ISLAND_TOP + t * h, z + lz * t * t);
+      let c = mix(dark, mix(green, light, t), Math.min(1, t * 1.3));
+      if (dry > 0) c = mix(c, mix(straw, rust, r() * 0.4 + (1 - t) * 0.3), Math.min(1, dry) * (0.35 + 0.65 * t));
+      C.push(c[0] * tone, c[1] * tone, c[2] * tone); H.push(t); S.push(0.06 * (1 - t * 0.5)); F.push(ph);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('aCol', new THREE.Float32BufferAttribute(C, 3));
+  geo.setAttribute('aH', new THREE.Float32BufferAttribute(H, 1)); geo.setAttribute('aSize', new THREE.Float32BufferAttribute(S, 1)); geo.setAttribute('aPh', new THREE.Float32BufferAttribute(F, 1));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, ISLAND_TOP, 0), R0 * i.stretch + 2);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: grassU,
+    vertexShader: `attribute vec3 aCol;attribute float aH,aSize,aPh;uniform float uTime,uDay,uDusk,uScale;varying vec3 vC;
+      void main(){vec3 p=position;vec4 wp=modelMatrix*vec4(p,1.);
+        float w=aH*aH*(.1+.06*sin(uTime*.35+wp.x*.03));
+        float s=sin(uTime*1.5+wp.x*.22+wp.z*.17)+.45*sin(uTime*3.3+aPh);
+        p.x+=s*w*.8;p.z+=s*w*.45;
+        vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(aSize*uScale/-mv.z,1.,40.);
+        vec3 L=mix(vec3(.13,.16,.28),vec3(1.,.97,.9),uDay)+vec3(.35,.16,.02)*uDusk;
+        vC=aCol*L+vec3(.28,.26,.12)*aH*aH*uDay*.45+vec3(.3,.14,.02)*aH*uDusk*.35;
+        vC=mix(vC,mix(vec3(.2,.24,.36),vec3(.78,.8,.72),uDay),.28*smoothstep(4.,70.,-mv.z)*(.5+.5*aH));}`,
+    fragmentShader: `varying vec3 vC;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(vC*(1.-d*.5),1.);}`,
+  });
+  const grass = new THREE.Points(geo, mat);
+  // 朦朧：貼著草尖飄的一層很淡的柔光
+  const HN = Math.floor(area * 1.1), HP = [], HS = [];
+  for (let k = 0; k < HN; k++) { const rr = Math.sqrt(r()) * R0, a = r() * Math.PI * 2, u = Math.cos(a) * rr * i.stretch, v = Math.sin(a) * rr;
+    HP.push(u * ca + v * sa, ISLAND_TOP + 0.15 + r() * 0.9, -u * sa + v * ca); HS.push(r()); }
+  const hg = new THREE.BufferGeometry();
+  hg.setAttribute('position', new THREE.Float32BufferAttribute(HP, 3)); hg.setAttribute('aS', new THREE.Float32BufferAttribute(HS, 1));
+  hg.boundingSphere = geo.boundingSphere.clone();
+  const hm = new THREE.ShaderMaterial({
+    uniforms: grassU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float aS;uniform float uTime,uDay,uDusk,uScale;varying float vA;varying vec3 vC;
+      void main(){vec3 p=position;p.x+=sin(uTime*.12+aS*40.)*.8;p.z+=cos(uTime*.1+aS*31.)*.8;p.y+=sin(uTime*.3+aS*20.)*.12;
+        vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp((1.4+aS*1.6)*uScale/-mv.z,1.,220.);
+        vA=(.06+.035*sin(uTime*.5+aS*60.))*(.4+.6*uDay)*smoothstep(2.,8.,-mv.z);
+        vC=mix(vec3(.45,.55,.85),vec3(1.,.95,.78),uDay)+vec3(.5,.22,.04)*uDusk;}`,
+    fragmentShader: `varying float vA;varying vec3 vC;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;float a=exp(-d*d*3.)*vA;gl_FragColor=vec4(vC*a,a);}`,
+  });
+  const haze = new THREE.Points(hg, hm);
+  haze.renderOrder = 4;
+  grassMats.push(mat, hm);
+  const grp = new THREE.Group(); grp.add(grass, haze);
+  // 遠近：草的順序本來就是隨機的，所以畫前面一部分就是均勻地變稀
+  const total = P.length / 3, hTotal = HN;
+  live.push({
+    __sphere: new THREE.Sphere(new THREE.Vector3(i.pos[0], ISLAND_TOP, i.pos[1]), R0 * i.stretch + 2),
+    update(dt, ctx) {
+      const f = ctx.dist < 70 ? 1 : ctx.dist < 160 ? 0.5 : ctx.dist < 320 ? 0.25 : 0.12;
+      geo.setDrawRange(0, Math.floor(total * f) - (Math.floor(total * f) % 64)); hg.setDrawRange(0, Math.floor(hTotal * Math.min(1, f * 2)));
+    },
+  });
+  return grp;
 }
 
 async function mountWorldWork(w) {
@@ -499,6 +580,7 @@ renderer.setAnimationLoop(() => {
   U.uTime.value += dt;
   const pointScale = renderer.getDrawingBufferSize(bufSize).y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   const ctx = { time: worldTime, day, dusk: U.uDusk.value, sun: U.uSun.value, pointScale, reduce };
+  grassU.uScale.value = pointScale;
   projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(projView);
   for (const p of live) {
