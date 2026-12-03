@@ -1,5 +1,5 @@
 // 窗台上的盆栽 · 放進世界的版本（格式見 typhoon/work.js 與技能說明）
-// 住在散篇島上（config：onIsland），柏油路旁的一棟破損大樓；三樓陽台的鐵窗後有一盆黃金葛。
+// 住在散篇島上（config：onIsland），柏油路北側的一棟破損大樓；頂樓陽台的前緣有一盆黃金葛。
 // world.island = { R, top, scale, angle, stretch }；沒有 island 時就當成海上的作品。
 import { createPothos, VIEWS } from './core.js?v=__BUILD__';
 import { mountUI } from './ui.js?v=__BUILD__';
@@ -10,8 +10,8 @@ export function mount(THREE, world) {
   const po = createPothos(THREE, { world: true, scale: s });
   if (isl) po.group.position.y = isl.top + 0.01;
   let ui = null;
-  // LOD：近 → 全部；中 → 只畫大樓；很遠 → 不畫
-  const LOD = [[70, 1], [520, 0.5], [Infinity, 0]];
+  // LOD：近 → 全部（盆栽是點，很細）；遠 → 只畫大樓（實體網格，一直都在）
+  const LOD = [[90, 1], [Infinity, 0.5]];
   const detailAt = (d) => LOD.find(([max]) => d < max)[1];
   const rel = (a) => po.toWorld(a).sub(po.group.position).toArray();
   const sh = world.shared;

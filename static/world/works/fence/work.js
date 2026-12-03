@@ -10,11 +10,11 @@ export function mount(THREE, world) {
   // 路長：橫貫島頂（島頂草地半徑約 0.78R，兩端留一點參差）；島被拉長時（stretch，沿路的方向）路也跟著變長
   const roadLength = isl ? (2 * 0.74 * isl.R * (isl.stretch || 1)) / s : undefined;
   // 在世界裡遠遠看到的是已經長好的柵欄；走進去時才從瀝青重新長出來
-  // config 的 fenceHeight（世界單位）：柵欄等比例縮小到這個高度；fenceSpan：[起, 迄]，柵欄沿著路從哪裡到哪裡（世界單位，島中心是 0）
+  // config 的 fenceSpan：[起, 迄]，柵欄沿著路從哪裡到哪裡（世界單位，島中心是 0）；fenceHeight（選填，世界單位）：等比例縮小到這個高度
   const cfg = world.cfg || {};
   let k, cx, fenceLength;
-  if (isl && cfg.fenceHeight) {
-    k = cfg.fenceHeight / (5 * s);                  // 5 = 柵欄原本的高度（柵欄座標）
+  if (isl && (cfg.fenceHeight || cfg.fenceSpan)) {
+    k = cfg.fenceHeight ? cfg.fenceHeight / (5 * s) : 1;   // 5 = 柵欄原本的高度（柵欄座標）；不寫就是原本的大小
     const [a, b] = cfg.fenceSpan || [-8.25, 8.25];
     cx = (a + b) / 2 / s; fenceLength = (b - a) / s / k;
   }
@@ -34,7 +34,7 @@ export function mount(THREE, world) {
     focusDistance: isl ? 48 : 70,
     boundRadius: isl ? 20 : 24,
     // 進入時才算：依螢幕直橫、作品的縮放與方向
-    get view() { return { side: rel(fit(fe.views.side, undefined, fe.aim)), aim: rel(fe.aim), minDistance: (k ? 1.2 : 3) * s, maxDistance: 70 * s }; },
+    get view() { return { side: rel(fit(fe.views.side, undefined, fe.aim)), aim: rel(fe.aim), minDistance: (k && k < 1 ? 1.2 : 3) * s, maxDistance: 70 * s }; },
     update(dt, ctx) {
       fe.U.uScale.value = ctx.pointScale;
       if (ui) { if (fe.state.detail !== 1) fe.setDetail(1); ui.update(dt, fe.update(dt)); return; }
