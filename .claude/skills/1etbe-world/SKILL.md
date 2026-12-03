@@ -89,7 +89,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 
 - config 另外可寫 `scale`（縮放）、`angle`（方向，度）、`clear`（這個半寬內不放石碑，給路用）、`spot`（`[沿長軸, 橫過長軸]`，相對島中心；不寫就在島中心）。
 - 島的形狀：`SERIES`／`MISC` 可寫 `size`（R 乘上去）、`stretch`＋`axis`（沿 axis 度方向拉長，石碑仍排在中間的圓上）。`world.island` 會多給 `stretch`。
-- 粒子草地：島寫 `grass: true`（目前只有散篇島）→ `world.js` 的 `grassField()`：每根草一串點（約 0.032 一點），枯黃區用低頻雜訊決定，路（`clear` 帶＋0.6）與石碑旁不長；上面一層 additive 的柔光點。遠近用 `setDrawRange`（草的順序本來就隨機）：<70 全部、<160 一半、<320 四分之一、更遠 12%。顏色跟 `uDay`／`uDusk`，點大小用 `grassU.uScale`（每幀設成 pointScale）。
+- 粒子草地：島寫 `grass: true`（目前只有散篇島）→ `world.js` 的 `grassField()`：每根草一串點（高 0.17–0.42、約 0.026 一點、每平方單位 28 根），枯黃區用低頻雜訊決定，路（`clear` 帶＋0.6）與石碑旁不長；上面一層 additive 的柔光點。遠近用 `setDrawRange`（草的順序本來就隨機）：<70 全部、<160 一半、<320 四分之一、更遠 12%。顏色跟 `uDay`／`uDusk`，點大小用 `grassU.uScale`（每幀設成 pointScale）。
 - `mount(THREE, world)` 會多收到 `world.island = { R, top, scale, angle }`（`top` 是島頂草地高度 `ISLAND_TOP` = 1.95）。作品自己縮放、決定高度；世界把它放到島中心、轉到 `angle`，`w.center` 就是作品物件的位置。
 - 不挖海洞、不掛自己的名牌（島的名牌顯示「· N 件 3D」，點島的卡片有進入按鈕）。島上的石碑排在 `clear` 帶的兩側。
 - `view` 用 getter 在進入時算，把作品座標換成相對 `w.center` 的世界座標（見 `fence/work.js` 的 `rel()`）。
@@ -116,7 +116,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 ## 路邊的交叉鐵柵欄（works/fence/）
 
 - 對應文章 0004（散篇，`series: 'misc'`），`onIsland: true, scale: 0.55, angle: 20, clear: 3.2`：一條橫貫散篇島的破爛柏油路。路長依島的大小（`2 × 0.74R × stretch / scale`）。
-- 島上的柵欄可以拉長、等比例縮小：config 的 `fenceSpan`（沿路的起迄，世界單位，目前 [-8.3, 13]）與選填的 `fenceHeight`（世界單位，目前 0.465；原本 2.75）。`work.js` 換算成 `createFence` 的 `k`（只縮鐵條與火花，路不縮）、`cx`、`fenceLength`；`core.aim`／`core.views` 跟著換，`fit(v, aspect, aim)`。獨立頁不受影響（k=1）。
+- 島上的柵欄可以拉長、等比例縮小：config 的 `fenceSpan`（沿路的起迄，世界單位，目前 [-8.3, 13]）與選填的 `fenceHeight`（世界單位，目前 0.7；原本 2.75）。`work.js` 換算成 `createFence` 的 `k`（只縮鐵條與火花，路不縮）、`cx`、`fenceLength`；`core.aim`／`core.views` 跟著換，`fit(v, aspect, aim)`。獨立頁不受影響（k=1）。
 - 路面是格網：`m(x, z)` = 離路緣的距離（加上咬缺和坑洞），邊緣格點往下沉進土裡；底下一層土（`SOIL`）比島的草地高一點點。裂縫、碎石、小草、咸豐草（白花瓣黃花心）都是程式產生的，草會隨風擺。獨立頁用 `ground: true` 墊一塊和島一樣的土丘。
 - 配樂：Hello again - liana flores（YouTube 嵌入，和颱風同一種做法），文字分頁下方的音符按鈕。
 - `core.js`：路（見上）、鐵條（兩族 45° 斜線 x−y=c、x+y=c，間距 S=2.5、高 H=5、長 FL=30；到頂端繞著對方捲一圈半）、交會火花、機車排氣、風。全部鐵條合成一個網格，生長用 shader 的 `uG`（生長時鐘）裁切，新長的部分白亮、`AGE` 秒後暗成灰。

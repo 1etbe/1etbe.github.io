@@ -254,7 +254,7 @@ function grassField(i, strip, stones) {
   const P = [], C = [], H = [], S = [], F = [];
   const ax = (i.axis * Math.PI) / 180, ca = Math.cos(ax), sa = Math.sin(ax);
   const sphi = strip ? -((strip.angle || 0) * Math.PI) / 180 : 0, sClear = strip ? strip.clear + 0.6 : 0;
-  const R0 = i.R * 0.72, area = Math.PI * R0 * R0 * i.stretch, N = Math.floor(area * 15);
+  const R0 = i.R * 0.72, area = Math.PI * R0 * R0 * i.stretch, N = Math.floor(area * 28);
   const nz = (x, z) => { const s = Math.sin(x * 0.11 + 3.1) * Math.cos(z * 0.13 - 1.7) + 0.6 * Math.sin(x * 0.27 + z * 0.21 + 5) + 0.35 * Math.sin(x * 0.6 - z * 0.5); return s * 0.5 + 0.5; };
   const dark = [0.07, 0.17, 0.05], green = [0.24, 0.42, 0.13], light = [0.55, 0.7, 0.3], straw = [0.72, 0.6, 0.28], rust = [0.55, 0.38, 0.16];
   const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
@@ -264,14 +264,14 @@ function grassField(i, strip, stones) {
     if (strip && Math.abs(-Math.sin(sphi) * x + Math.cos(sphi) * z) < sClear + (r() - 0.5) * 0.8) continue;
     if (stones.some(([sx, sz]) => (sx - x) ** 2 + (sz - z) ** 2 < 0.55)) continue;
     const dry = Math.max(0, nz(x + i.pos[0], z + i.pos[1]) - 0.62) * 3.2 + (r() < 0.07 ? 0.5 : 0);   // 枯黃的區域，和零星幾根
-    const h = 0.28 + r() * 0.42 * (1 - Math.min(0.5, dry * 0.4)), lean = r() * Math.PI * 2, lx = Math.cos(lean) * h * 0.35, lz = Math.sin(lean) * h * 0.35;
-    const n = Math.max(6, Math.round(h / 0.032)), ph = r() * 6.283, tone = 0.85 + r() * 0.3;
+    const h = 0.17 + r() * 0.25 * (1 - Math.min(0.5, dry * 0.4)), lean = r() * Math.PI * 2, lx = Math.cos(lean) * h * 0.35, lz = Math.sin(lean) * h * 0.35;
+    const n = Math.max(5, Math.round(h / 0.026)), ph = r() * 6.283, tone = 0.85 + r() * 0.3;
     for (let q = 0; q < n; q++) {
       const t = q / (n - 1);
       P.push(x + lx * t * t, ISLAND_TOP + t * h, z + lz * t * t);
       let c = mix(dark, mix(green, light, t), Math.min(1, t * 1.3));
       if (dry > 0) c = mix(c, mix(straw, rust, r() * 0.4 + (1 - t) * 0.3), Math.min(1, dry) * (0.35 + 0.65 * t));
-      C.push(c[0] * tone, c[1] * tone, c[2] * tone); H.push(t); S.push(0.06 * (1 - t * 0.5)); F.push(ph);
+      C.push(c[0] * tone, c[1] * tone, c[2] * tone); H.push(t); S.push(0.045 * (1 - t * 0.5)); F.push(ph);
     }
   }
   const geo = new THREE.BufferGeometry();
@@ -282,7 +282,7 @@ function grassField(i, strip, stones) {
     uniforms: grassU,
     vertexShader: `attribute vec3 aCol;attribute float aH,aSize,aPh;uniform float uTime,uDay,uDusk,uScale;varying vec3 vC;
       void main(){vec3 p=position;vec4 wp=modelMatrix*vec4(p,1.);
-        float w=aH*aH*(.1+.06*sin(uTime*.35+wp.x*.03));
+        float w=aH*aH*(.065+.04*sin(uTime*.35+wp.x*.03));
         float s=sin(uTime*1.5+wp.x*.22+wp.z*.17)+.45*sin(uTime*3.3+aPh);
         p.x+=s*w*.8;p.z+=s*w*.45;
         vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(aSize*uScale/-mv.z,1.,40.);
@@ -295,7 +295,7 @@ function grassField(i, strip, stones) {
   // 朦朧：貼著草尖飄的一層很淡的柔光
   const HN = Math.floor(area * 1.1), HP = [], HS = [];
   for (let k = 0; k < HN; k++) { const rr = Math.sqrt(r()) * R0, a = r() * Math.PI * 2, u = Math.cos(a) * rr * i.stretch, v = Math.sin(a) * rr;
-    HP.push(u * ca + v * sa, ISLAND_TOP + 0.15 + r() * 0.9, -u * sa + v * ca); HS.push(r()); }
+    HP.push(u * ca + v * sa, ISLAND_TOP + 0.1 + r() * 0.6, -u * sa + v * ca); HS.push(r()); }
   const hg = new THREE.BufferGeometry();
   hg.setAttribute('position', new THREE.Float32BufferAttribute(HP, 3)); hg.setAttribute('aS', new THREE.Float32BufferAttribute(HS, 1));
   hg.boundingSphere = geo.boundingSphere.clone();
