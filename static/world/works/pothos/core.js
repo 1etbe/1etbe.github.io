@@ -180,11 +180,9 @@ export function createPothos(THREE, opts = {}) {
     aabb(B, BX0, Y0, BZ0, BX0 + 0.06, Y0 + 0.12, BZ1 - 0.08, C.curb);
     aabb(B, BX1 - 0.06, Y0, BZ0, BX1, Y0 + 0.12, BZ1 - 0.08, C.curb);
     aabb(B, BX0 - 0.05, Y0 + FH, BD - WT, BX1 + 0.05, Y0 + FH + 0.18, BZ1 + 0.03, mx(C.slab, C.c1, 0.5));
-    // 門窗的白框、門窗後面暗暗的屋子
+    // 門窗的白框（後面不放暗色的東西，看進去就是大樓裡面）
     const fr = (x0, y0, x1, y1) => { const z = BZ0 + 0.012; beam(B, [x0, y0, z], [x1, y0, z], 0.05, C.white); beam(B, [x0, y1, z], [x1, y1, z], 0.05, C.white); beam(B, [x0, y0, z], [x0, y1, z], 0.05, C.white); beam(B, [x1, y0, z], [x1, y1, z], 0.05, C.white); };
     fr(-3.55, Y0, -2.35, Y0 + 1.25); fr(-1.15, Y0 + 0.5, -0.35, Y0 + 1.2);
-    aabb(B, BX0, Y0, BD - 1.2, BX1, Y0 + FH, BD - 1.15, C.dark);
-    aabb(B, BX0, Y0 - 0.01, BD - 1.2, BX1, Y0, BD - WT, C.dark);
     // 鐵窗：六角格的轉折點正好在 tri 的 1/12、5/12、7/12、11/12 處，照轉折點連成方柱
     const gp = (g, u, y) => [g.pl, y, u];
     for (const g of panels) {
