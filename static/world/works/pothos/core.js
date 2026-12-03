@@ -78,10 +78,9 @@ export function createPothos(THREE, opts = {}) {
     const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
   const fbm = (x, y) => vn(x, y) * 0.6 + vn(x * 2.1, y * 2.1) * 0.3 + vn(x * 4.3, y * 4.3) * 0.1;
   const cl = (v, a, b) => Math.min(b, Math.max(a, v));
-  // 大樓殘存的高度：往 +x、+z 的角塌得越多。陽台那一側（西半邊，x < EX）一路完整到屋頂，東半邊塌了
-  const EX = BX1 + 0.5;
-  const ruinH = (x, z) => { const t = ((x + BW) / (2 * BW)) * 0.6 + ((z + BD) / (2 * BD)) * 0.4, k = cl((t - 0.42) / 0.58, 0, 1); return BH - k * BH * 0.65 + (fbm(x * 0.9 + z * 0.7, 3.3) - 0.5) * 1.6; };
-  const maxH = (x, z) => (x < EX ? BH + 1 : ruinH(x, z));
+  // 大樓殘存的高度：往 +x、+z 的角塌得越多；陽台那一戶（頂樓）一路完整到屋頂
+  const maxH = (x, z) => { if (x < BX1 + 0.55 && z > 0.4) return BH + 1;
+    const t = ((x + BW) / (2 * BW)) * 0.6 + ((z + BD) / (2 * BD)) * 0.4, k = cl((t - 0.42) / 0.58, 0, 1); return BH - k * BH * 0.65 + (fbm(x * 0.9 + z * 0.7, 3.3) - 0.5) * 1.6; };
 
   // 鐵窗：拉長的六角格（只有左右兩側；前面開放）
   const ZG = BZ1 - 0.03, GY0 = Y0 + 0.13, GY1 = Y0 + FH - 0.03, RY = [GY0, Y0 + 1.0, GY1];
@@ -180,18 +179,10 @@ export function createPothos(THREE, opts = {}) {
     aabb(B, BX0, Y0, BZ1 - 0.08, BX1, Y0 + 0.12, BZ1, C.curb);
     aabb(B, BX0, Y0, BZ0, BX0 + 0.06, Y0 + 0.12, BZ1 - 0.08, C.curb);
     aabb(B, BX1 - 0.06, Y0, BZ0, BX1, Y0 + 0.12, BZ1 - 0.08, C.curb);
-    // 陽台的屋頂（大樓頂上照樣是一格一格、有破洞的樓板）
     aabb(B, BX0 - 0.05, Y0 + FH, BD - WT, BX1 + 0.05, Y0 + FH + 0.18, BZ1 + 0.03, mx(C.slab, C.c1, 0.5));
-    // 東側的隔間牆：旁邊塌掉之後露出來的那一段（不然從東邊會直接看進屋裡）
-    for (let z = -BD + 0.25; z < BD; z += 0.5) for (let r = 0; r < Math.round(BH / CH); r++) {
-      const y = (r + 0.5) * CH; if (y < ruinH(EX + 0.6, z) - 0.2) continue;
-      if (y < Y0 && fbm(z * 0.9 + 40, y * 0.6) > 0.72) continue;
-      mx(C.c1, C.c2, fbm(z * 1.3 + 50, y * 1.3)).multiplyScalar(0.85 + R() * 0.1);
-      aabb(B, EX - 0.08, y - CH / 2, Math.max(z - 0.25, -BD + WT), EX + 0.08, y + CH / 2, Math.min(z + 0.25, BD - WT), col); }
-    // 門窗的白框、門窗後面暗暗的屋子
+    // 門窗的白框（後面不放暗色的東西，看進去就是大樓裡面）
     const fr = (x0, y0, x1, y1) => { const z = BZ0 + 0.012; beam(B, [x0, y0, z], [x1, y0, z], 0.05, C.white); beam(B, [x0, y1, z], [x1, y1, z], 0.05, C.white); beam(B, [x0, y0, z], [x0, y1, z], 0.05, C.white); beam(B, [x1, y0, z], [x1, y1, z], 0.05, C.white); };
     fr(-3.55, Y0, -2.35, Y0 + 1.25); fr(-1.15, Y0 + 0.5, -0.35, Y0 + 1.2);
-    // 門窗後面不放暗色的東西：看進去就是大樓裡面（樓板、破洞透進來的天空）
     // 鐵窗：六角格的轉折點正好在 tri 的 1/12、5/12、7/12、11/12 處，照轉折點連成方柱
     const gp = (g, u, y) => [g.pl, y, u];
     for (const g of panels) {
