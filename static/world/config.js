@@ -29,7 +29,7 @@ export const SERIES = [
 // 散篇島的位置
 // 島的形狀（選填，系列的島也可以寫）：size 整體放大、stretch 沿 axis 方向（度）拉長的倍數
 //   散篇島拉長，讓柵欄的路從頭穿到尾，路邊還放得下盆栽的大樓
-// grass: true（選填）：島上的草地換成會隨風擺的粒子草，有幾片泛黃枯掉，上面飄一層淡淡的柔光
+// grass: true（選填）：島上的草地換成會隨風擺的粒子草，有幾片泛黃枯掉
 export const MISC = { id: 'misc', name: '散篇', pos: [0, 100], size: 1.15, stretch: 1.6, axis: 20, grass: true };
 
 // 3D 作品：

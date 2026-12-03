@@ -245,7 +245,7 @@ function buildIsland(i) {
 }
 
 // ── 粒子草地（config 的島寫 grass: true）──────────────────────
-// 一根草＝一串點，底部深綠、往上變亮；有幾片區域泛黃枯掉；上面飄一層很淡的柔光，做出朦朧感。
+// 一根草＝一串點，底部深綠、往上變亮；有幾片區域泛黃枯掉；遠一點的草微微泛白，做出朦朧感。
 // 路（clear 帶）和石碑旁邊不長；草跟著世界的時間變亮變暗，隨風擺。
 const grassU = { uTime: U.uTime, uDay: U.uDay, uDusk: U.uDusk, uScale: { value: 800 } };
 const grassMats = [];
@@ -294,33 +294,15 @@ function grassField(i, strip, stones) {
     fragmentShader: `varying vec3 vC;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(vC*(1.-d*.5),1.);}`,
   });
   const grass = new THREE.Points(geo, mat);
-  // 朦朧：貼著草尖飄的一層很淡的柔光
-  const HN = Math.floor(area * 1.1 * (phone ? 0.6 : 1)), HP = [], HS = [];
-  for (let k = 0; k < HN; k++) { const rr = Math.sqrt(r()) * R0, a = r() * Math.PI * 2, u = Math.cos(a) * rr * i.stretch, v = Math.sin(a) * rr;
-    HP.push(u * ca + v * sa, ISLAND_TOP + 0.1 + r() * 0.6, -u * sa + v * ca); HS.push(r()); }
-  const hg = new THREE.BufferGeometry();
-  hg.setAttribute('position', new THREE.Float32BufferAttribute(HP, 3)); hg.setAttribute('aS', new THREE.Float32BufferAttribute(HS, 1));
-  hg.boundingSphere = geo.boundingSphere.clone();
-  const hm = new THREE.ShaderMaterial({
-    uniforms: grassU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute float aS;uniform float uTime,uDay,uDusk,uScale;varying float vA;varying vec3 vC;
-      void main(){vec3 p=position;p.x+=sin(uTime*.12+aS*40.)*.8;p.z+=cos(uTime*.1+aS*31.)*.8;p.y+=sin(uTime*.3+aS*20.)*.12;
-        vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp((1.4+aS*1.6)*uScale/-mv.z,1.,64.);
-        vA=(.06+.035*sin(uTime*.5+aS*60.))*(.4+.6*uDay)*smoothstep(2.,8.,-mv.z);
-        vC=mix(vec3(.45,.55,.85),vec3(1.,.95,.78),uDay)+vec3(.5,.22,.04)*uDusk;}`,
-    fragmentShader: `varying float vA;varying vec3 vC;void main(){float d=length(gl_PointCoord-.5)*2.;if(d>1.)discard;float a=exp(-d*d*3.)*vA;gl_FragColor=vec4(vC*a,a);}`,
-  });
-  const haze = new THREE.Points(hg, hm);
-  haze.renderOrder = 4;
-  grassMats.push(mat, hm);
-  const grp = new THREE.Group(); grp.add(grass, haze);
+  grassMats.push(mat);
+  const grp = new THREE.Group(); grp.add(grass);
   // 遠近：草的順序本來就是隨機的，所以畫前面一部分就是均勻地變稀
-  const total = P.length / 3, hTotal = HN;
+  const total = P.length / 3;
   live.push({
     __sphere: new THREE.Sphere(new THREE.Vector3(i.pos[0], ISLAND_TOP, i.pos[1]), R0 * i.stretch + 2),
     update(dt, ctx) {
       const f = ctx.dist < 70 ? 1 : ctx.dist < 160 ? 0.5 : ctx.dist < 320 ? 0.25 : 0.12;
-      geo.setDrawRange(0, Math.floor(total * f) - (Math.floor(total * f) % 64)); hg.setDrawRange(0, Math.floor(hTotal * Math.min(1, f * 2)));
+      geo.setDrawRange(0, Math.floor(total * f) - (Math.floor(total * f) % 64));
     },
   });
   return grp;
