@@ -70,7 +70,6 @@ export function createPothos(THREE, opts = {}) {
   const M2 = makeMoteMat(new THREE.Vector3(BX0 + 0.1, Y0 + 0.05, BZ0 + 0.1), new THREE.Vector3(3.8, 1.4, 1.3), 0.011, 0.22, 0.1);
   const concrete = track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }));
   const iron = track(new THREE.MeshStandardMaterial({ color: 0xeeece6, roughness: 0.45, metalness: 0.3 }));
-  const darkMat = track(new THREE.MeshStandardMaterial({ color: 0x1d1b22, roughness: 1, side: THREE.BackSide }));
 
   let SEED = 1, R;
   const mulberry = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -165,7 +164,6 @@ export function createPothos(THREE, opts = {}) {
     for (let f = 1; f <= FL; f++) { const y0 = f * FH;
       for (let x = -BW + 0.25; x < BW; x += 0.5) for (let z = -BD + 0.25; z < BD; z += 0.5) {
         const mh = maxH(x, z); if (y0 > mh + 0.15 || fbm(x * 0.6 + f * 9, z * 0.6) > 0.66) continue;
-        if (f === FL && x < EX) continue;                                                        // 完整那半邊的屋頂另外做（一整塊）
         const e = mh - y0, y = e < 1.2 ? y0 - (1.2 - e) * 0.35 * R() : y0;
         aabb(B, x - 0.25, y - 0.16, z - 0.25, x + 0.25, y, z + 0.25, mx(C.slab, C.c1, R() * 0.5)); } }
     // 瓦礫：塌下來的角落堆一堆，大樓四周散一些
@@ -182,8 +180,8 @@ export function createPothos(THREE, opts = {}) {
     aabb(B, BX0, Y0, BZ1 - 0.08, BX1, Y0 + 0.12, BZ1, C.curb);
     aabb(B, BX0, Y0, BZ0, BX0 + 0.06, Y0 + 0.12, BZ1 - 0.08, C.curb);
     aabb(B, BX1 - 0.06, Y0, BZ0, BX1, Y0 + 0.12, BZ1 - 0.08, C.curb);
-    // 完整那半邊的屋頂：一整塊，一路蓋到陽台外緣
-    aabb(B, -BW - 0.03, BH, -BD - 0.03, EX + 0.1, BH + 0.18, BZ1 + 0.03, mx(C.slab, C.c1, 0.5));
+    // 陽台的屋頂（大樓頂上照樣是一格一格、有破洞的樓板）
+    aabb(B, BX0 - 0.05, Y0 + FH, BD - WT, BX1 + 0.05, Y0 + FH + 0.18, BZ1 + 0.03, mx(C.slab, C.c1, 0.5));
     // 東側的隔間牆：旁邊塌掉之後露出來的那一段（不然從東邊會直接看進屋裡）
     for (let z = -BD + 0.25; z < BD; z += 0.5) for (let r = 0; r < Math.round(BH / CH); r++) {
       const y = (r + 0.5) * CH; if (y < ruinH(EX + 0.6, z) - 0.2) continue;
@@ -193,10 +191,7 @@ export function createPothos(THREE, opts = {}) {
     // 門窗的白框、門窗後面暗暗的屋子
     const fr = (x0, y0, x1, y1) => { const z = BZ0 + 0.012; beam(B, [x0, y0, z], [x1, y0, z], 0.05, C.white); beam(B, [x0, y1, z], [x1, y1, z], 0.05, C.white); beam(B, [x0, y0, z], [x0, y1, z], 0.05, C.white); beam(B, [x1, y0, z], [x1, y1, z], 0.05, C.white); };
     fr(-3.55, Y0, -2.35, Y0 + 1.25); fr(-1.15, Y0 + 0.5, -0.35, Y0 + 1.2);
-    // 頂樓的屋子：一個從裡面看的暗盒子，從門窗、牆的破洞看進去都是暗的
-    const room = new THREE.Mesh(track(new THREE.BoxGeometry(EX - 0.09 - (-BW + WT + 0.01), BH - 0.17 - (Y0 + 0.005), (BD - WT - 0.01) - (-BD + WT + 0.01))), darkMat);
-    room.position.set((EX - 0.09 + (-BW + WT + 0.01)) / 2, (BH - 0.17 + Y0 + 0.005) / 2, 0);
-    solid.add(room);
+    // 門窗後面不放暗色的東西：看進去就是大樓裡面（樓板、破洞透進來的天空）
     // 鐵窗：六角格的轉折點正好在 tri 的 1/12、5/12、7/12、11/12 處，照轉折點連成方柱
     const gp = (g, u, y) => [g.pl, y, u];
     for (const g of panels) {
@@ -358,7 +353,7 @@ export function createPothos(THREE, opts = {}) {
   function disposeBuilt() {
     for (const o of [pts, motes, motes2, solid]) if (o) group.remove(o);
     pts = motes = motes2 = solid = null;
-    for (const d of disposables.splice(0)) { if (d === pointMat || d === M1 || d === M2 || d === concrete || d === iron || d === darkMat) built.push(d); else d.dispose(); }
+    for (const d of disposables.splice(0)) { if (d === pointMat || d === M1 || d === M2 || d === concrete || d === iron) built.push(d); else d.dispose(); }
     disposables.push(...built.splice(0));
   }
   // 遠近：1 全部；0.5 只畫大樓（盆栽、浮塵不畫）
