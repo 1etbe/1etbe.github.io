@@ -1,0 +1,61 @@
+// 日晷 · 放進世界的版本（格式見 typhoon/work.js 與技能說明）
+// 整座島就是日晷廣場：作品自己帶著島（地面、岩壁、日晷、邊樹與鳥），用 config 的 at 放在海上，不挖海洞。
+// 之後的午、夕、夜也做在這件作品裡（core.js 的段落時間軸、ui.js 的原文與按鈕）。
+// 進入後，整個世界的時間跟著段落走（朝：凌晨 → 日出 → 早上），離開時還給世界。
+import { createSundial, R } from './core.js?v=__BUILD__';
+import { mountUI } from './ui.js?v=__BUILD__';
+
+const SCALE = 0.25;     // 作品座標（島半徑 90）縮成世界大小（島半徑約 22）
+const TOP = 1.95;       // 和其他島一樣高出海面
+
+export function mount(THREE, world) {
+  // 世界的太陽 6 點時在 (1, 0, -0.35) 的方位（world.js 的 applyTime）：光線從那裡射來
+  const sd = createSundial(THREE, { world: true, sunrise: new THREE.Vector3(1, 0, -0.35), beamFar: 1700 / SCALE });
+  sd.group.scale.setScalar(SCALE);
+  sd.group.position.y = TOP;
+  const sh = world.shared;
+  let ui = null, env = null, detail = 1;
+  // LOD：旗子很細，遠了就只畫一部分（地面那層珠光會補上整片的感覺）
+  const LOD = [[140, 1], [320, 0.45], [700, 0.2], [Infinity, 0.08]];
+  const detailAt = (d) => LOD.find(([max]) => d < max)[1];
+  const rel = (a) => sd.toWorld(a).sub(sd.group.position).toArray();
+  return {
+    object: sd.group,
+    hitRadius: R * SCALE,
+    hitHeight: 10,
+    seaHole: 0,
+    labelY: 12,
+    focusDistance: 80,
+    boundRadius: R * SCALE + 6,
+    // 進入時的鏡頭＝朝的鏡頭（作品座標換成相對作品中心的世界座標）
+    get view() { const v = sd.views[1](); return { side: rel(v.pos), aim: rel(v.aim), minDistance: 0.05, maxDistance: 320 }; },
+    update(dt, ctx) {
+      if (ui) {
+        const hour = sd.step(dt);
+        if (env.setTime) env.setTime(hour);
+        if (detail !== 1) sd.setDetail((detail = 1));
+        sd.light(sh.uSun.value);
+        sd.update(dt, env.camera, hour);
+        ui.update(dt);
+        return;
+      }
+      const f = detailAt(ctx.dist);
+      if (f !== detail) sd.setDetail((detail = f));
+      sd.light(sh.uSun.value);
+      if (ctx.inView) sd.update(dt, ctx.camera, ctx.time);
+      else sd.U.time.value += dt;
+    },
+    enter(e) {
+      env = e;
+      ui = mountUI({ core: sd, THREE, camera: e.camera, controls: e.controls, host: 'world', onExit: e.onExit });
+    },
+    exit() {
+      if (ui) { ui.destroy(); ui = null; }
+      if (env && env.setTime) env.setTime(null);
+      env = null;
+      sd.setStage(0);
+    },
+    resize() { if (ui) ui.resize(); },
+    dispose() { this.exit(); sd.dispose(); },
+  };
+}

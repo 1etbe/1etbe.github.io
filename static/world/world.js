@@ -438,6 +438,8 @@ $('home').onclick = () => { flyRaw(homePos(), HOME.target.clone()); closeCard();
 
 // ── 進入／離開活在世界裡的作品 ──────────────────────────────
 let mode = 'roam', current = null, saved = null;
+// 作品可以在進入後暫時接管世界的時間（例如日晷的朝：凌晨 → 日出）；null＝照世界自己的時間
+let timeOverride = null;
 const worldUI = ['.plate', '.bar', '#card', '#dir', '#labels'].map((s) => document.querySelector(s));
 function enterWork(w) {
   if (!w.inst || mode === 'work') return;
@@ -451,12 +453,14 @@ function enterWork(w) {
   w.inst.enter({
     camera, controls, center: w.center, onExit: exitWork,
     setLite: (l) => { liteMode = l; applyPR(); resize(); },
+    setTime: (h) => { timeOverride = h; },
   });
   history.replaceState(null, '', '#' + w.id + '/in');
 }
 function exitWork() {
   if (mode !== 'work') return;
   current.inst.exit();
+  timeOverride = null;
   worldUI.forEach((e) => { e.style.display = ''; delete e.dataset.hide; });
   $('card').hidden = true; dir.hidden = true;
   liteMode = false; applyPR();
@@ -561,10 +565,11 @@ renderer.setAnimationLoop(() => {
   const raw = clk.getDelta(), dt = Math.min(raw, 0.05);
   autoQuality(raw);
   if (followReal && (tick++ % 60 === 0)) { worldTime = realHour(); syncUI(); }
-  const day = applyTime(worldTime);
+  const tNow = timeOverride ?? worldTime;
+  const day = applyTime(tNow);
   U.uTime.value += dt;
   const pointScale = renderer.getDrawingBufferSize(bufSize).y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-  const ctx = { time: worldTime, day, dusk: U.uDusk.value, sun: U.uSun.value, pointScale, reduce };
+  const ctx = { time: tNow, day, dusk: U.uDusk.value, sun: U.uSun.value, pointScale, reduce, camera };
   grassU.uScale.value = pointScale;
   projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(projView);
