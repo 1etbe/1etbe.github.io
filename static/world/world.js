@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { SERIES, MISC, WORKS, SECTIONS } from './config.js?v=__BUILD__';
+import { SERIES, MISC, WORKS, SECTIONS, HIDE } from './config.js?v=__BUILD__';
 
 const $ = (id) => document.getElementById(id);
 const msg = $('msg');
@@ -51,6 +51,7 @@ function groupIslands(posts) {
   const claimed = new Set(WORKS.filter(inWorld).flatMap((w) => w.posts));
   for (const p of posts) {
     if (claimed.has(p.num)) continue;
+    if (HIDE.includes(p.num)) continue;   // config 的 HIDE：不放進世界
     const s = SERIES.find((s) => s.match.some((m) => p.title.startsWith(m)));
     isl.get(s ? s.id : MISC.id).posts.push(p);
   }
