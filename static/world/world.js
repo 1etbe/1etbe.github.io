@@ -513,20 +513,49 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && mode === 'work') 
 
 // ── 點選 ──────────────────────────────────────────────────
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+// 點擊＝左鍵（或手指）按下、移動 ≤ 6px、放開得夠快；按久了多半是在看視角，不當點擊
+const CLICK_MOVE = 6, CLICK_MS = 450;
 let down = null;
-canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
-canvas.addEventListener('pointerup', (e) => {
-  if (mode !== 'roam' || !down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+function pickAt(x, y) {
   const rc = canvas.getBoundingClientRect();
-  ndc.set(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
+  ndc.set(((x - rc.left) / rc.width) * 2 - 1, -((y - rc.top) / rc.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  const hit = ray.intersectObjects(pickables, false)[0];
+  return ray.intersectObjects(pickables, false)[0];
+}
+canvas.addEventListener('pointerdown', (e) => { down = e.button === 0 ? [e.clientX, e.clientY, performance.now()] : null; });
+canvas.addEventListener('pointercancel', () => { down = null; });
+canvas.addEventListener('pointerup', (e) => {
+  const d = down; down = null;
+  if (mode !== 'roam' || !d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > CLICK_MOVE || performance.now() - d[2] > CLICK_MS) return;
+  const hit = pickAt(e.clientX, e.clientY);
   if (!hit) { closeCard(); return; }
   const u = hit.object.userData;
   if (u.kind === 'post') { setSelected(hit.object); showCard('post', u.post, u.island); }
   else if (u.kind === 'work') focusWork(u.work);
   else focusIsland(u.island);
 });
+
+// 游標：滑鼠停在點得到的東西（石碑、島、作品）上時變成手指；不在畫面上多畫任何提示
+// （只收回世界自己設的手指；進入作品後游標交給作品自己管，例如柵欄的「摸」）
+let hoverAt = null, hoverDirty = false, hoverT = 0, ownCursor = false;
+function setOwnCursor(on) {
+  if (on === ownCursor) return;
+  ownCursor = on; canvas.style.cursor = on ? 'pointer' : '';
+}
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  hoverAt = [e.clientX, e.clientY]; hoverDirty = true;
+});
+canvas.addEventListener('pointerleave', () => { hoverAt = null; if (mode === 'roam') setOwnCursor(false); });
+function updateHover(dt) {
+  if (BG) return;
+  if (mode !== 'roam' || down || !hoverAt) { setOwnCursor(false); return; }
+  // 滑鼠沒動但鏡頭在飛或在轉時，東西也會跑到游標底下，所以每 0.12 秒也重看一次
+  hoverT += dt;
+  if (!hoverDirty && hoverT < 0.12) return;
+  hoverDirty = false; hoverT = 0;
+  setOwnCursor(!!pickAt(hoverAt[0], hoverAt[1]));
+}
 
 // ── 世界時間（全站共用；localStorage 的 world.time）──────────
 const slider = $('time'), clock = $('clock'), nowBtn = $('now');
@@ -628,6 +657,7 @@ renderer.setAnimationLoop(() => {
     if (fly.k >= 1) fly = null;
   }
   controls.update();
+  updateHover(raw);
   renderer.render(scene, camera);
   if (mode === 'roam' && !BG) labels.render(scene, camera);
   if (first) { first = false; window.__ok = true; msg.style.display = 'none'; }
