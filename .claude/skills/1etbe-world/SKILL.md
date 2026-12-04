@@ -84,6 +84,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 - 網址 `#<id>` 飛到作品、`#<id>/in` 直接進入。
 - **海**：世界的海用 `uHoles`（最多 4 個，`(x, z, 半徑)`）在作品位置挖洞並讓周圍浪變平；作品自己的海要畫滿到那個半徑、邊緣顏色漸變成世界的海（颱風 `core.js` 的 `#ifdef WORLD` 區塊是範例）。
 - **天空與光**：用 `world.skyGLSL`（提供 `uSun`、`uDay`、`uDusk`、`skyCol()`），作品的光就會跟世界時間同步。
+  世界的天空（2026-12 起）和日晷獨立頁同一套：日出前的紫、地平線的暖光、點狀星星、乾刷白雲；`skyRaw()` 算線性顏色，`skyOut()` 在 shader 裡做 ACES（曝光 0.95）＋ sRGB，`skyCol(v) = skyOut(skyRaw(v))` 回傳可以直接顯示的顏色（世界的 renderer 沒有開色調映射，所以其他東西不受影響）。
 - **LOD 規則**：用 `ctx.dist` 決定細節（颱風：<260 → 1、<600 → 0.3、<1100 → 0.1、更遠 → 0 只留海面）；`!ctx.inView` 時跳過昂貴的更新；進入後一律完整。粒子作品給 geometry 手動 `boundingSphere` 並開 `frustumCulled`。
 - **建議結構**（颱風的做法）：`core.js`（本體，不碰 DOM）＋ `ui.js`（介面）＋ `work.js`（世界接頭）＋ `index.html`（獨立頁，同一份 core/ui）。
 
