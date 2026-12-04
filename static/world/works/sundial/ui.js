@@ -170,16 +170,12 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   }
   let lastHi = '';
   function highlight() {
-    let on;
-    const T = core.T; // 每段文字停留的時間在 core.js 的 T（讀得完再換）
-    if (S.stage === 1) on = S.t < T.night ? [['0028', 1]] : S.t < T.text3 ? [['0028', 2]] : [['0028', 3]];
-    else { const num = cur().num; on = TEXT[num].map((_, i) => [num, i]); }
+    // 每一段（朝、朝 2、朝 3）都整篇一起亮，不照時間一段一段換；只有左上的狀態字跟著朝的畫面走
+    const T = core.T, num = cur().num, on = TEXT[num].map((_, i) => [num, i]);
     const lvT = S.stage === 1 ? (S.t < T.night ? '凌晨的時分' : S.t < T.sweep ? '一道微光從地平射出' : S.sweep < Math.PI * 2 ? '線在掃動後，擴展了領地' : '熱力旗插滿了廣場') : S.stage === 2 ? '風的形狀被拓印在旗海上' : '從我坐著的草地上';
     const key = JSON.stringify(on) + lvT; if (key === lastHi) return; lastHi = key;
     for (const num in paraEls) paraEls[num].forEach((el) => el.classList.remove('on'));
     for (const [num, i] of on) paraEls[num][i].classList.add('on');
-    const first = paraEls[on[0][0]][on[0][1]];
-    if (open && performance.now() - lastJump > 1500) first.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
     lv.textContent = lvT;
   }
   function setStage(n, { instant = false, flyCam = true } = {}) {
