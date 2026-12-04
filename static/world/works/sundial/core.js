@@ -752,7 +752,9 @@ export function createSundial(THREE, opts = {}) {
   const views = {
     1: () => ({ pos: [-138, 24, 34], aim: [8, 9, -6] }),
     2: () => ({ pos: [-112, 15, 22], aim: [2, 7, -10] }), // 從西邊看晷針的三角面，太陽在右上
-    3: () => { const o = PICNIC.clone().normalize(); return { pos: [PICNIC.x + o.x * 2.6, .95, PICNIC.z + o.z * 2.6], aim: [6, 2.2, -26] }; },
+    // 朝 3：站在早餐後面一點、稍微高一點，越過旗海看日晷和邊樹（網站主人調的角度；早餐在畫面中間偏右下）
+    3: () => { const o = PICNIC.clone().normalize(), c = Math.cos(-.14), sn = Math.sin(-.14), vx = -o.x * c + o.z * sn, vz = -o.x * sn - o.z * c;
+      const p = [PICNIC.x + o.x * 7.5, 2.4, PICNIC.z + o.z * 7.5]; return { pos: p, aim: [p[0] + vx * 100, 2.6, p[2] + vz * 100] }; },
     all: () => ({ pos: [150, 120, 175], aim: [0, 4, 0] }),
     bird: () => { const p = bluebird.getWorldPosition(new THREE.Vector3()); group.worldToLocal(p); const d = new THREE.Vector3(PICNIC.x - p.x, 0, PICNIC.z - p.z).normalize(); return { pos: [p.x + d.x * 3.4, p.y - .9, p.z + d.z * 3.4], aim: [p.x, p.y + .1, p.z] }; },
   };
