@@ -255,6 +255,9 @@ export function createSundial(THREE, opts = {}) {
   // ───────── 邊樹與鳥 ─────────
   const TREE_POS = new THREE.Vector3(48, 0, -66);
   const PICNIC = new THREE.Vector3(Math.cos(2.18) * 84, 0, Math.sin(2.18) * 84);
+  // 朝 3 的鏡頭：站在早餐後面（往島外）、稍高，越過旗海看日晷和邊樹；退到餐墊、餅乾、茶杯出現在控制列上方
+  const V3 = (() => { const o = PICNIC.clone().normalize(), c = Math.cos(-.14), sn = Math.sin(-.14), vx = -o.x * c + o.z * sn, vz = -o.x * sn - o.z * c;
+    const pos = new THREE.Vector3(PICNIC.x + o.x * 9.5, 2.4, PICNIC.z + o.z * 9.5); return { pos, aim: new THREE.Vector3(pos.x + vx * 100, -.6, pos.z + vz * 100) }; })(); // 目標比鏡頭低一點（往下約 1.7°），OrbitControls 才不會把鏡頭往上推
   const TREE_S = 1.7;
   const tree = new THREE.Group(); tree.position.copy(TREE_POS); tree.scale.setScalar(TREE_S); group.add(tree);
   const leafU = { uTime: U.time, uWind: { value: P.wind } };
@@ -444,7 +447,7 @@ export function createSundial(THREE, opts = {}) {
 
   // ───────── 草地上的早餐（紅茶剩一半） ─────────
   {
-    const g = new THREE.Group(); g.position.copy(PICNIC); g.rotation.y = -.6; group.add(g);
+    const g = new THREE.Group(); g.position.copy(PICNIC); g.rotation.y = -.6; g.scale.setScalar(1.5); group.add(g); // 放大一點，遠一點也看得出餐墊、餅乾、茶杯
     const white = new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: .35 });
     const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.0).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd9cdb4, roughness: 1 }));
     cloth.position.y = .02;
@@ -621,6 +624,11 @@ export function createSundial(THREE, opts = {}) {
         else y = 0;
         if (Math.hypot(x - TREE_POS.x, z - TREE_POS.z) < 1.4) continue;
         if (Math.hypot(x - PICNIC.x * 1.02, z - PICNIC.z * 1.02) < 2.6) continue; // 坐著的草地
+        { // 從朝 3 的鏡頭到早餐之間不插旗，才看得到餐墊、餅乾、茶杯
+          const ax = V3.pos.x, az = V3.pos.z, bx = PICNIC.x, bz = PICNIC.z, dx = bx - ax, dz = bz - az;
+          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+          if (Math.hypot(x - ax - dx * t, z - az - dz * t) < 1.2 + 1.2 * t) continue;
+        }
         let hit = false; for (const [rx, rz, rs] of rocks) if (Math.hypot(x - rx, z - rz) < rs) { hit = true; break; }
         if (hit) continue;
       }
@@ -752,9 +760,7 @@ export function createSundial(THREE, opts = {}) {
   const views = {
     1: () => ({ pos: [-138, 24, 34], aim: [8, 9, -6] }),
     2: () => ({ pos: [-112, 15, 22], aim: [2, 7, -10] }), // 從西邊看晷針的三角面，太陽在右上
-    // 朝 3：站在早餐後面一點、稍微高一點，越過旗海看日晷和邊樹（網站主人調的角度；早餐在畫面中間偏右下）
-    3: () => { const o = PICNIC.clone().normalize(), c = Math.cos(-.14), sn = Math.sin(-.14), vx = -o.x * c + o.z * sn, vz = -o.x * sn - o.z * c;
-      const p = [PICNIC.x + o.x * 7.5, 2.4, PICNIC.z + o.z * 7.5]; return { pos: p, aim: [p[0] + vx * 100, 2.6, p[2] + vz * 100] }; },
+    3: () => ({ pos: V3.pos.toArray(), aim: V3.aim.toArray() }), // 朝 3（見上面的 V3）
     all: () => ({ pos: [150, 120, 175], aim: [0, 4, 0] }),
     bird: () => { const p = bluebird.getWorldPosition(new THREE.Vector3()); group.worldToLocal(p); const d = new THREE.Vector3(PICNIC.x - p.x, 0, PICNIC.z - p.z).normalize(); return { pos: [p.x + d.x * 3.4, p.y - .9, p.z + d.z * 3.4], aim: [p.x, p.y + .1, p.z] }; },
   };
