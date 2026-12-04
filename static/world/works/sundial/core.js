@@ -624,11 +624,6 @@ export function createSundial(THREE, opts = {}) {
         else y = 0;
         if (Math.hypot(x - TREE_POS.x, z - TREE_POS.z) < 1.4) continue;
         if (Math.hypot(x - PICNIC.x * 1.02, z - PICNIC.z * 1.02) < 2.6) continue; // 坐著的草地
-        { // 從朝 3 的鏡頭到早餐之間不插旗，才看得到餐墊、餅乾、茶杯
-          const ax = V3.pos.x, az = V3.pos.z, bx = PICNIC.x, bz = PICNIC.z, dx = bx - ax, dz = bz - az;
-          const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-          if (Math.hypot(x - ax - dx * t, z - az - dz * t) < 1.2 + 1.2 * t) continue;
-        }
         let hit = false; for (const [rx, rz, rs] of rocks) if (Math.hypot(x - rx, z - rz) < rs) { hit = true; break; }
         if (hit) continue;
       }
