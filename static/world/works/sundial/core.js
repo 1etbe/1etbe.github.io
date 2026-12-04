@@ -101,6 +101,24 @@ export function createSundial(THREE, opts = {}) {
   }
 
   // 遠看：旗子小到看不見時，插了旗的地面連成一片會隨風閃動的珠光（近看就交給真的旗子）
+  // 晷針的影子：世界沒有開陰影貼圖，所以直接算——晷針是 x = 0 平面上的三角板，
+  // 從地面（或日晷盤、旗子）往太陽打一條線，碰到三角板就是在影子裡；離晷針越遠邊緣越柔。
+  // 獨立頁有真的陰影（還有邊樹、鳥的影子），所以只在世界裡打開（opts.fakeShadow）。
+  const shadowU = { uGn: { value: new THREE.Vector4(DIAL * .1, -DIAL * .9, P.gnomonH, TOP) }, uShadowOn: { value: opts.fakeShadow ?? world ? 1 : 0 } };
+  const SHADOW_GLSL = `
+    uniform vec4 uGn; uniform float uShadowOn;
+    float gnShadow(vec3 p, vec3 sd){
+      if (uShadowOn < .5 || sd.y < -.02 || abs(sd.x) < 1e-3) return 0.;
+      float t = -p.x / sd.x;
+      if (t <= 0.) return 0.;
+      vec3 q = p + t * sd;
+      float z0 = uGn.x, z1 = uGn.y, H = uGn.z, top = uGn.w;
+      float lim = top + H * (z0 - q.z) / (z0 - z1);
+      float soft = .2 + t * .012;
+      float inz = smoothstep(z1 - soft, z1 + soft, q.z) * (1. - smoothstep(z0 - soft, z0 + soft, q.z));
+      float iny = smoothstep(top - soft, top + soft, q.y) * (1. - smoothstep(lim - soft, lim + soft, q.y));
+      return inz * iny * smoothstep(-.02, .08, sd.y);
+    }`;
   const sheenU = { value: P.sheen };
   const SHEEN_GLSL = `
     {
@@ -123,11 +141,12 @@ export function createSundial(THREE, opts = {}) {
     }`;
   function sheenify(mat) {
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uCamL: U.camL, uSweep: U.sweep, uCold: U.cold, uTime: U.time, uWDir: flagU.uWindDir, uGustS: flagU.uGust, uSheen: sheenU, uDayS: U.day, uFluorS: flagU.uFluor });
+      Object.assign(sh.uniforms, { uCamL: U.camL, uSweep: U.sweep, uCold: U.cold, uTime: U.time, uWDir: flagU.uWindDir, uGustS: flagU.uGust, uSheen: sheenU, uDayS: U.day, uFluorS: flagU.uFluor, uSunL: U.sunDir, ...shadowU });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvWp = transformed; // 作品自己的座標（世界裡會縮放、平移）');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vWp; uniform vec3 uCamL; uniform float uSweep, uCold, uTime, uGustS, uSheen, uDayS, uFluorS; uniform vec2 uWDir;
+        varying vec3 vWp; uniform vec3 uCamL, uSunL; uniform float uSweep, uCold, uTime, uGustS, uSheen, uDayS, uFluorS; uniform vec2 uWDir;
+        ${SHADOW_GLSL}
         float h21S(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
         float vnoiseS(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
           return mix(mix(h21S(i),h21S(i+vec2(1,0)),u.x), mix(h21S(i+vec2(0,1)),h21S(i+vec2(1,1)),u.x), u.y); }`)
@@ -136,7 +155,9 @@ export function createSundial(THREE, opts = {}) {
           float inT = clamp((uSweep - th) / .5, 0., 1.);
           diffuseColor.rgb *= mix(vec3(1.), vec3(1.07, 1.0, .9), inT);
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.82, .9, 1.1), uCold);
-          ${SHEEN_GLSL}`);
+          ${SHEEN_GLSL}
+          diffuseColor.rgb *= 1. - .55 * gnShadow(vWp, normalize(uSunL)); // 晷針的影子
+          totalEmissiveRadiance *= 1. - .5 * gnShadow(vWp, normalize(uSunL));`);
     };
   }
   const groundMat = new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: .95 });
@@ -490,6 +511,7 @@ export function createSundial(THREE, opts = {}) {
     uCamL: U.camL, uTime: U.time, uSweep: U.sweep, uSunDir: U.sunDir, uSunCol: U.sunCol, uSky: U.sky, uHor: U.hor, uDay: U.day,
     uWind: { value: P.wind }, uWindDir: { value: new THREE.Vector2(1, 0) }, uGust: { value: P.gustSpeed }, uFlutter: { value: P.flutter },
     uSize: { value: P.flagSize }, uIri: { value: P.iri }, uAlpha: { value: P.alpha }, uGlow: { value: P.poleGlow }, uFluor: { value: 0 },
+    ...shadowU,
   };
   const flagMat = new THREE.ShaderMaterial({
     uniforms: flagU, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -543,6 +565,7 @@ export function createSundial(THREE, opts = {}) {
     }`,
     fragmentShader: `
     uniform vec3 uCamL; uniform float uTime, uDay, uIri, uAlpha, uGlow, uFluor; uniform vec3 uSunDir, uSunCol, uSky, uHor;
+    ${SHADOW_GLSL}
     varying vec2 vUV; varying float vPart, vGust, vRnd, vCurv, vGrow, vWide; varying vec3 vN, vW;
     vec3 film(float x){ return .5 + .5 * cos(6.28318 * (x + vec3(0., .33, .67))); }
     void main(){
@@ -585,6 +608,7 @@ export function createSundial(THREE, opts = {}) {
       // 剛插下時：熱力的溫光
       col += vec3(1., .72, .35) * (1. - vGrow) * 1.6;
       a = max(a, (1. - vGrow) * .7);
+      col *= 1. - .45 * gnShadow(vW, normalize(uSunDir)); // 旗子落在晷針的影子裡時暗一點（旗子自己不投影）
       col = mix(col, uHor, (1. - exp(-dist * .0016)) * .8);
       a *= (1. - smoothstep(600., 1100., dist) * .6) * smoothstep(.25, .9, dist);
       if (a < .01) discard;
