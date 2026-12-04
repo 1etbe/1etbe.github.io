@@ -45,8 +45,8 @@ const CSS = `
 // 原文照搬（0028／0031／0032），不可改寫；《曲名》那一行做成音符按鈕
 export const TEXT = {
  "0028": [
-  "凌晨的時分\n日晷靜謐於城鎮廣場中\n邊樹與鳥兒跟他一樣酣睡在朦朧的夢境中\n他石製的體表帶著像人類貧血雙手的冰涼",
   "《The Beatles - Here Comes The Sun》",
+  "凌晨的時分\n日晷靜謐於城鎮廣場中\n邊樹與鳥兒跟他一樣酣睡在朦朧的夢境中\n他石製的體表帶著像人類貧血雙手的冰涼",
   "接著\n一道揭示命運的微光從肉眼的角落\n地平上的串金手的位置射出\n有種絕對的程度\n遠超二十一世紀工業化所能呈現的直\n將日晷附近的第一塊磁磚連起\n象徵著接下來一天的連續性\n線在掃動後\n擴展了領地",
   "這塊地盤在很長的\n又或是不長的時間內都是他的了\n而這條線掃動後打開的面\n正把宇宙距離外的宏偉熱能\n轉譯成凡人凡物能接受\n聽得懂的溫柔\n在跨度的馬車裡\n率先的插起一面又一面的熱力旗"
  ],
@@ -171,7 +171,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   let lastHi = '';
   function highlight() {
     let on;
-    if (S.stage === 1) on = S.t < 4 ? [['0028', 0]] : S.t < 7.5 ? [['0028', 2]] : [['0028', 3]];
+    if (S.stage === 1) on = S.t < 4 ? [['0028', 1]] : S.t < 7.5 ? [['0028', 2]] : [['0028', 3]];
     else { const num = cur().num; on = TEXT[num].map((_, i) => [num, i]); }
     const lvT = S.stage === 1 ? (S.t < 4 ? '凌晨的時分' : S.t < 7.5 ? '一道微光從地平射出' : S.sweep < Math.PI * 2 ? '線在掃動後，擴展了領地' : '熱力旗插滿了廣場') : S.stage === 2 ? '風的形狀被拓印在旗海上' : '從我坐著的草地上';
     const key = JSON.stringify(on) + lvT; if (key === lastHi) return; lastHi = key;
