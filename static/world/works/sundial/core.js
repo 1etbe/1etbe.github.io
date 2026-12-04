@@ -5,9 +5,9 @@
 //   sd.setStage(0 閒置 | 1 朝 | 2 朝 2 | 3 朝 3)；sd.views[key]() 回傳各段的鏡頭（作品座標）
 // 原文與配樂在 ui.js。
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { sunDir, sunriseHour } from '../../sun.js?v=__BUILD__';
 
 export const R = 90, DIAL = 40, DRUM = 42, TILE_OUT = 60, STONE_OUT = 74, TOP = 2.4, TILE = 2.4;
-const LAT = 22.6 * Math.PI / 180; // 高雄的緯度：日晷盤的刻度依它畫
 export const DONE = Math.PI * 2 + 3;
 
 export function createSundial(THREE, opts = {}) {
@@ -15,7 +15,9 @@ export function createSundial(THREE, opts = {}) {
   const coarse = opts.coarse ?? (matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 700);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const aniso = opts.aniso || 8;
-  const sunrise = (opts.sunrise || new THREE.Vector3(1, 0, 0)).clone().setY(0).normalize(); // 日出的方位（光線從這裡射來）
+  // 今天的日出時刻與方位（高雄真實的太陽，sun.js）：朝的時間軸都從日出算起，光線從日出的方位射來
+  const SR = opts.sunriseHour ?? sunriseHour();
+  const sunrise = new THREE.Vector3(...sunDir(SR + .05)).setY(0).normalize();
   const group = new THREE.Group();
   const P = {
     count: opts.count || (coarse ? 20000 : 30000), // 旗子數量（手機 2 萬）
@@ -101,6 +103,24 @@ export function createSundial(THREE, opts = {}) {
   }
 
   // 遠看：旗子小到看不見時，插了旗的地面連成一片會隨風閃動的珠光（近看就交給真的旗子）
+  // 晷針的影子：世界沒有開陰影貼圖，所以直接算——晷針是 x = 0 平面上的三角板，
+  // 從地面（或日晷盤、旗子）往太陽打一條線，碰到三角板就是在影子裡；離晷針越遠邊緣越柔。
+  // 獨立頁有真的陰影（還有邊樹、鳥的影子），所以只在世界裡打開（opts.fakeShadow）。
+  const shadowU = { uGn: { value: new THREE.Vector4(DIAL * .1, -DIAL * .9, P.gnomonH, TOP) }, uShadowOn: { value: opts.fakeShadow ?? world ? 1 : 0 } };
+  const SHADOW_GLSL = `
+    uniform vec4 uGn; uniform float uShadowOn;
+    float gnShadow(vec3 p, vec3 sd){
+      if (uShadowOn < .5 || sd.y < -.02 || abs(sd.x) < 1e-3) return 0.;
+      float t = -p.x / sd.x;
+      if (t <= 0.) return 0.;
+      vec3 q = p + t * sd;
+      float z0 = uGn.x, z1 = uGn.y, H = uGn.z, top = uGn.w;
+      float lim = top + H * (z0 - q.z) / (z0 - z1);
+      float soft = .2 + t * .012;
+      float inz = smoothstep(z1 - soft, z1 + soft, q.z) * (1. - smoothstep(z0 - soft, z0 + soft, q.z));
+      float iny = smoothstep(top - soft, top + soft, q.y) * (1. - smoothstep(lim - soft, lim + soft, q.y));
+      return inz * iny * smoothstep(-.02, .08, sd.y);
+    }`;
   const sheenU = { value: P.sheen };
   const SHEEN_GLSL = `
     {
@@ -123,11 +143,12 @@ export function createSundial(THREE, opts = {}) {
     }`;
   function sheenify(mat) {
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uCamL: U.camL, uSweep: U.sweep, uCold: U.cold, uTime: U.time, uWDir: flagU.uWindDir, uGustS: flagU.uGust, uSheen: sheenU, uDayS: U.day, uFluorS: flagU.uFluor });
+      Object.assign(sh.uniforms, { uCamL: U.camL, uSweep: U.sweep, uCold: U.cold, uTime: U.time, uWDir: flagU.uWindDir, uGustS: flagU.uGust, uSheen: sheenU, uDayS: U.day, uFluorS: flagU.uFluor, uSunL: U.sunDir, ...shadowU });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvWp = transformed; // 作品自己的座標（世界裡會縮放、平移）');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vWp; uniform vec3 uCamL; uniform float uSweep, uCold, uTime, uGustS, uSheen, uDayS, uFluorS; uniform vec2 uWDir;
+        varying vec3 vWp; uniform vec3 uCamL, uSunL; uniform float uSweep, uCold, uTime, uGustS, uSheen, uDayS, uFluorS; uniform vec2 uWDir;
+        ${SHADOW_GLSL}
         float h21S(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
         float vnoiseS(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
           return mix(mix(h21S(i),h21S(i+vec2(1,0)),u.x), mix(h21S(i+vec2(0,1)),h21S(i+vec2(1,1)),u.x), u.y); }`)
@@ -136,7 +157,9 @@ export function createSundial(THREE, opts = {}) {
           float inT = clamp((uSweep - th) / .5, 0., 1.);
           diffuseColor.rgb *= mix(vec3(1.), vec3(1.07, 1.0, .9), inT);
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.82, .9, 1.1), uCold);
-          ${SHEEN_GLSL}`);
+          ${SHEEN_GLSL}
+          diffuseColor.rgb *= 1. - .55 * gnShadow(vWp, normalize(uSunL)); // 晷針的影子
+          totalEmissiveRadiance *= 1. - .5 * gnShadow(vWp, normalize(uSunL));`);
     };
   }
   const groundMat = new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: .95 });
@@ -185,7 +208,6 @@ export function createSundial(THREE, opts = {}) {
   }
 
   // ───────── 日晷 ─────────
-  const LAT = 22.6 * Math.PI / 180; // 高雄的緯度：刻度依它畫
   function dialTexture() {
     const N = 2048, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), C = N / 2;
     g.fillStyle = '#8e8c85'; g.fillRect(0, 0, N, N);
@@ -196,22 +218,27 @@ export function createSundial(THREE, opts = {}) {
     }
     const ring = (r, w, a = .7) => { g.strokeStyle = `rgba(35,33,28,${a})`; g.lineWidth = w; g.beginPath(); g.arc(C, C, r, 0, 7); g.stroke(); g.strokeStyle = 'rgba(240,238,225,.18)'; g.lineWidth = w * .5; g.beginPath(); g.arc(C, C + w * .6, r, 0, 7); g.stroke(); };
     ring(N * .49, 10); ring(N * .455, 5); ring(N * .36, 4); ring(N * .12, 4);
-    // 時刻線：水平日晷 tanθ = sinφ·tan(h·15°)，正午指北（畫布上方）
-    const ang = (h) => Math.atan(Math.sin(LAT) * Math.tan((h - 12) * Math.PI / 12)) + (h < 6 ? -Math.PI : h > 18 ? Math.PI : 0);
-    for (let q = 5 * 4; q <= 19 * 4; q++) {
-      const h = q / 4; if (h === 6 || h === 18) { /* 東西線 */ }
-      const a = Math.abs(h - 6) < 1e-6 ? -Math.PI / 2 : Math.abs(h - 18) < 1e-6 ? Math.PI / 2 : ang(h);
-      const r0 = q % 4 === 0 ? N * .12 : q % 2 === 0 ? N * .36 : N * .42, r1 = N * .455;
+    // 時刻線：照這支晷針真正的影子畫——晷針斜邊從底端 B（日晷中心往南一點）往北升起，
+    // 用春分、秋分那天（赤緯 0）的太陽算斜邊頂端的影子落在哪，B 到那點的方向就是那個時刻的線。
+    // （晷針斜邊約 34°，不等於緯度 22.6°，所以只有春分秋分最準，其他季節會差一點。）
+    const px = N / (2 * DIAL), z0 = DIAL * .1, z1 = -DIAL * .9, H = P.gnomonH;
+    const B = [C, C + z0 * px];                              // 畫布上：x 東、y 南
+    const dirAt = (h) => { const s = sunDir(Math.min(17.95, Math.max(6.05, h)), 0); const k = H / s[1];
+      const qx = 0 - s[0] * k, qz = z1 - s[2] * k; const L = Math.hypot(qx, qz - z0); return [qx / L, (qz - z0) / L]; };
+    const hitR = (d, rr) => { const ox = B[0] - C, oy = B[1] - C, b = ox * d[0] + oy * d[1], cc = ox * ox + oy * oy - rr * rr; return -b + Math.sqrt(Math.max(0, b * b - cc)); };
+    for (let q = 6 * 4; q <= 18 * 4; q++) {
+      const h = q / 4, d = dirAt(h);
+      const r0 = q % 4 === 0 ? N * .12 : hitR(d, q % 2 === 0 ? N * .36 : N * .42), r1 = hitR(d, N * .455);
       g.strokeStyle = 'rgba(30,28,24,.75)'; g.lineWidth = q % 4 === 0 ? 7 : 3;
-      g.beginPath(); g.moveTo(C + Math.sin(a) * r0, C - Math.cos(a) * r0); g.lineTo(C + Math.sin(a) * r1, C - Math.cos(a) * r1); g.stroke();
+      g.beginPath(); g.moveTo(B[0] + d[0] * r0, B[1] + d[1] * r0); g.lineTo(B[0] + d[0] * r1, B[1] + d[1] * r1); g.stroke();
     }
-    const RN = ['V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+    const RN = ['VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'I', 'II', 'III', 'IV', 'V', 'VI'];
     g.font = `600 ${N * .045}px "Times New Roman",serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (let h = 5; h <= 19; h++) {
-      const a = h === 6 ? -Math.PI / 2 : h === 18 ? Math.PI / 2 : ang(h), r = N * .405;
-      g.save(); g.translate(C + Math.sin(a) * r, C - Math.cos(a) * r); g.rotate(a);
-      g.fillStyle = 'rgba(240,238,225,.25)'; g.fillText(RN[h - 5], 0, 3);
-      g.fillStyle = 'rgba(28,26,22,.85)'; g.fillText(RN[h - 5], 0, 0); g.restore();
+    for (let h = 6; h <= 18; h++) {
+      const d = dirAt(h), r = hitR(d, N * .405), a = Math.atan2(d[0], -d[1]);
+      g.save(); g.translate(B[0] + d[0] * r, B[1] + d[1] * r); g.rotate(a);
+      g.fillStyle = 'rgba(240,238,225,.25)'; g.fillText(RN[h - 6], 0, 3);
+      g.fillStyle = 'rgba(28,26,22,.85)'; g.fillText(RN[h - 6], 0, 0); g.restore();
     }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso;
     return t;
@@ -490,6 +517,7 @@ export function createSundial(THREE, opts = {}) {
     uCamL: U.camL, uTime: U.time, uSweep: U.sweep, uSunDir: U.sunDir, uSunCol: U.sunCol, uSky: U.sky, uHor: U.hor, uDay: U.day,
     uWind: { value: P.wind }, uWindDir: { value: new THREE.Vector2(1, 0) }, uGust: { value: P.gustSpeed }, uFlutter: { value: P.flutter },
     uSize: { value: P.flagSize }, uIri: { value: P.iri }, uAlpha: { value: P.alpha }, uGlow: { value: P.poleGlow }, uFluor: { value: 0 },
+    ...shadowU,
   };
   const flagMat = new THREE.ShaderMaterial({
     uniforms: flagU, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -543,6 +571,7 @@ export function createSundial(THREE, opts = {}) {
     }`,
     fragmentShader: `
     uniform vec3 uCamL; uniform float uTime, uDay, uIri, uAlpha, uGlow, uFluor; uniform vec3 uSunDir, uSunCol, uSky, uHor;
+    ${SHADOW_GLSL}
     varying vec2 vUV; varying float vPart, vGust, vRnd, vCurv, vGrow, vWide; varying vec3 vN, vW;
     vec3 film(float x){ return .5 + .5 * cos(6.28318 * (x + vec3(0., .33, .67))); }
     void main(){
@@ -585,6 +614,7 @@ export function createSundial(THREE, opts = {}) {
       // 剛插下時：熱力的溫光
       col += vec3(1., .72, .35) * (1. - vGrow) * 1.6;
       a = max(a, (1. - vGrow) * .7);
+      col *= 1. - .45 * gnShadow(vW, normalize(uSunDir)); // 旗子落在晷針的影子裡時暗一點（旗子自己不投影）
       col = mix(col, uHor, (1. - exp(-dist * .0016)) * .8);
       a *= (1. - smoothstep(600., 1100., dist) * .6) * smoothstep(.25, .9, dist);
       if (a < .01) discard;
@@ -674,7 +704,7 @@ export function createSundial(THREE, opts = {}) {
   const vis = { beam: 0, tile: 0, line: 0 };
   function setStage(n) {
     S.stage = n; S.t = 0;
-    if (n === 1) { S.sweep = 0; S.hour = 4.8; } else S.sweep = DONE;
+    if (n === 1) { S.sweep = 0; S.hour = SR - 1.2; } else S.sweep = DONE;
     // 光線、第一塊磁磚、掃動的線只在朝的時間軸裡亮；換段落（包括在世界裡退出＝閒置）時立刻收掉，不會卡在畫面上
     vis.beam = 0; vis.tile = n === 1 ? 0 : 1; vis.line = 0;
     beam.visible = false; sweepLine.visible = false; firstTile.visible = false;
@@ -685,13 +715,14 @@ export function createSundial(THREE, opts = {}) {
     vis.beam = 0; vis.tile = 1; vis.line = 0;
     if (S.stage === 1) {
       const t = S.t;
-      S.hour = t < 4 ? 4.8 + .8 * (t / 4) : t < 7.5 ? 5.6 + .42 * sstep(4, 7.5, t) : 6.02 + .9 * Math.min(1, S.sweep / (Math.PI * 2));
+      // 時間都從今天的日出（SR）算起：凌晨 → 光線在日出那一刻射來 → 掃一圈插旗
+      S.hour = t < 4 ? SR - 1.2 + .8 * (t / 4) : t < 7.5 ? SR - .4 + .42 * sstep(4, 7.5, t) : SR + .02 + .9 * Math.min(1, S.sweep / (Math.PI * 2));
       vis.beam = sstep(4.2, 6.6, t); vis.tile = sstep(6.4, 7.4, t);
       if (t > 7.5 && S.sweep < DONE) S.sweep = Math.min(DONE, S.sweep + dt * Math.PI * 2 / P.sweepSec);
       vis.line = t > 7.2 ? sstep(7.2, 7.8, t) * (1 - sstep(Math.PI * 2, Math.PI * 2 + 1.2, S.sweep)) : 0;
       vis.beam *= 1 - sstep(.3, 2.0, S.sweep);
     } else if (S.stage >= 2) {
-      const target = S.stage === 2 ? 7.3 : 8.4;
+      const target = SR + (S.stage === 2 ? 1.3 : 2.4);
       S.hour += (target - S.hour) * Math.min(1, dt * .8);
     }
     S.fluor += ((S.stage >= 2 ? P.fluor : 0) - S.fluor) * Math.min(1, dt * .8); // 朝 2 開始亮起，朝 3 沿用
@@ -726,7 +757,7 @@ export function createSundial(THREE, opts = {}) {
     sweepLine.visible = vis.line > .001; sweepLine.rotation.y = -S.sweep;
     for (const [m, o] of sweepMats) m.opacity = o * vis.line;
     // 鳥：凌晨酣睡，日出後醒來
-    const awake = sstep(6.0, 6.6, hour), t = U.time.value;
+    const awake = sstep(SR, SR + .6, hour), t = U.time.value;
     const bb = bluebird.userData.body, song = awake * (Math.sin(t * 1.1) > .2 ? 1 : 0);
     // 凌晨：身體往前低、縮成一團（呼吸時微微鼓起）；醒來後抬頭，一陣一陣張嘴唱
     bb.rotation.z = -.18 * (1 - awake) + awake * (.1 + song * .16 + Math.sin(t * .6) * .04);

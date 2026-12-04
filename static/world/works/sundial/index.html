@@ -23,6 +23,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createSundial } from './core.js?v=__BUILD__';
 import { mountUI } from './ui.js?v=__BUILD__';
+import { sunDir } from '../../sun.js?v=__BUILD__';
 const msg = document.getElementById('msg');
 try {
 const canvas = document.getElementById('c');
@@ -140,8 +141,8 @@ scene.add(sea);
 
 scene.add(sd.group);
 
-// 太陽：日出在東（+x），正午在南邊高處
-const sunVec = (h) => { const a = (h - 6) / 12 * Math.PI, tilt = 62 * Math.PI / 180; return new THREE.Vector3(Math.cos(a), Math.sin(a) * Math.sin(tilt), Math.sin(a) * Math.cos(tilt)).normalize(); };
+// 太陽：和世界共用 sun.js（高雄真實的路徑：東升西落、正午在南邊、依今天的日期）
+const sunVec = (h) => new THREE.Vector3(...sunDir(h)).normalize();
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const tmpC = new THREE.Color();
 const ui = mountUI({ core: sd, THREE, camera, controls, host: 'page' });
