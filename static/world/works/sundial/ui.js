@@ -173,7 +173,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     let on;
     if (S.stage === 1) on = S.t < 4 ? [['0028', 0]] : S.t < 7.5 ? [['0028', 2]] : [['0028', 3]];
     else { const num = cur().num; on = TEXT[num].map((_, i) => [num, i]); }
-    const lvT = S.stage === 1 ? (S.t < 4 ? '凌晨的時分' : S.t < 7.5 ? '一道微光從地平射出' : S.sweep < Math.PI * 2 ? '線在掃動後，擴展了領地' : '熱力旗插滿了廣場') : S.stage === 2 ? '超微觀：風的形狀被拓印在旗海上' : '從我坐著的草地上';
+    const lvT = S.stage === 1 ? (S.t < 4 ? '凌晨的時分' : S.t < 7.5 ? '一道微光從地平射出' : S.sweep < Math.PI * 2 ? '線在掃動後，擴展了領地' : '熱力旗插滿了廣場') : S.stage === 2 ? '風的形狀被拓印在旗海上' : '從我坐著的草地上';
     const key = JSON.stringify(on) + lvT; if (key === lastHi) return; lastHi = key;
     for (const num in paraEls) paraEls[num].forEach((el) => el.classList.remove('on'));
     for (const [num, i] of on) paraEls[num][i].classList.add('on');

@@ -675,6 +675,10 @@ export function createSundial(THREE, opts = {}) {
   function setStage(n) {
     S.stage = n; S.t = 0;
     if (n === 1) { S.sweep = 0; S.hour = 4.8; } else S.sweep = DONE;
+    // 光線、第一塊磁磚、掃動的線只在朝的時間軸裡亮；換段落（包括在世界裡退出＝閒置）時立刻收掉，不會卡在畫面上
+    vis.beam = 0; vis.tile = n === 1 ? 0 : 1; vis.line = 0;
+    beam.visible = false; sweepLine.visible = false; firstTile.visible = false;
+    if (n === 0) S.fluor = 0;
   }
   function step(dt) {
     S.t += dt;
