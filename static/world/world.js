@@ -101,27 +101,65 @@ const U = {
   uSun: { value: new THREE.Vector3(0, 1, 0) }, uDay: { value: 1 }, uDusk: { value: 0 }, uTime: { value: 0 },
   uHoles: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
 };
+// 天空：和日晷獨立頁同一套（日出前的紫、地平線那一圈暖光、星星、乾刷的白雲），
+// 在 shader 裡自己做 ACES 色調與 sRGB 轉換，所以世界其他地方不受影響。
+// skyCol(v) 回傳「已經可以直接顯示」的顏色；颱風等作品用它畫海的倒影與遠方，所以和天空一致。
 const SKY = /* glsl */`
 uniform vec3 uSun; uniform float uDay, uDusk;
 float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-vec3 skyCol(vec3 v){
-  float h=max(v.y,0.);
-  vec3 dayZ=vec3(.16,.34,.68), dayH=vec3(.62,.72,.86);
-  vec3 nZ=vec3(.02,.035,.09), nH=vec3(.09,.12,.22);
-  vec3 c=mix(mix(nH,dayH,uDay),mix(nZ,dayZ,uDay),smoothstep(0.,.5,h));
-  float s=max(dot(normalize(v),uSun),0.);
-  c=mix(c,vec3(1.,.5,.26),uDusk*pow(s,3.)*(1.-smoothstep(0.,.4,h))*.9);
-  c+=vec3(1.,.86,.62)*(pow(s,10.)*.2+pow(s,400.)*2.)*smoothstep(-.1,.05,uSun.y);
-  if(v.y<0.)c=mix(c,mix(nH,dayH,uDay)*.6,smoothstep(0.,-.1,v.y));
-  return c;}`;
+vec3 skySunCol(){ float low=1.-smoothstep(.02,.45,uSun.y); return vec3(1.,.9-.38*low,.8-.55*low); }
+vec3 skyRaw(vec3 d){
+  float e=uSun.y, dayF=smoothstep(-.06,.32,e);
+  float tw=smoothstep(-.28,-.02,e)*(1.-smoothstep(.08,.45,e));
+  float h=pow(max(d.y,0.),.55);
+  vec3 night=mix(vec3(.045,.055,.12),vec3(.012,.018,.05),h);
+  vec3 day=mix(vec3(.72,.84,.95),vec3(.24,.50,.86),h);
+  vec3 c=mix(night,day,dayF);
+  vec2 sh=normalize(uSun.xz+1e-5);
+  float toward=max(dot(normalize(d.xz+1e-5),sh),0.);
+  float band=exp(-max(d.y,0.)*7.);
+  c+=tw*band*(vec3(1.,.52,.22)*pow(toward,3.)*1.2+vec3(.55,.32,.5)*.35);
+  c+=tw*exp(-max(d.y,0.)*2.5)*vec3(.25,.18,.35)*.4;
+  float sd=max(dot(normalize(d),uSun),0.);
+  c+=skySunCol()*(pow(sd,220.)*1.2+pow(sd,12.)*.12)*smoothstep(-.03,0.,e);
+  return c;
+}
+vec3 skyOut(vec3 c){
+  c*=.95/.6;   // ACES Filmic（和 three.js 的 ACESFilmicToneMapping 相同，曝光 0.95）
+  c=mat3(vec3(.59719,.07600,.02840),vec3(.35458,.90834,.13383),vec3(.04823,.01566,.83777))*c;
+  c=(c*(c+.0245786)-.000090537)/(c*(.983729*c+.4329510)+.238081);
+  c=clamp(mat3(vec3(1.60475,-.10208,-.00327),vec3(-.53108,1.10813,-.07276),vec3(-.07367,-.00605,1.07602))*c,0.,1.);
+  return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));   // sRGB
+}
+vec3 skyCol(vec3 v){ return skyOut(skyRaw(v)); }`;
 
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 24), new THREE.ShaderMaterial({
   uniforms: U, side: THREE.BackSide, depthWrite: false,
   vertexShader: `varying vec3 vP;void main(){vP=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader: SKY + `uniform float uTime;varying vec3 vP;void main(){vec3 v=normalize(vP);vec3 c=skyCol(v);
-    vec3 q=floor(v*260.);float st=step(.9975,h3(q))*(1.-uDay)*smoothstep(0.,.15,v.y);
-    c+=vec3(.9,.92,1.)*st*(.6+.4*sin(uTime*2.+h3(q+3.)*40.));
-    gl_FragColor=vec4(c,1.);}`,
+  fragmentShader: SKY + `uniform float uTime;varying vec3 vP;
+    float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+    float vn(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),u.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),u.x),u.y);}
+    float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+17.1;a*=.5;}return s;}
+    void main(){
+      vec3 d=normalize(vP);vec3 c=skyRaw(d);
+      float e=uSun.y, dayF=smoothstep(-.06,.32,e);
+      // 星星
+      vec3 g=d*420.;vec3 gi=floor(g);float s=h3(gi);
+      float pt=1.-smoothstep(0.,.22,length(fract(g)-.5));
+      c+=vec3(.9,.92,1.)*step(.992,s)*pt*(.5+.5*h3(gi+7.))*(.75+.25*sin(uTime*2.+h3(gi+3.)*40.))*(1.-smoothstep(-.18,0.,e))*smoothstep(0.,.15,d.y);
+      // 太陽
+      float sd=dot(d,uSun);
+      c+=skySunCol()*smoothstep(.9994,.9997,sd)*6.*smoothstep(-.03,0.,e);
+      // 乾刷出的一點點白雲
+      if(d.y>.02){
+        vec2 p=d.xz/(d.y+.06);
+        vec2 q=vec2(p.x*.35,p.y*2.4)+vec2(uTime*.004,0.);
+        float n=fbm(q*1.3+3.), streak=fbm(vec2(p.x*3.5,p.y*22.)+9.);
+        float cl=smoothstep(.56,.78,n)*(.45+.55*streak)*smoothstep(.02,.25,d.y);
+        vec3 cc=mix(vec3(.55,.45,.55),vec3(1.),dayF)+skySunCol()*.25*(1.-dayF*.6);
+        c=mix(c,cc,cl*.7*smoothstep(-.2,.05,e));
+      }
+      gl_FragColor=vec4(skyOut(c),1.);}`,
 }));
 sky.renderOrder = -1;
 scene.add(sky);
@@ -438,6 +476,8 @@ $('home').onclick = () => { flyRaw(homePos(), HOME.target.clone()); closeCard();
 
 // ── 進入／離開活在世界裡的作品 ──────────────────────────────
 let mode = 'roam', current = null, saved = null;
+// 作品可以在進入後暫時接管世界的時間（例如日晷的朝：凌晨 → 日出）；null＝照世界自己的時間
+let timeOverride = null;
 const worldUI = ['.plate', '.bar', '#card', '#dir', '#labels'].map((s) => document.querySelector(s));
 function enterWork(w) {
   if (!w.inst || mode === 'work') return;
@@ -451,12 +491,14 @@ function enterWork(w) {
   w.inst.enter({
     camera, controls, center: w.center, onExit: exitWork,
     setLite: (l) => { liteMode = l; applyPR(); resize(); },
+    setTime: (h) => { timeOverride = h; },
   });
   history.replaceState(null, '', '#' + w.id + '/in');
 }
 function exitWork() {
   if (mode !== 'work') return;
   current.inst.exit();
+  timeOverride = null;
   worldUI.forEach((e) => { e.style.display = ''; delete e.dataset.hide; });
   $('card').hidden = true; dir.hidden = true;
   liteMode = false; applyPR();
@@ -561,10 +603,11 @@ renderer.setAnimationLoop(() => {
   const raw = clk.getDelta(), dt = Math.min(raw, 0.05);
   autoQuality(raw);
   if (followReal && (tick++ % 60 === 0)) { worldTime = realHour(); syncUI(); }
-  const day = applyTime(worldTime);
+  const tNow = timeOverride ?? worldTime;
+  const day = applyTime(tNow);
   U.uTime.value += dt;
   const pointScale = renderer.getDrawingBufferSize(bufSize).y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-  const ctx = { time: worldTime, day, dusk: U.uDusk.value, sun: U.uSun.value, pointScale, reduce };
+  const ctx = { time: tNow, day, dusk: U.uDusk.value, sun: U.uSun.value, pointScale, reduce, camera };
   grassU.uScale.value = pointScale;
   projView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(projView);

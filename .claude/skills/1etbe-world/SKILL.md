@@ -5,7 +5,7 @@ description: 1etbe.com 的 /world/ 3D 世界：島嶼與石碑、活在世界裡
 
 # 1etbe 世界（static/world/）
 
-一片海上的群島。島＝一個系列，石碑＝一篇 writing 文章（自動讀取），活在世界裡的是 3D 作品（海上：颱風誕生；散篇島上：路邊的交叉鐵柵欄、窗台上的盆栽）。
+一片海上的群島。島＝一個系列，石碑＝一篇 writing 文章（自動讀取），活在世界裡的是 3D 作品（海上：颱風誕生、日晷（自帶整座島）；散篇島上：路邊的交叉鐵柵欄、窗台上的盆栽）。
 Three.js 0.170.0（jsdelivr importmap）、純 ES modules、沒有打包工具。
 
 ## 做一件新作品的流程（和網站主人約好的，照這個順序走）
@@ -42,7 +42,7 @@ Three.js 0.170.0（jsdelivr importmap）、純 ES modules、沒有打包工具�
 
 1. Hugo 輸出 `/writing/index.json`（`pages: [{title, number, date, url}]`）。
 2. `world.js` 讀它；`num` = `number` 前四碼。
-2a. `config.js` 的 `HIDE`（編號清單）裡的文章直接跳過，不當石碑（目前：日晷 13 篇——整座島等 3D 作品——和 0048 Well）。
+2a. `config.js` 的 `HIDE`（編號清單）裡的文章直接跳過，不當石碑（目前：日晷的午、夕、夜——之後收進日晷作品——和 0048 Well）。
 3. 標題以 `SERIES[].match` 任一字串開頭 → 那座島；否則 → 散篇。
 4. 列在「有 `at` 的作品」`posts` 裡的文章不當石碑（「搬進」作品）；沒有文章也沒有島上作品的島不建。
 5. 島上文章的順序在 `groupIslands` 用 `sortPosts(posts, order)` 排好一次：系列有 `order`（標題開頭清單）就先依它分組、組內照編號；沒有就照編號。石碑繞圈（`buildIsland`）與島卡片清單都直接用 `i.posts` 的順序。日晷用 `order` 排成朝→午→夕→夜。
@@ -61,8 +61,9 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
     object,            // 世界擺到 at；Y=0 是海平面
     hitRadius,         // 點選圓柱半徑
     view: { side: [x,y,z], aim: [x,y,z], minDistance, maxDistance },  // 進入時鏡頭（相對中心）
-    update(dt, ctx),   // ctx: time(0–24), day, dusk, sun, pointScale, reduce, dist, inView
-    enter(env),        // env: camera, controls, center, onExit, setLite(bool)；掛上作品自己的介面
+    update(dt, ctx),   // ctx: time(0–24), day, dusk, sun, pointScale, reduce, dist, inView, camera
+    enter(env),        // env: camera, controls, center, onExit, setLite(bool), setTime(h | null)；掛上作品自己的介面
+                       // setTime：進入後暫時接管世界的時間（天空、海、光都跟著），null 還給世界；exitWork 也會自動清掉
     exit(), resize(),
     dispose(),         // 把自己清乾淨：geometry／material／texture 全部 .dispose()、移除 DOM 與事件；
                        // 世界之後「走遠就卸載」會呼叫它（見擴充計畫第 1 項）
@@ -83,6 +84,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 - 網址 `#<id>` 飛到作品、`#<id>/in` 直接進入。
 - **海**：世界的海用 `uHoles`（最多 4 個，`(x, z, 半徑)`）在作品位置挖洞並讓周圍浪變平；作品自己的海要畫滿到那個半徑、邊緣顏色漸變成世界的海（颱風 `core.js` 的 `#ifdef WORLD` 區塊是範例）。
 - **天空與光**：用 `world.skyGLSL`（提供 `uSun`、`uDay`、`uDusk`、`skyCol()`），作品的光就會跟世界時間同步。
+  世界的天空（2026-12 起）和日晷獨立頁同一套：日出前的紫、地平線的暖光、點狀星星、乾刷白雲；`skyRaw()` 算線性顏色，`skyOut()` 在 shader 裡做 ACES（曝光 0.95）＋ sRGB，`skyCol(v) = skyOut(skyRaw(v))` 回傳可以直接顯示的顏色（世界的 renderer 沒有開色調映射，所以其他東西不受影響）。
 - **LOD 規則**：用 `ctx.dist` 決定細節（颱風：<260 → 1、<600 → 0.3、<1100 → 0.1、更遠 → 0 只留海面）；`!ctx.inView` 時跳過昂貴的更新；進入後一律完整。粒子作品給 geometry 手動 `boundingSphere` 並開 `frustumCulled`。
 - **建議結構**（颱風的做法）：`core.js`（本體，不碰 DOM）＋ `ui.js`（介面）＋ `work.js`（世界接頭）＋ `index.html`（獨立頁，同一份 core/ui）。
 
@@ -132,6 +134,19 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 - 大樓、陽台、鐵窗、瓦礫是**實體網格**（自己堆的方塊，合成兩個 Mesh：混凝土、鐵窗），受世界的燈照；黃金葛、盆、土、浮塵是**點**。
 - 葉影／盆影／鐵窗格影：建置時用 CPU 算（`shadeAt`），烘進葉子的點（`aLit`）和地磚、陽台後牆的 canvas 貼圖（牆的門窗用 alphaTest 挖空）。
 - `ui.js`：原文八段（照搬 0006）、配樂 La femme d'argent - Air、近看盆栽（站在盆栽後面越過它往外看，遠處就是颱風；只在牆這一側擺動、不會穿牆）／看整棟、風、自動環繞。進入時把相機 `near` 暫時調成 0.02，離開還原。LOD：距離 <90 才畫點，大樓一直都在。
+
+## 日晷（works/sundial/）
+
+- 整座島就是日晷廣場：作品自己帶著島（`core.js` 的地面貼圖：草地 → 石地縫隙 → 磁磚 → 日晷石台、岩壁、岩石），config 用 `at: [-95, -30]`、`seaHole: 0`；作品座標島半徑 R = 90，`work.js` 縮成 `SCALE = 0.25`、抬到 1.95。`series: 'sundial'`，日晷系列的島不會另外出現（午、夕、夜還在 HIDE）。
+- 對應文章：朝 0028、0031、0032。**之後的午、夕、夜直接做在這件作品裡**：`core.js` 的 `step()`（段落時間軸，回傳幾點）與 `views`、`ui.js` 的 `TEXT`／`POSTS`（原文照搬、配樂 YouTube id）與段落按鈕；做好後把那幾篇從 config 的 `HIDE` 移到作品的 `posts`。
+- 段落（`state.stage`）：0 閒置（在世界裡沒進入：旗子插滿、時間跟世界）；1 朝（凌晨 4.8 點 → 光線從日出方位射到第一塊磁磚 → 繞日晷掃一圈插旗，`sweepSec` 27 秒）；2 朝 2（7.3 點、旗桿亮黃色螢光，鏡頭從西邊看晷針的三角面）；3 朝 3（8.4 點、沿用黃色旗桿，鏡頭坐在草地上的早餐旁）。
+- 進入後用 `env.setTime(hour)` 讓整個世界跟著段落的時間走；離開時 `setTime(null)`、回到 stage 0。
+- 熱力旗：一個 `InstancedBufferGeometry`（桿＝面向鏡頭的細片、布＝5×2 格），shader 裡算風（雜訊的風形）、擺動、虹彩薄膜（曲面越彎越亮、到旗尾淡掉）、插旗的彈出（`uSweep`）、朝 2·3 的黃色螢光（`uFluor`，只有近處 12–40 單位的桿子加寬畫光暈，省填色）。數量：電腦 3 萬、手機 2 萬。shader 用作品座標，鏡頭位置用 `uCamL`（每幀把相機換到作品座標）。遠看時地面材質（`sheenify`）補上一層會閃的珠光與暖黃光。
+- LOD（世界裡）：距離 <140 全部、<320 45%、<700 20%、更遠 8%（`setDetail` 改 instanceCount；旗子順序本來就隨機）。
+- 晷針是素面的灰色三角板（網站主人試過鏽鐵紋飾、方塊材質，都不要）；日晷盤的時刻線照高雄緯度畫。
+- 邊樹（三裂葉）＋樹梢一根細枝，停著一隻藍鳥（大琉璃配色、照網站主人給的小鳥捏成圓水滴身體、圓眼睛）：凌晨縮著睡，日出後抬頭張嘴唱；地上幾隻鳥在覓食。
+- `ui.js`：介面和柵欄同一套（`.sd`）；三篇原文分段亮起、切段落時文字跳到那段的曲名、文字分頁下的音樂按鈕播該段的歌（切段落時跟著換）；空氣聲（Web Audio 合成，時大時小）；全景、看鳥。進入時相機 `near` 暫時 0.02。
+- 獨立頁 `index.html` 自己有天空（日出前的紫、乾刷白雲、星星）、海、太陽（有影子，晷針影子落在石盤上）和 ACES 色調；世界裡用世界的天空與光，沒有影子。
 
 ## 本機測試流程
 
