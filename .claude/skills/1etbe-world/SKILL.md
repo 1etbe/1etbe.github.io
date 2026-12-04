@@ -114,7 +114,8 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 - 島的形狀：`SERIES`／`MISC` 可寫 `size`（R 乘上去）、`stretch`＋`axis`（沿 axis 度方向拉長，石碑仍排在中間的圓上）。`world.island` 會多給 `stretch`。
 - 粒子草地：島寫 `grass: true`（目前只有散篇島）→ `world.js` 的 `grassField()`：每根草一串點（高 0.17–0.42、約 0.026 一點、每平方單位 28 根），枯黃區用低頻雜訊決定，路（`clear` 帶＋0.6）與石碑旁不長；遠一點的草混一點天空色（朦朧）。柔光層拿掉了（網站主人不要）。遠近用 `setDrawRange`（草的順序本來就隨機）：<70 全部、<160 一半、<320 四分之一、更遠 12%。顏色跟 `uDay`／`uDusk`，點大小用 `grassU.uScale`（每幀設成 pointScale）。手機（pointer: coarse 或螢幕短邊 < 700）草只長一半。
 - `mount(THREE, world)` 會多收到 `world.island = { R, top, scale, angle }`（`top` 是島頂草地高度 `ISLAND_TOP` = 1.95）。作品自己縮放、決定高度；世界把它放到島中心、轉到 `angle`，`w.center` 就是作品物件的位置。
-- 不挖海洞、不掛自己的名牌（島的名牌顯示「· N 件 3D」，點島的卡片有進入按鈕）。島上的石碑排在 `clear` 帶的兩側。
+- 不挖海洞、不掛自己的名牌（島的名牌顯示「· N 件 3D」，點島的卡片有進入按鈕）。
+- **點選（網站主人定的）**：住在島上的作品沒有點選圓柱，點到作品自己的網格才算（`world.js` 的 `islandWorks`，`pickAt` 每次 traverse 作品物件裡看得見的 Mesh；Points 不算）——散篇島上點柵欄的鐵條或柏油路去柵欄、點大樓去盆栽。有作品住著的島，島本身（岩石、草地頂）不能點，島的卡片只從名牌（字）打開；沒有作品住著的島照舊點島就開卡片。島上的石碑排在 `clear` 帶的兩側。
 - `view` 用 getter 在進入時算，把作品座標換成相對 `w.center` 的世界座標（見 `fence/work.js` 的 `rel()`）。
 
 ### B. 放在島上的小模型（不寫 `at`、不寫 `onIsland`）

@@ -194,6 +194,7 @@ scene.add(sunLight, sunLight.target, hemi);
 
 // ── 島、石碑、作品 ────────────────────────────────────────
 const pickables = [];
+const islandWorks = [];   // 住在島上的作品（onIsland）：點選時直接比對作品自己的網格
 const live = [];          // 每幀要更新的作品（預覽或活在世界裡的作品）
 let islands = [];
 const stoneMat = new THREE.MeshStandardMaterial({ color: 0xcfc8b8, roughness: 0.85, emissive: 0xf2c14e, emissiveIntensity: 0.1, flatShading: true });
@@ -234,11 +235,12 @@ function buildIsland(i) {
   body.rotation.y = (i.axis * Math.PI) / 180; body.scale.set(i.stretch, 1, 1);
   body.add(rock, top);
   g.add(body);
-  rock.userData = top.userData = { kind: 'island', island: i };
-  pickables.push(rock, top);
-
   const onIsland = i.works.filter((w) => !w.at && !w.onIsland);   // 島中央的小模型或發光塔
   const living = i.works.filter((w) => w.onIsland);                // 住在島上、可以原地進入的作品（例如橫貫島上的路）
+  rock.userData = top.userData = { kind: 'island', island: i };
+  // 島上住著作品（例如散篇島的柵欄、盆栽）時，點島本身不做事：點作品就去作品、點石碑看文章，
+  // 島的卡片只從名牌（字）打開。沒有作品住著的島照舊，點島就打開島的卡片。
+  if (!living.length) pickables.push(rock, top);
   const posts = i.posts;   // groupIslands 已經排好（order 或編號）
   const ring = i.R * (onIsland.length ? 0.62 : 0.5);
   // 石碑的角度；島上有路（clear）時，石碑排在路的兩側，不擋路
@@ -366,11 +368,16 @@ async function mountWorldWork(w) {
   inst.object.updateMatrixWorld(true);
   w.inst = inst;
   w.center = isl ? inst.object.position.clone() : new THREE.Vector3(x, 0, z);
-  const hitH = inst.hitHeight || 16;
-  const hit = new THREE.Mesh(new THREE.CylinderGeometry(inst.hitRadius, inst.hitRadius, hitH, 16), new THREE.MeshBasicMaterial({ visible: false }));
-  hit.position.set(x, (isl ? ISLAND_TOP : 0) + hitH / 2, z);
-  hit.userData = { kind: 'work', work: w, island: w.island };
-  scene.add(hit); pickables.push(hit);
+  if (isl) {
+    // 住在島上的作品：點到作品自己的網格（柵欄的鐵條與柏油路、盆栽的大樓⋯）才算點到作品，不用一整個圓柱
+    islandWorks.push(w);
+  } else {
+    const hitH = inst.hitHeight || 16;
+    const hit = new THREE.Mesh(new THREE.CylinderGeometry(inst.hitRadius, inst.hitRadius, hitH, 16), new THREE.MeshBasicMaterial({ visible: false }));
+    hit.position.set(x, hitH / 2, z);
+    hit.userData = { kind: 'work', work: w, island: w.island };
+    scene.add(hit); pickables.push(hit);
+  }
   if (!isl) {
     // 作品自己畫海的話（例如颱風）在世界的海上挖洞；seaHole: 0 代表不挖
     const hole = inst.seaHole ?? 110;
@@ -516,11 +523,22 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 // 點擊＝左鍵（或手指）按下、移動 ≤ 6px、放開得夠快；按久了多半是在看視角，不當點擊
 const CLICK_MOVE = 6, CLICK_MS = 450;
 let down = null;
+// 回傳 { object, data }：data 是 { kind: 'post' | 'work' | 'island', ... }
+const shown = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
 function pickAt(x, y) {
   const rc = canvas.getBoundingClientRect();
   ndc.set(((x - rc.left) / rc.width) * 2 - 1, -((y - rc.top) / rc.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  return ray.intersectObjects(pickables, false)[0];
+  let best = ray.intersectObjects(pickables, false)[0];
+  let data = best && best.object.userData;
+  for (const w of islandWorks) {
+    if (!w.inst || !shown(w.inst.object)) continue;
+    const meshes = [];
+    w.inst.object.traverse((o) => { if (o.isMesh && shown(o)) meshes.push(o); });
+    const h = ray.intersectObjects(meshes, false)[0];
+    if (h && (!best || h.distance < best.distance)) { best = h; data = { kind: 'work', work: w, island: w.island }; }
+  }
+  return best ? { object: best.object, data } : null;
 }
 canvas.addEventListener('pointerdown', (e) => { down = e.button === 0 ? [e.clientX, e.clientY, performance.now()] : null; });
 canvas.addEventListener('pointercancel', () => { down = null; });
@@ -529,7 +547,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (mode !== 'roam' || !d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > CLICK_MOVE || performance.now() - d[2] > CLICK_MS) return;
   const hit = pickAt(e.clientX, e.clientY);
   if (!hit) { closeCard(); return; }
-  const u = hit.object.userData;
+  const u = hit.data;
   if (u.kind === 'post') { setSelected(hit.object); showCard('post', u.post, u.island); }
   else if (u.kind === 'work') focusWork(u.work);
   else focusIsland(u.island);
