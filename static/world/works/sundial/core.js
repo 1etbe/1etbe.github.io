@@ -710,16 +710,20 @@ export function createSundial(THREE, opts = {}) {
     beam.visible = false; sweepLine.visible = false; firstTile.visible = false;
     if (n === 0) S.fluor = 0;
   }
+  // 朝的時間軸（秒）：每一段文字停留得夠久，讀得完再換（第 1 段約 54 字、第 2 段約 95 字）
+  //   0 → night：凌晨（第 1 段）；beamA → beamB：光線從地平線長過來；tileA → tileB：第一塊磁磚亮起；
+  //   sweep：線開始掃動、插旗（第 2 段讀到一半）；text3：換第 3 段；之後掃完一圈（sweepSec）
+  const T = { night: 11, beamA: 12, beamB: 17, tileA: 16.5, tileB: 18, sweep: 19.5, text3: 30 };
   function step(dt) {
     S.t += dt;
     vis.beam = 0; vis.tile = 1; vis.line = 0;
     if (S.stage === 1) {
       const t = S.t;
       // 時間都從今天的日出（SR）算起：凌晨 → 光線在日出那一刻射來 → 掃一圈插旗
-      S.hour = t < 4 ? SR - 1.2 + .8 * (t / 4) : t < 7.5 ? SR - .4 + .42 * sstep(4, 7.5, t) : SR + .02 + .9 * Math.min(1, S.sweep / (Math.PI * 2));
-      vis.beam = sstep(4.2, 6.6, t); vis.tile = sstep(6.4, 7.4, t);
-      if (t > 7.5 && S.sweep < DONE) S.sweep = Math.min(DONE, S.sweep + dt * Math.PI * 2 / P.sweepSec);
-      vis.line = t > 7.2 ? sstep(7.2, 7.8, t) * (1 - sstep(Math.PI * 2, Math.PI * 2 + 1.2, S.sweep)) : 0;
+      S.hour = t < T.night ? SR - 1.2 + .8 * (t / T.night) : t < T.sweep ? SR - .4 + .42 * sstep(T.night, T.sweep, t) : SR + .02 + .9 * Math.min(1, S.sweep / (Math.PI * 2));
+      vis.beam = sstep(T.beamA, T.beamB, t); vis.tile = sstep(T.tileA, T.tileB, t);
+      if (t > T.sweep && S.sweep < DONE) S.sweep = Math.min(DONE, S.sweep + dt * Math.PI * 2 / P.sweepSec);
+      vis.line = t > T.sweep - .3 ? sstep(T.sweep - .3, T.sweep + .4, t) * (1 - sstep(Math.PI * 2, Math.PI * 2 + 1.2, S.sweep)) : 0;
       vis.beam *= 1 - sstep(.3, 2.0, S.sweep);
     } else if (S.stage >= 2) {
       const target = SR + (S.stage === 2 ? 1.3 : 2.4);
@@ -810,5 +814,5 @@ export function createSundial(THREE, opts = {}) {
     group.removeFromParent();
   }
 
-  return { group, U, P, state: S, setStage, step, light, update, setDetail, views, toWorld, dispose, reduce, coarse, get bird() { return bluebird; } };
+  return { group, U, P, T, state: S, setStage, step, light, update, setDetail, views, toWorld, dispose, reduce, coarse, get bird() { return bluebird; } };
 }
