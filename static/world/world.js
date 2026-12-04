@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { SERIES, MISC, WORKS, SECTIONS, HIDE } from './config.js?v=__BUILD__';
+import { sunDir, declination } from './sun.js?v=__BUILD__';
 
 const $ = (id) => document.getElementById(id);
 const msg = $('msg');
@@ -543,9 +544,10 @@ slider.oninput = () => { followReal = false; worldTime = +slider.value; store.se
 nowBtn.onclick = () => { followReal = true; store.set('world.live', '1'); worldTime = realHour(); syncUI(); };
 syncUI();
 
+let dec = declination();
 function applyTime(t) {
-  const a = ((t - 6) / 24) * Math.PI * 2;
-  const sun = new THREE.Vector3(Math.cos(a), Math.sin(a), -0.35).normalize();
+  // 高雄真實的太陽路徑（sun.js）：東升西落、正午在南邊；日期用今天，所以冬天低、夏天高
+  const sun = new THREE.Vector3(...sunDir(t, dec)).normalize();
   U.uSun.value.copy(sun);
   const day = ss(-0.18, 0.22, sun.y), dusk = Math.exp(-(sun.y * sun.y) / 0.03);
   U.uDay.value = day; U.uDusk.value = dusk;
@@ -603,6 +605,7 @@ renderer.setAnimationLoop(() => {
   const raw = clk.getDelta(), dt = Math.min(raw, 0.05);
   autoQuality(raw);
   if (followReal && (tick++ % 60 === 0)) { worldTime = realHour(); syncUI(); }
+  if (tick % 600 === 1) dec = declination();   // 日期換了（過午夜）時，太陽的高度跟著換季
   const tNow = timeOverride ?? worldTime;
   const day = applyTime(tNow);
   U.uTime.value += dt;

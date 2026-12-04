@@ -9,8 +9,8 @@ const SCALE = 0.25;     // 作品座標（島半徑 90）縮成世界大小（�
 const TOP = 1.95;       // 和其他島一樣高出海面
 
 export function mount(THREE, world) {
-  // 世界的太陽 6 點時在 (1, 0, -0.35) 的方位（world.js 的 applyTime）：光線從那裡射來
-  const sd = createSundial(THREE, { world: true, sunrise: new THREE.Vector3(1, 0, -0.35), beamFar: 1700 / SCALE });
+  // 太陽和世界共用 sun.js（高雄真實的路徑）：光線從今天日出的方位射來
+  const sd = createSundial(THREE, { world: true, beamFar: 1700 / SCALE });
   sd.group.scale.setScalar(SCALE);
   sd.group.position.y = TOP;
   const sh = world.shared;

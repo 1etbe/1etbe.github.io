@@ -105,6 +105,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 
 - **版本號**：`/world/` 裡所有相對路徑的 import／`<script src>`／動態 `import()` 都要寫 `?v=__BUILD__`（例如 `'./core.js?v=__BUILD__'`），同一個模組在各處的網址要完全一樣，否則會載入兩份。部署時會被換成 commit 版本號，避免瀏覽器用到舊快取。
 - **世界時間**：`localStorage` 的 `world.time`（0–24）與 `world.live`（'1' 跟著現實時間、'0' 手動）。讀寫要包 try/catch。
+- **太陽**：`sun.js`（高雄北緯 22.6° 真實的路徑：`sunDir(hour, dec)`、`declination(date)`、`sunriseHour(dec)`；座標 +x 東、+y 上、+z 南）。`world.js` 的 `applyTime` 用它，日晷也用它（朝的時間軸從今天的日出算起、光線從日出方位射來、盤面刻度照這支晷針在春分秋分的影子畫）。冬天日出約 6:35、夏天約 5:20。
 - **鍵盤**：目前沒有鍵盤移動（保留給之後的角色）；滑鼠：左鍵轉、右鍵平移、滾輪縮放。
 - **手機**：版面最多兩欄、按鈕 ≥44px、卡片在下方；`flyTo` 在窄螢幕會拉遠並把目標往上挪。
 - **自動解析度**：`quality` 0.55–1，每 2 秒依平均幀時間調整；`applyPR()` 統一設定（輕量模式固定 1）。
@@ -138,6 +139,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 ## 日晷（works/sundial/）
 
 - 整座島就是日晷廣場：作品自己帶著島（`core.js` 的地面貼圖：草地 → 石地縫隙 → 磁磚 → 日晷石台、岩壁、岩石），config 用 `at: [-95, -30]`、`seaHole: 0`；作品座標島半徑 R = 90，`work.js` 縮成 `SCALE = 0.25`、抬到 1.95。`series: 'sundial'`，日晷系列的島不會另外出現（午、夕、夜還在 HIDE）。
+- 晷針斜邊約 34°（高 27，網站主人要保留），不等於緯度 22.6°，所以刻度只有春分秋分最準，冬夏最多差約 18 分鐘。
 - 對應文章：朝 0028、0031、0032。**之後的午、夕、夜直接做在這件作品裡**：`core.js` 的 `step()`（段落時間軸，回傳幾點）與 `views`、`ui.js` 的 `TEXT`／`POSTS`（原文照搬、配樂 YouTube id）與段落按鈕；做好後把那幾篇從 config 的 `HIDE` 移到作品的 `posts`。
 - 段落（`state.stage`）：0 閒置（在世界裡沒進入：旗子插滿、時間跟世界）；1 朝（凌晨 4.8 點 → 光線從日出方位射到第一塊磁磚 → 繞日晷掃一圈插旗，`sweepSec` 27 秒）；2 朝 2（7.3 點、旗桿亮黃色螢光，鏡頭從西邊看晷針的三角面）；3 朝 3（8.4 點、沿用黃色旗桿，鏡頭坐在草地上的早餐旁）。
 - 進入後用 `env.setTime(hour)` 讓整個世界跟著段落的時間走；離開時 `setTime(null)`、回到 stage 0。

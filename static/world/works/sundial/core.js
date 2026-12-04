@@ -5,9 +5,9 @@
 //   sd.setStage(0 閒置 | 1 朝 | 2 朝 2 | 3 朝 3)；sd.views[key]() 回傳各段的鏡頭（作品座標）
 // 原文與配樂在 ui.js。
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { sunDir, sunriseHour } from '../../sun.js?v=__BUILD__';
 
 export const R = 90, DIAL = 40, DRUM = 42, TILE_OUT = 60, STONE_OUT = 74, TOP = 2.4, TILE = 2.4;
-const LAT = 22.6 * Math.PI / 180; // 高雄的緯度：日晷盤的刻度依它畫
 export const DONE = Math.PI * 2 + 3;
 
 export function createSundial(THREE, opts = {}) {
@@ -15,7 +15,9 @@ export function createSundial(THREE, opts = {}) {
   const coarse = opts.coarse ?? (matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 700);
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const aniso = opts.aniso || 8;
-  const sunrise = (opts.sunrise || new THREE.Vector3(1, 0, 0)).clone().setY(0).normalize(); // 日出的方位（光線從這裡射來）
+  // 今天的日出時刻與方位（高雄真實的太陽，sun.js）：朝的時間軸都從日出算起，光線從日出的方位射來
+  const SR = opts.sunriseHour ?? sunriseHour();
+  const sunrise = new THREE.Vector3(...sunDir(SR + .05)).setY(0).normalize();
   const group = new THREE.Group();
   const P = {
     count: opts.count || (coarse ? 20000 : 30000), // 旗子數量（手機 2 萬）
@@ -206,7 +208,6 @@ export function createSundial(THREE, opts = {}) {
   }
 
   // ───────── 日晷 ─────────
-  const LAT = 22.6 * Math.PI / 180; // 高雄的緯度：刻度依它畫
   function dialTexture() {
     const N = 2048, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), C = N / 2;
     g.fillStyle = '#8e8c85'; g.fillRect(0, 0, N, N);
@@ -217,22 +218,27 @@ export function createSundial(THREE, opts = {}) {
     }
     const ring = (r, w, a = .7) => { g.strokeStyle = `rgba(35,33,28,${a})`; g.lineWidth = w; g.beginPath(); g.arc(C, C, r, 0, 7); g.stroke(); g.strokeStyle = 'rgba(240,238,225,.18)'; g.lineWidth = w * .5; g.beginPath(); g.arc(C, C + w * .6, r, 0, 7); g.stroke(); };
     ring(N * .49, 10); ring(N * .455, 5); ring(N * .36, 4); ring(N * .12, 4);
-    // 時刻線：水平日晷 tanθ = sinφ·tan(h·15°)，正午指北（畫布上方）
-    const ang = (h) => Math.atan(Math.sin(LAT) * Math.tan((h - 12) * Math.PI / 12)) + (h < 6 ? -Math.PI : h > 18 ? Math.PI : 0);
-    for (let q = 5 * 4; q <= 19 * 4; q++) {
-      const h = q / 4; if (h === 6 || h === 18) { /* 東西線 */ }
-      const a = Math.abs(h - 6) < 1e-6 ? -Math.PI / 2 : Math.abs(h - 18) < 1e-6 ? Math.PI / 2 : ang(h);
-      const r0 = q % 4 === 0 ? N * .12 : q % 2 === 0 ? N * .36 : N * .42, r1 = N * .455;
+    // 時刻線：照這支晷針真正的影子畫——晷針斜邊從底端 B（日晷中心往南一點）往北升起，
+    // 用春分、秋分那天（赤緯 0）的太陽算斜邊頂端的影子落在哪，B 到那點的方向就是那個時刻的線。
+    // （晷針斜邊約 34°，不等於緯度 22.6°，所以只有春分秋分最準，其他季節會差一點。）
+    const px = N / (2 * DIAL), z0 = DIAL * .1, z1 = -DIAL * .9, H = P.gnomonH;
+    const B = [C, C + z0 * px];                              // 畫布上：x 東、y 南
+    const dirAt = (h) => { const s = sunDir(Math.min(17.95, Math.max(6.05, h)), 0); const k = H / s[1];
+      const qx = 0 - s[0] * k, qz = z1 - s[2] * k; const L = Math.hypot(qx, qz - z0); return [qx / L, (qz - z0) / L]; };
+    const hitR = (d, rr) => { const ox = B[0] - C, oy = B[1] - C, b = ox * d[0] + oy * d[1], cc = ox * ox + oy * oy - rr * rr; return -b + Math.sqrt(Math.max(0, b * b - cc)); };
+    for (let q = 6 * 4; q <= 18 * 4; q++) {
+      const h = q / 4, d = dirAt(h);
+      const r0 = q % 4 === 0 ? N * .12 : hitR(d, q % 2 === 0 ? N * .36 : N * .42), r1 = hitR(d, N * .455);
       g.strokeStyle = 'rgba(30,28,24,.75)'; g.lineWidth = q % 4 === 0 ? 7 : 3;
-      g.beginPath(); g.moveTo(C + Math.sin(a) * r0, C - Math.cos(a) * r0); g.lineTo(C + Math.sin(a) * r1, C - Math.cos(a) * r1); g.stroke();
+      g.beginPath(); g.moveTo(B[0] + d[0] * r0, B[1] + d[1] * r0); g.lineTo(B[0] + d[0] * r1, B[1] + d[1] * r1); g.stroke();
     }
-    const RN = ['V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'];
+    const RN = ['VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'I', 'II', 'III', 'IV', 'V', 'VI'];
     g.font = `600 ${N * .045}px "Times New Roman",serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (let h = 5; h <= 19; h++) {
-      const a = h === 6 ? -Math.PI / 2 : h === 18 ? Math.PI / 2 : ang(h), r = N * .405;
-      g.save(); g.translate(C + Math.sin(a) * r, C - Math.cos(a) * r); g.rotate(a);
-      g.fillStyle = 'rgba(240,238,225,.25)'; g.fillText(RN[h - 5], 0, 3);
-      g.fillStyle = 'rgba(28,26,22,.85)'; g.fillText(RN[h - 5], 0, 0); g.restore();
+    for (let h = 6; h <= 18; h++) {
+      const d = dirAt(h), r = hitR(d, N * .405), a = Math.atan2(d[0], -d[1]);
+      g.save(); g.translate(B[0] + d[0] * r, B[1] + d[1] * r); g.rotate(a);
+      g.fillStyle = 'rgba(240,238,225,.25)'; g.fillText(RN[h - 6], 0, 3);
+      g.fillStyle = 'rgba(28,26,22,.85)'; g.fillText(RN[h - 6], 0, 0); g.restore();
     }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso;
     return t;
@@ -698,7 +704,7 @@ export function createSundial(THREE, opts = {}) {
   const vis = { beam: 0, tile: 0, line: 0 };
   function setStage(n) {
     S.stage = n; S.t = 0;
-    if (n === 1) { S.sweep = 0; S.hour = 4.8; } else S.sweep = DONE;
+    if (n === 1) { S.sweep = 0; S.hour = SR - 1.2; } else S.sweep = DONE;
     // 光線、第一塊磁磚、掃動的線只在朝的時間軸裡亮；換段落（包括在世界裡退出＝閒置）時立刻收掉，不會卡在畫面上
     vis.beam = 0; vis.tile = n === 1 ? 0 : 1; vis.line = 0;
     beam.visible = false; sweepLine.visible = false; firstTile.visible = false;
@@ -709,13 +715,14 @@ export function createSundial(THREE, opts = {}) {
     vis.beam = 0; vis.tile = 1; vis.line = 0;
     if (S.stage === 1) {
       const t = S.t;
-      S.hour = t < 4 ? 4.8 + .8 * (t / 4) : t < 7.5 ? 5.6 + .42 * sstep(4, 7.5, t) : 6.02 + .9 * Math.min(1, S.sweep / (Math.PI * 2));
+      // 時間都從今天的日出（SR）算起：凌晨 → 光線在日出那一刻射來 → 掃一圈插旗
+      S.hour = t < 4 ? SR - 1.2 + .8 * (t / 4) : t < 7.5 ? SR - .4 + .42 * sstep(4, 7.5, t) : SR + .02 + .9 * Math.min(1, S.sweep / (Math.PI * 2));
       vis.beam = sstep(4.2, 6.6, t); vis.tile = sstep(6.4, 7.4, t);
       if (t > 7.5 && S.sweep < DONE) S.sweep = Math.min(DONE, S.sweep + dt * Math.PI * 2 / P.sweepSec);
       vis.line = t > 7.2 ? sstep(7.2, 7.8, t) * (1 - sstep(Math.PI * 2, Math.PI * 2 + 1.2, S.sweep)) : 0;
       vis.beam *= 1 - sstep(.3, 2.0, S.sweep);
     } else if (S.stage >= 2) {
-      const target = S.stage === 2 ? 7.3 : 8.4;
+      const target = SR + (S.stage === 2 ? 1.3 : 2.4);
       S.hour += (target - S.hour) * Math.min(1, dt * .8);
     }
     S.fluor += ((S.stage >= 2 ? P.fluor : 0) - S.fluor) * Math.min(1, dt * .8); // 朝 2 開始亮起，朝 3 沿用
@@ -750,7 +757,7 @@ export function createSundial(THREE, opts = {}) {
     sweepLine.visible = vis.line > .001; sweepLine.rotation.y = -S.sweep;
     for (const [m, o] of sweepMats) m.opacity = o * vis.line;
     // 鳥：凌晨酣睡，日出後醒來
-    const awake = sstep(6.0, 6.6, hour), t = U.time.value;
+    const awake = sstep(SR, SR + .6, hour), t = U.time.value;
     const bb = bluebird.userData.body, song = awake * (Math.sin(t * 1.1) > .2 ? 1 : 0);
     // 凌晨：身體往前低、縮成一團（呼吸時微微鼓起）；醒來後抬頭，一陣一陣張嘴唱
     bb.rotation.z = -.18 * (1 - awake) + awake * (.1 + song * .16 + Math.sin(t * .6) * .04);
