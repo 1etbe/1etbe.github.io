@@ -25,7 +25,7 @@ const CSS = `
 .ty .ty-inner.out{opacity:0}
 .ty .ty-tag{color:var(--acc);font-size:13px}
 .ty h2{font:600 20px/1.3 "Noto Serif TC",serif;margin:4px 0 12px}
-.ty .ty-inner p{margin:0 0 10px;white-space:pre-line;font-size:15px;line-height:1.75}
+.ty .ty-inner p{margin:0 0 14px;white-space:pre-line;font:16px/1.9 "Noto Serif TC",serif} /* 原文的字和柵欄、盆栽、日晷同一套 */
 .ty .ty-inner .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:14px 0 6px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
 .ty .ty-inner .song svg{width:14px;height:14px;flex:none}
 .ty a.orig{display:inline-block;margin:6px 0 0;color:var(--acc);font-size:13px}
