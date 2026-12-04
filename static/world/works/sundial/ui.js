@@ -21,7 +21,7 @@ const CSS = `
 .sd .sd-tag{color:var(--acc);font-size:13px}
 .sd h2{font:600 20px/1.3 "Noto Serif TC",serif;margin:4px 0 14px;cursor:pointer}
 .sd .sd-post{margin:0 0 30px}
-.sd .st{margin:0 0 18px;white-space:pre-line;font:16px/1.9 "Noto Serif TC",serif;color:var(--mute);opacity:.5;border-left:2px solid transparent;padding-left:12px;transition:opacity .6s,color .6s,border-color .6s}
+.sd .st{margin:0 0 18px;white-space:pre-line;font:16px/1.9 "Noto Serif TC",serif;color:var(--mute);opacity:.5;border-left:2px solid transparent;padding-left:12px;transition:opacity 1.4s,color 1.4s,border-color 1.4s}
 .sd .st.on{opacity:1;color:var(--ink);border-left-color:var(--acc)}
 .sd .sd-tab{position:absolute;left:-44px;top:50%;transform:translateY(-50%);width:44px;min-height:120px;padding:14px 0;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);writing-mode:vertical-rl;letter-spacing:.25em;display:flex;align-items:center;justify-content:center}
 .sd .sd-tab[aria-expanded=true]{color:var(--acc)}
@@ -171,9 +171,10 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   let lastHi = '';
   function highlight() {
     let on;
-    if (S.stage === 1) on = S.t < 4 ? [['0028', 1]] : S.t < 7.5 ? [['0028', 2]] : [['0028', 3]];
+    const T = core.T; // 每段文字停留的時間在 core.js 的 T（讀得完再換）
+    if (S.stage === 1) on = S.t < T.night ? [['0028', 1]] : S.t < T.text3 ? [['0028', 2]] : [['0028', 3]];
     else { const num = cur().num; on = TEXT[num].map((_, i) => [num, i]); }
-    const lvT = S.stage === 1 ? (S.t < 4 ? '凌晨的時分' : S.t < 7.5 ? '一道微光從地平射出' : S.sweep < Math.PI * 2 ? '線在掃動後，擴展了領地' : '熱力旗插滿了廣場') : S.stage === 2 ? '風的形狀被拓印在旗海上' : '從我坐著的草地上';
+    const lvT = S.stage === 1 ? (S.t < T.night ? '凌晨的時分' : S.t < T.sweep ? '一道微光從地平射出' : S.sweep < Math.PI * 2 ? '線在掃動後，擴展了領地' : '熱力旗插滿了廣場') : S.stage === 2 ? '風的形狀被拓印在旗海上' : '從我坐著的草地上';
     const key = JSON.stringify(on) + lvT; if (key === lastHi) return; lastHi = key;
     for (const num in paraEls) paraEls[num].forEach((el) => el.classList.remove('on'));
     for (const [num, i] of on) paraEls[num][i].classList.add('on');
