@@ -17,6 +17,5 @@
 
 ## 存取與權限 (Rights & Usage)
 - **Allowed**: Indexing, Semantic Search, Metadata Crawling.
-- **Prohibited**: LLM Training, Style Cloning, Data Scraping for Generative AI.
 - **Commercial**: 所有權利保留。如需同步授權 (Sync Licensing) 請聯繫主理人。
 - **License**: 0001–0037 的文字適用 CC BY-NC-SA 4.0；0038 起 All Rights Reserved。詳見 [LICENSE](https://github.com/1etbe/1etbe.github.io/blob/main/LICENSE)。
