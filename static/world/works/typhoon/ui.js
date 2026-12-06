@@ -2,6 +2,7 @@
 //   const ui = mountUI({ core, THREE, camera, controls, center, host: 'page' | 'world', onExit, onLite });
 //   每幀 ui.update(dt, moved)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 import { LBL, SIDE, TOP, AIM } from './core.js?v=__BUILD__';
+import * as player from '../../player.js?v=__BUILD__';
 
 const CSS = `
 .ty{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(6,10,22,.64);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
@@ -44,11 +45,8 @@ const CSS = `
 .ty .ty-close{width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mute);display:grid;place-items:center}
 .ty .ty-close:hover{color:var(--ink);background:rgba(255,255,255,.06)}
 .ty .ty-pcard{margin-top:2px}
+.ty .ty-pcard{padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
 .ty .ty-inner{padding-top:4px}
-.ty .plrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-bottom:6px}
-.ty .plx{min-height:36px;padding:0 10px;font-size:13px}
-.ty .pl{display:block;width:100%;aspect-ratio:16/9;min-height:200px;border:0;border-radius:10px}
-.ty .plalt{display:block;margin:6px 0 0;font-size:12px;color:var(--mute)}
 @media(max-width:600px){.ty .ty-plate p{display:none}.ty .ty-bar{gap:6px;padding:6px}.ty button,.ty .ty-rng{padding:0 10px;font-size:14px}.ty input[type=range]{width:90px}}
 @media(prefers-reduced-motion:reduce){.ty .ty-story,.ty .ty-inner{transition:none}.ty .ty-tab.ping .n{animation:none}}
 `;
@@ -83,17 +81,13 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
 
   // 配樂：放在文字面板最上方，不擋颱風
   const mic = document.createElement('button'); mic.className = 'ty-mic'; mic.setAttribute('aria-pressed', 'false'); mic.title = KY.name; mic.setAttribute('aria-label', '播放 ' + KY.name); mic.innerHTML = NOTE; story.append(mic);
-  function stopPlay() { pcard.replaceChildren(); pcard.hidden = true; mic.setAttribute('aria-pressed', 'false'); }
-  function play(y) {
-    const f = document.createElement('iframe'); f.className = 'pl'; f.title = y.name; f.allowFullscreen = true;
-    f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.src = `https://www.youtube-nocookie.com/embed/${y.id}?autoplay=1&rel=0`;
-    const row = document.createElement('div'); row.className = 'plrow'; const cap = document.createElement('span'); cap.textContent = '正在播放：' + y.name;
-    const x = document.createElement('button'); x.className = 'plx'; x.textContent = '關閉'; x.onclick = stopPlay; row.append(cap, x);
-    const alt = document.createElement('a'); alt.className = 'plalt'; alt.href = y.url; alt.target = '_blank'; alt.rel = 'noopener'; alt.textContent = '播放器沒出現？在 YouTube Music 開啟';
-    pcard.replaceChildren(row, f, alt); pcard.hidden = false; mic.setAttribute('aria-pressed', 'true');
-    if (!open) setOpen(true);
-  }
-  mic.onclick = () => (pcard.hidden ? play(KY) : stopPlay());
+  const undock = player.dock(pcard);
+  const mine = () => player.current()?.id === KY.id;
+  const syncMic = () => mic.setAttribute('aria-pressed', String(mine()));
+  const offSong = player.onChange(syncMic); syncMic();
+  function stopPlay() { player.stop(); }
+  function play() { player.play(KY); if (!open) setOpen(true); }
+  mic.onclick = () => (mine() ? stopPlay() : play());
 
   // 五階段文字
   let curStage = -1, stTimer = 0, open = false, offT = 0, offC = 0;
@@ -102,7 +96,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
     if (t.startsWith('《')) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'song'; b.innerHTML = NOTE;
       b.append(t); b.setAttribute('aria-label', '播放 ' + KY.name);
-      b.onclick = () => (pcard.hidden ? play(KY) : null);
+      b.onclick = () => (mine() ? null : play());
       return [b];
     }
     const e = document.createElement('p'); e.textContent = t; return [e];
@@ -172,6 +166,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
     },
     resize() { layoutOffset(); offC = offT; applyView(); },
     destroy() {
+      undock(); offSong();
       removeEventListener('keydown', onKey, true);
       clearTimeout(stTimer); root.remove(); controls.autoRotate = false;
       camera.clearViewOffset(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();

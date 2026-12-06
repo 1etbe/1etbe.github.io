@@ -2,6 +2,7 @@
 //   const ui = mountUI({ core, THREE, camera, controls, center, host: 'page' | 'world', onExit });
 //   每幀 ui.update(dt, info)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 import { AIM, fit } from './core.js?v=__BUILD__';
+import * as player from '../../player.js?v=__BUILD__';
 import { createSound } from './sound.js?v=__BUILD__';
 
 const CSS = `
@@ -38,11 +39,8 @@ const CSS = `
 .fe .fe-close{width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mute);display:grid;place-items:center}
 .fe .fe-close:hover{color:var(--ink);background:rgba(255,255,255,.06)}
 .fe .fe-pcard{margin-top:2px}
+.fe .fe-pcard{padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
 .fe .fe-inner{padding-top:4px}
-.fe .plrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-bottom:6px}
-.fe .plx{min-height:36px;padding:0 10px;font-size:13px}
-.fe .pl{display:block;width:100%;aspect-ratio:16/9;min-height:180px;border:0;border-radius:10px}
-.fe .plalt{display:block;margin:6px 0 0;font-size:12px;color:var(--mute)}
 .fe .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer}
 .fe .song svg{width:14px;height:14px}
 @media(max-width:600px){.fe .fe-plate p{display:none}.fe .fe-bar{gap:6px;padding:6px}.fe button{padding:0 10px;font-size:14px}}
@@ -92,20 +90,16 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   const sndBtn = q('.b-snd');
   sndBtn.onclick = () => { const v = !snd.on; snd.setOn(v); sndBtn.setAttribute('aria-pressed', v); };
 
-  // ── 配樂（YouTube 嵌入，和颱風同一種做法）──
+  // ── 配樂（共用播放器 player.js：回到世界、進別的作品都繼續播）──
   const mic = q('.fe-mic'), pcard = q('.fe-pcard');
-  function stopPlay() { pcard.replaceChildren(); pcard.hidden = true; mic.setAttribute('aria-pressed', 'false'); }
-  function play() {
-    const f = document.createElement('iframe'); f.className = 'pl'; f.title = SONG.name; f.allowFullscreen = true;
-    f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.src = `https://www.youtube-nocookie.com/embed/${SONG.id}?autoplay=1&rel=0`;
-    const row = document.createElement('div'); row.className = 'plrow'; const cap = document.createElement('span'); cap.textContent = '正在播放：' + SONG.name;
-    const x = document.createElement('button'); x.className = 'plx'; x.textContent = '關閉'; x.onclick = stopPlay; row.append(cap, x);
-    const alt = document.createElement('a'); alt.className = 'plalt'; alt.href = SONG.url; alt.target = '_blank'; alt.rel = 'noopener'; alt.textContent = '播放器沒出現？在 YouTube Music 開啟';
-    pcard.replaceChildren(row, f, alt); pcard.hidden = false; mic.setAttribute('aria-pressed', 'true');
-    if (!open) setOpen(true);
-  }
-  mic.onclick = () => (pcard.hidden ? play() : stopPlay());
-  q('.song').onclick = () => (pcard.hidden ? play() : null);
+  const undock = player.dock(pcard);
+  const mine = () => player.current()?.id === SONG.id;
+  const syncMic = () => mic.setAttribute('aria-pressed', String(mine()));
+  const offSong = player.onChange(syncMic); syncMic();
+  function stopPlay() { player.stop(); }
+  function play() { player.play(SONG); if (!open) setOpen(true); }
+  mic.onclick = () => (mine() ? stopPlay() : play());
+  q('.song').onclick = () => (mine() ? null : play());
 
   // ── 文字面板（打開時把畫面中心往左挪）──
   let open = false, offT = 0, offC = 0, cur = -1;
@@ -222,6 +216,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
     },
     resize() { layoutOffset(); offC = offT; applyView(); },
     destroy() {
+      undock(); offSong();
       removeEventListener('keydown', onKey, true);
       removeEventListener('pointerdown', onDown, true); removeEventListener('pointermove', onMove, true);
       removeEventListener('pointerup', onUp, true); removeEventListener('pointercancel', onUp, true);

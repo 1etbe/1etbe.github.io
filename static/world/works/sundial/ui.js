@@ -1,6 +1,7 @@
 // 日晷 · 介面（標題、控制列、原文面板、配樂、空氣聲、鏡頭）
 //   const ui = mountUI({ core: sd, THREE, camera, controls, host: 'page' | 'world', onExit });
 //   每幀 ui.update(dt)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
+import * as player from '../../player.js?v=__BUILD__';
 const CSS = `
 /* 介面和柵欄、盆栽統一（同一套顏色、字、面板、按鈕） */
 .sd{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
@@ -36,11 +37,8 @@ const CSS = `
 .sd .sd-close{width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mute);display:grid;place-items:center}
 .sd .sd-close:hover{color:var(--ink);background:rgba(255,255,255,.06)}
 .sd .sd-pcard{margin-top:2px}
+.sd .sd-pcard{padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
 .sd .sd-inner{padding-top:4px}
-.sd .plrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-bottom:6px}
-.sd .plx{min-height:36px;padding:0 10px;font-size:13px}
-.sd .pl{display:block;width:100%;aspect-ratio:16/9;min-height:180px;border:0;border-radius:10px}
-.sd .plalt{display:block;margin:6px 0 0;font-size:12px;color:var(--mute)}
 .sd .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
 .sd .song svg{width:14px;height:14px;flex:none}
 
@@ -124,23 +122,16 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   (origUrls ||= fetch('/writing/index.json').then((r) => (r.ok ? r.json() : null)).then((j) => { const m = {}; if (j) for (const p of j.pages) m[String(p.number).slice(0, 4)] = p.url; return m; }).catch(() => ({})))
     .then((m) => POSTS.forEach((p) => { if (m[p.num] && p.origEl.isConnected) { p.origEl.href = m[p.num]; p.origEl.hidden = false; } }));
 
-  // ── 配樂（YouTube 嵌入，和柵欄同一種做法）──
-  let playing = null;
-  function stopSong() { pcard.hidden = true; pcard.replaceChildren(); playing = null; mic.setAttribute('aria-pressed', 'false'); }
-  function play(num) {
-    const post = POSTS.find((p) => p.num === num), name = songOf(num);
-    playing = num; mic.setAttribute('aria-pressed', 'true');
-    const row = document.createElement('div'); row.className = 'plrow'; const cap = document.createElement('span'); cap.textContent = '正在播放：' + name;
-    const x = document.createElement('button'); x.className = 'plx'; x.textContent = '關閉'; x.onclick = stopSong; row.append(cap, x);
-    const f = document.createElement('iframe'); f.className = 'pl'; f.title = name; f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.allowFullscreen = true;
-    f.src = `https://www.youtube-nocookie.com/embed/${post.song}?autoplay=1&rel=0`;
-    const alt = document.createElement('a'); alt.className = 'plalt'; alt.target = '_blank'; alt.rel = 'noopener'; alt.href = `https://music.youtube.com/watch?v=${post.song}`; alt.textContent = '播放器沒出現？在 YouTube Music 開啟';
-    pcard.replaceChildren(row, f, alt); pcard.hidden = false;
-    if (!open) setOpen(true);
-  }
+  // ── 配樂（共用播放器 player.js：回到世界、進別的作品都繼續播）──
+  const undock = player.dock(pcard);
+  const songAt = (num) => ({ id: POSTS.find((p) => p.num === num).song, name: songOf(num) });
+  const playingNum = () => { const s = player.current(), p = s && POSTS.find((q) => q.song === s.id); return p ? p.num : null; };   // 別件作品的歌 → null
+  function stopSong() { player.stop(); }
+  function play(num) { player.play(songAt(num)); if (!open) setOpen(true); }
   const cur = () => POSTS[Math.max(1, S.stage) - 1];
-  function updateMic() { const n = songOf(cur().num); mic.title = n; mic.setAttribute('aria-label', '播放 ' + n); }
-  mic.onclick = () => (playing === cur().num ? stopSong() : play(cur().num));
+  function updateMic() { const n = songOf(cur().num); mic.title = n; mic.setAttribute('aria-label', '播放 ' + n); mic.setAttribute('aria-pressed', String(playingNum() === cur().num)); }
+  const offSong = player.onChange(updateMic);
+  mic.onclick = () => (playingNum() === cur().num ? stopSong() : play(cur().num));
   // 切到某一段時，文字面板跳到那一段的曲名
   let lastJump = 0;
   function jumpToSong(instant) {
@@ -199,7 +190,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     root.querySelectorAll('[data-stage]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.stage === n)));
     if (flyCam) flyTo(n, instant);
     highlight(); updateMic(); jumpToSong(instant);
-    if (playing && playing !== cur().num) play(cur().num);
+    const pn = playingNum(); if (pn && pn !== cur().num) play(cur().num);   // 正在播日晷的歌時，切段落跟著換歌
   }
   root.querySelectorAll('[data-stage]').forEach((b) => (b.onclick = () => setStage(+b.dataset.stage)));
   q('.b-all').onclick = () => flyTo('all');
@@ -252,6 +243,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     resize() { layoutOffset(); offC = offT; applyView(); },
     setStage,
     destroy() {
+      undock(); offSong();
       removeEventListener('keydown', onKey, true);
       controls.removeEventListener('start', stopFly);
       if (audio) { audio.ctx.close().catch(() => {}); audio = null; }

@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { SERIES, MISC, WORKS, SECTIONS, HIDE } from './config.js?v=__BUILD__';
 import { sunDir, declination } from './sun.js?v=__BUILD__';
+import * as player from './player.js?v=__BUILD__';
 
 const $ = (id) => document.getElementById(id);
 const msg = $('msg');
@@ -457,6 +458,7 @@ function showCard(kind, data, island) {
     if (data.postObjs && data.postObjs.length) card.append(h('div', { className: 'tag', textContent: '對應的文字', style: 'margin-top:10px' }), ul);
   }
   card.hidden = false;
+  if (innerWidth <= 600) player.collapse();   // 手機上卡片和播放器在同一個位置
 }
 function closeCard() { card.hidden = true; setSelected(null); }
 
@@ -504,6 +506,8 @@ $('home').onclick = () => { flyRaw(homePos(), HOME.target.clone()); closeCard();
 let mode = 'roam', current = null, saved = null;
 // 作品可以在進入後暫時接管世界的時間（例如日晷的朝：凌晨 → 日出）；null＝照世界自己的時間
 let timeOverride = null;
+// 配樂：作品裡開始播的歌，回到世界繼續播；控制列多一顆音符按鈕（有歌在播時才出現）
+player.mountButton(document.querySelector('.bar'));
 const worldUI = ['.plate', '.bar', '#card', '#dir', '#labels'].map((s) => document.querySelector(s));
 function enterWork(w) {
   if (!w.inst || mode === 'work') return;
