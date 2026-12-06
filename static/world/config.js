@@ -40,8 +40,8 @@ export const HIDE = [
 // 散篇島的位置
 // 島的形狀（選填，系列的島也可以寫）：size 整體放大、stretch 沿 axis 方向（度）拉長的倍數
 //   散篇島拉長，讓柵欄的路從頭穿到尾，路邊還放得下盆栽的大樓
-// grass: true（選填）：島上的草地換成會隨風擺的粒子草，有幾片泛黃枯掉
-export const MISC = { id: 'misc', name: '散篇', pos: [0, 100], size: 1.15, stretch: 1.6, axis: 20, grass: true };
+// grass（選填）：島上長會隨風擺的草，有幾片泛黃枯掉。寫 true＝每平方單位 28 根；寫數字＝每平方單位幾根（越多越密，也越吃效能；手機自動減半）
+export const MISC = { id: 'misc', name: '散篇', pos: [0, 100], size: 1.15, stretch: 1.6, axis: 20, grass: 84 };
 
 // 3D 作品：
 //   id      作品資料夾名稱（works/<id>/）

@@ -286,65 +286,83 @@ function buildIsland(i) {
   scene.add(g);
 }
 
-// ── 粒子草地（config 的島寫 grass: true）──────────────────────
-// 一根草＝一串點，底部深綠、往上變亮；有幾片區域泛黃枯掉；遠一點的草微微泛白，做出朦朧感。
+// ── 草地（config 的島寫 grass: true，或寫數字＝每平方單位幾根）──────────────
+// 一根草＝一片細長的三角形（7 個頂點、5 個三角形），所有草合成一次繪製（InstancedBufferGeometry）。
+// 以前一根草是一串 7–16 個點，每個點都是一小塊要挖圓的方形；換成一片三角形，同樣的效能可以長好幾倍的草。
+// 草片永遠側身面向鏡頭（不會轉到側面變成一條線），太遠時至少留約 1 像素寬，不會閃。
+// 底部深綠、往上變亮；有幾片區域泛黃枯掉；遠一點的草微微泛白，做出朦朧感。
 // 路（clear 帶）和石碑旁邊不長；草跟著世界的時間變亮變暗，隨風擺。
 const grassU = { uTime: U.uTime, uDay: U.uDay, uDusk: U.uDusk, uScale: { value: 800 } };
 const grassMats = [];
 function grassField(i, strip, stones) {
   const r = rng(hash(i.id + ':grass'));
-  const P = [], C = [], H = [], S = [], F = [];
   const ax = (i.axis * Math.PI) / 180, ca = Math.cos(ax), sa = Math.sin(ax);
   const sphi = strip ? -((strip.angle || 0) * Math.PI) / 180 : 0, sClear = strip ? strip.clear + 0.6 : 0;
   // 手機（觸控、螢幕窄）只長一半的草
   const phone = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
-  const R0 = i.R * 0.72, area = Math.PI * R0 * R0 * i.stretch, N = Math.floor(area * 28 * (phone ? 0.5 : 1));
+  const dens = typeof i.grass === 'number' ? i.grass : 28;
+  const R0 = i.R * 0.72, area = Math.PI * R0 * R0 * i.stretch, N = Math.floor(area * dens * (phone ? 0.5 : 1));
   const nz = (x, z) => { const s = Math.sin(x * 0.11 + 3.1) * Math.cos(z * 0.13 - 1.7) + 0.6 * Math.sin(x * 0.27 + z * 0.21 + 5) + 0.35 * Math.sin(x * 0.6 - z * 0.5); return s * 0.5 + 0.5; };
-  const dark = [0.07, 0.17, 0.05], green = [0.24, 0.42, 0.13], light = [0.55, 0.7, 0.3], straw = [0.72, 0.6, 0.28], rust = [0.55, 0.38, 0.16];
-  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const A = [], B = [];
   for (let k = 0; k < N; k++) {
     const rr = Math.sqrt(r()) * R0, a = r() * Math.PI * 2, u = Math.cos(a) * rr * i.stretch, v = Math.sin(a) * rr;
     const x = u * ca + v * sa, z = -u * sa + v * ca;                                 // 島的長軸座標 → 島的座標
     if (strip && Math.abs(-Math.sin(sphi) * x + Math.cos(sphi) * z) < sClear + (r() - 0.5) * 0.8) continue;
     if (stones.some(([sx, sz]) => (sx - x) ** 2 + (sz - z) ** 2 < 0.55)) continue;
     const dry = Math.max(0, nz(x + i.pos[0], z + i.pos[1]) - 0.62) * 3.2 + (r() < 0.07 ? 0.5 : 0);   // 枯黃的區域，和零星幾根
-    const h = 0.17 + r() * 0.25 * (1 - Math.min(0.5, dry * 0.4)), lean = r() * Math.PI * 2, lx = Math.cos(lean) * h * 0.35, lz = Math.sin(lean) * h * 0.35;
-    const n = Math.max(5, Math.round(h / 0.026)), ph = r() * 6.283, tone = 0.85 + r() * 0.3;
-    for (let q = 0; q < n; q++) {
-      const t = q / (n - 1);
-      P.push(x + lx * t * t, ISLAND_TOP + t * h, z + lz * t * t);
-      let c = mix(dark, mix(green, light, t), Math.min(1, t * 1.3));
-      if (dry > 0) c = mix(c, mix(straw, rust, r() * 0.4 + (1 - t) * 0.3), Math.min(1, dry) * (0.35 + 0.65 * t));
-      C.push(c[0] * tone, c[1] * tone, c[2] * tone); H.push(t); S.push(0.045 * (1 - t * 0.5)); F.push(ph);
-    }
+    const h = 0.17 + r() * 0.25 * (1 - Math.min(0.5, dry * 0.4));
+    A.push(x, z, h, r() * Math.PI * 2);                    // 位置、高度、傾倒方向
+    B.push(r() * 6.283, 0.85 + r() * 0.3, dry, r() * 0.4); // 擺動相位、明暗、枯黃、鏽色
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('aCol', new THREE.Float32BufferAttribute(C, 3));
-  geo.setAttribute('aH', new THREE.Float32BufferAttribute(H, 1)); geo.setAttribute('aSize', new THREE.Float32BufferAttribute(S, 1)); geo.setAttribute('aPh', new THREE.Float32BufferAttribute(F, 1));
-  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, ISLAND_TOP, 0), R0 * i.stretch + 2);
+  // 一片草：t＝0、⅓、⅔ 各一對左右頂點，尖端一個
+  const blade = new THREE.InstancedBufferGeometry();
+  const T = [0, 0, 1 / 3, 1 / 3, 2 / 3, 2 / 3, 1], S = [-1, 1, -1, 1, -1, 1, 0];
+  blade.setAttribute('position', new THREE.Float32BufferAttribute(new Array(21).fill(0), 3));
+  blade.setAttribute('aT', new THREE.Float32BufferAttribute(T, 1));
+  blade.setAttribute('aS', new THREE.Float32BufferAttribute(S, 1));
+  blade.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6]);
+  blade.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(A), 4));
+  blade.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array(B), 4));
+  const total = A.length / 4;
+  blade.instanceCount = total;
+  blade.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, ISLAND_TOP, 0), R0 * i.stretch + 2);
   const mat = new THREE.ShaderMaterial({
     uniforms: grassU,
-    vertexShader: `attribute vec3 aCol;attribute float aH,aSize,aPh;uniform float uTime,uDay,uDusk,uScale;varying vec3 vC;
-      void main(){vec3 p=position;vec4 wp=modelMatrix*vec4(p,1.);
-        float w=aH*aH*(.065+.04*sin(uTime*.35+wp.x*.03));
-        float s=sin(uTime*1.5+wp.x*.22+wp.z*.17)+.45*sin(uTime*3.3+aPh);
+    side: THREE.DoubleSide,
+    vertexShader: `attribute float aT,aS;attribute vec4 iA,iB;uniform float uTime,uDay,uDusk,uScale;varying vec3 vC;varying float vS;
+      void main(){float t=aT,h=iA.z;
+        vec3 p=vec3(iA.x+cos(iA.w)*h*.35*t*t,${ISLAND_TOP.toFixed(2)}+t*h,iA.y+sin(iA.w)*h*.35*t*t);
+        vec4 wp=modelMatrix*vec4(p,1.);
+        float w=t*t*(.065+.04*sin(uTime*.35+wp.x*.03));
+        float s=sin(uTime*1.5+wp.x*.22+wp.z*.17)+.45*sin(uTime*3.3+iB.x);
         p.x+=s*w*.8;p.z+=s*w*.45;
-        vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(aSize*uScale/-mv.z,1.,40.);
+        // 側身面向鏡頭；寬度往尖端收窄，太遠時至少約 1 像素
+        vec3 toC=cameraPosition-wp.xyz;float dist=length(toC);
+        vec2 sd=normalize(vec2(-toC.z,toC.x)+1e-5);
+        float wd=max(.05*(1.-t*.9),1.3*dist/uScale*(1.-t*.6));
+        p.xz+=sd*aS*wd*.5;
+        vec4 mv=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*mv;
+        vec3 dark=vec3(.07,.17,.05),green=vec3(.24,.42,.13),light=vec3(.55,.7,.3),straw=vec3(.72,.6,.28),rust=vec3(.55,.38,.16);
+        vec3 c=mix(dark,mix(green,light,t),min(1.,t*1.3));
+        float dry=iB.z;
+        if(dry>0.)c=mix(c,mix(straw,rust,iB.w+(1.-t)*.3),min(1.,dry)*(.35+.65*t));
+        c*=iB.y;
         vec3 L=mix(vec3(.13,.16,.28),vec3(1.,.97,.9),uDay)+vec3(.35,.16,.02)*uDusk;
-        vC=aCol*L+vec3(.28,.26,.12)*aH*aH*uDay*.45+vec3(.3,.14,.02)*aH*uDusk*.35;
-        vC=mix(vC,mix(vec3(.2,.24,.36),vec3(.78,.8,.72),uDay),.28*smoothstep(4.,70.,-mv.z)*(.5+.5*aH));}`,
-    fragmentShader: `varying vec3 vC;void main(){float d=length(gl_PointCoord-.5);if(d>.5)discard;gl_FragColor=vec4(vC*(1.-d*.5),1.);}`,
+        vC=c*L+vec3(.28,.26,.12)*t*t*uDay*.45+vec3(.3,.14,.02)*t*uDusk*.35;
+        vC=mix(vC,mix(vec3(.2,.24,.36),vec3(.78,.8,.72),uDay),.28*smoothstep(4.,70.,-mv.z)*(.5+.5*t));
+        vS=aS;}`,
+    fragmentShader: `varying vec3 vC;varying float vS;void main(){gl_FragColor=vec4(vC*(1.-.22*abs(vS)),1.);}`,
   });
-  const grass = new THREE.Points(geo, mat);
+  const grass = new THREE.Mesh(blade, mat);
+  grass.raycast = () => {};   // 草不參與點選
   grassMats.push(mat);
   const grp = new THREE.Group(); grp.add(grass);
-  // 遠近：草的順序本來就是隨機的，所以畫前面一部分就是均勻地變稀
-  const total = P.length / 3;
+  // 遠近：草的順序本來就是隨機的，所以只畫前面一部分就是均勻地變稀
   live.push({
     __sphere: new THREE.Sphere(new THREE.Vector3(i.pos[0], ISLAND_TOP, i.pos[1]), R0 * i.stretch + 2),
     update(dt, ctx) {
       const f = ctx.dist < 70 ? 1 : ctx.dist < 160 ? 0.5 : ctx.dist < 320 ? 0.25 : 0.12;
-      geo.setDrawRange(0, Math.floor(total * f) - (Math.floor(total * f) % 64));
+      blade.instanceCount = Math.floor(total * f);
     },
   });
   return grp;
