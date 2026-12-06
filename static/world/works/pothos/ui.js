@@ -35,13 +35,12 @@ const CSS = `
 @media(prefers-reduced-motion:reduce){.po .po-mic.hint{animation:none}}
 .po .po-pcard{margin:16px 16px 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
 .po .po-pcard[hidden]{display:none}
-/* 收起：文字面板最上方的「›」 */
-.po .po-head{flex:none;display:flex;justify-content:flex-end;padding:6px 6px 0}
-.po .po-close{width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mute);display:grid;place-items:center}
-.po .po-close:hover{color:var(--ink);background:rgba(255,255,255,.06)}
-.po .po-pcard{margin-top:2px}
-.po .po-pcard{padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
-.po .po-inner{padding-top:4px}
+/* 打開／收起：「文字」分頁上方的箭頭，收起時 ‹（打開）、打開時 ›（收起） */
+.po .po-chev{position:absolute;left:-44px;top:calc(50% - 112px);width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);color:var(--mute)}
+.po .po-chev:hover{color:var(--ink)}
+.po .po-chev svg{transition:transform .35s ease}
+.po .po-chev[aria-expanded=true] svg{transform:rotate(180deg)}
+.po .po-pcard{flex:none;padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
 .po .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
 .po .song svg{width:14px;height:14px;flex:none}
 @media(max-width:600px){.po .po-plate p{display:none}.po .po-bar{gap:6px;padding:6px}.po button,.po .rng{padding:0 10px;font-size:14px}.po input[type=range]{width:64px}}
@@ -72,7 +71,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   root.className = 'po';
   root.innerHTML = `
 <div class="po-plate"><h1>${TITLE}</h1><p>${NUM} · writing<br>拖曳旋轉，滾輪或雙指縮放。</p>${host === 'world' ? '<button class="po-back" type="button">← 回到世界</button>' : '<a class="po-back" href="../../#pothos">← 回到世界</a>'}</div>
-<aside class="po-story" aria-label="原文"><button class="po-tab" aria-expanded="false">文字</button><button class="po-mic" aria-pressed="false" aria-label="播放配樂"></button><div class="po-head"><button class="po-close" type="button" aria-label="收起文字" title="收起"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="po-pcard" hidden></div><div class="po-inner"><div class="po-tag">${NUM} · writing</div><h2>${TITLE}</h2><button class="song" type="button"></button><div class="po-body"></div></div></aside>
+<aside class="po-story" aria-label="原文"><button class="po-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="po-tab" aria-expanded="false">文字</button><button class="po-mic" aria-pressed="false" aria-label="播放配樂"></button><div class="po-pcard" hidden></div><div class="po-inner"><div class="po-tag">${NUM} · writing</div><h2>${TITLE}</h2><button class="song" type="button"></button><div class="po-body"></div></div></aside>
 <div class="po-bar" role="toolbar" aria-label="場景控制">
 <label class="rng">風<input class="b-wind" type="range" min="0" max="2" step="0.05" value="${core.U.uWind.value}" aria-label="風力"></label><button class="b-view">看整棟</button><button class="b-spin" aria-pressed="false">自動環繞</button><button class="b-seed">重新生成</button>
 </div>`;
@@ -114,10 +113,10 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     if (P < 0.5) { camera.clearViewOffset(); camera.aspect = W / Hh; } else { camera.aspect = (W + P) / Hh; camera.setViewOffset(W + P, Hh, P, 0, W, Hh); }
     camera.updateProjectionMatrix();
   }
-  function setOpen(o) { open = o; q('.po-close').inert = !o; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
+  function setOpen(o) { open = o; const ch = q('.po-chev'); ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開'; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open);
-  // 收起：上方的「›」、Esc（面板開著時先收面板，再按一次才離開作品）、手機往右滑
-  q('.po-close').onclick = () => { setOpen(false); tab.focus(); };
+  // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；手機往右滑收起
+  q('.po-chev').onclick = () => setOpen(!open);
   function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
   addEventListener('keydown', onKey, true);
   let swX = 0, swY = 0, swN = 0;

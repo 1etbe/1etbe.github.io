@@ -43,13 +43,12 @@ const CSS = `
 @media(prefers-reduced-motion:reduce){.ty .ty-mic.hint{animation:none}}
 .ty .ty-pcard{margin:16px 16px 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
 .ty .ty-pcard[hidden]{display:none}
-/* 收起：文字面板最上方的「›」 */
-.ty .ty-head{flex:none;display:flex;justify-content:flex-end;padding:6px 6px 0}
-.ty .ty-close{width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mute);display:grid;place-items:center}
-.ty .ty-close:hover{color:var(--ink);background:rgba(255,255,255,.06)}
-.ty .ty-pcard{margin-top:2px}
-.ty .ty-pcard{padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
-.ty .ty-inner{padding-top:4px}
+/* 打開／收起：「文字」分頁上方的箭頭，收起時 ‹（打開）、打開時 ›（收起） */
+.ty .ty-chev{position:absolute;left:-44px;top:calc(50% - 127px);width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);color:var(--mute)}
+.ty .ty-chev:hover{color:var(--ink)}
+.ty .ty-chev svg{transition:transform .35s ease}
+.ty .ty-chev[aria-expanded=true] svg{transform:rotate(180deg)}
+.ty .ty-pcard{flex:none;padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
 @media(max-width:600px){.ty .ty-plate p{display:none}.ty .ty-bar{gap:6px;padding:6px}.ty button,.ty .ty-rng{padding:0 10px;font-size:14px}.ty input[type=range]{width:90px}}
 @media(prefers-reduced-motion:reduce){.ty .ty-story,.ty .ty-inner{transition:none}.ty .ty-tab.ping .n{animation:none}}
 `;
@@ -70,7 +69,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   root.className = 'ty';
   root.innerHTML = `
 <div class="ty-plate"><h1>颱風誕生</h1><p>Let the wind cut those wings.<br>藝術化示意，不是氣象模擬。</p><span class="ty-lv"></span>${host === 'world' ? '<button class="ty-back" type="button">← 回到世界</button>' : '<a class="ty-back" href="../../#typhoon">← 回到世界</a>'}</div>
-<aside class="ty-story" aria-label="五個階段的文字"><button class="ty-tab" aria-expanded="false"><span>文字</span><span class="n">1/5</span></button><div class="ty-head"><button class="ty-close" type="button" aria-label="收起文字" title="收起"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="ty-pcard" hidden></div><div class="ty-inner" aria-live="polite"><div class="ty-tag"></div><h2></h2><div class="ty-body"></div></div></aside>
+<aside class="ty-story" aria-label="五個階段的文字"><button class="ty-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="ty-tab" aria-expanded="false"><span>文字</span><span class="n">1/5</span></button><div class="ty-pcard" hidden></div><div class="ty-inner" aria-live="polite"><div class="ty-tag"></div><h2></h2><div class="ty-body"></div></div></aside>
 <div class="ty-bar" role="toolbar" aria-label="颱風控制">
 <label class="ty-rng">強度<input type="range" min="0" max="100" step="0.1" aria-label="颱風強度 0 到 100%"></label>
 <button class="b-birth">誕生</button><button class="b-cont" aria-pressed="false">繼續</button><button class="b-top" aria-pressed="false">俯視</button><button class="b-spin" aria-pressed="true">自動環繞</button><button class="b-lite" aria-pressed="false">輕量模式</button>
@@ -131,10 +130,10 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
     if (P < 0.5) { camera.clearViewOffset(); camera.aspect = W / H; } else { camera.aspect = (W + P) / H; camera.setViewOffset(W + P, H, P, 0, W, H); }
     camera.updateProjectionMatrix();
   }
-  function setOpen(o) { open = o; q('.ty-close').inert = !o; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
+  function setOpen(o) { open = o; const ch = q('.ty-chev'); ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開'; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open);
-  // 收起：上方的「›」、Esc（面板開著時先收面板，再按一次才離開作品）、手機往右滑
-  q('.ty-close').onclick = () => { setOpen(false); tab.focus(); };
+  // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；手機往右滑收起
+  q('.ty-chev').onclick = () => setOpen(!open);
   function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
   addEventListener('keydown', onKey, true);
   let swX = 0, swY = 0, swN = 0;
