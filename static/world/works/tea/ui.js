@@ -1,7 +1,7 @@
 // 紅茶茶包 & 柚香 · 介面（標題、控制列、原文面板、配樂、段落鏡頭、小船）
 //   const ui = mountUI({ core, THREE, camera, controls, host: 'page' | 'world', onExit });
 //   每幀 ui.update(dt)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
-import { VIEWS, ORDER, STANZA_VIEW } from './core.js?v=__BUILD__';
+import { VIEWS, ORDER } from './core.js?v=__BUILD__';
 import * as player from '../../player.js?v=__BUILD__';
 import { isSheet, sheetHeights, sheetGrip, shareButton } from '../../panel-kit.js?v=__BUILD__';
 
@@ -32,10 +32,7 @@ const CSS = `
 .te .te-inner{flex:1;min-height:0;overflow:auto;padding:22px 22px 26px}
 .te .te-tag{color:var(--acc);font-size:13px}
 .te h2{font:600 20px/1.3 "Noto Serif TC",serif;margin:4px 0 14px}
-.te .st{margin:0 0 18px;white-space:pre-line;font:16px/1.9 "Noto Serif TC",serif;color:var(--mute);opacity:.5;border-left:2px solid transparent;padding-left:12px;transition:opacity .6s,color .6s,border-color .6s;cursor:pointer}
-.te .st.on,.te .all .st{opacity:1;color:var(--ink)}
-.te .st.on{border-left-color:var(--acc)}
-.te .st:hover{opacity:.85}
+.te .st{margin:0 0 18px;white-space:pre-line;font:16px/1.9 "Noto Serif TC",serif;color:var(--ink)}
 .te a.orig{display:inline-block;margin:4px 0 0;color:var(--acc);font-size:13px}
 .te .te-tab{position:absolute;left:-44px;top:50%;transform:translateY(-50%);width:44px;min-height:120px;padding:14px 0;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);writing-mode:vertical-rl;letter-spacing:.25em;display:flex;align-items:center;justify-content:center}
 .te .te-tab[aria-expanded=true]{color:var(--acc)}
@@ -67,7 +64,7 @@ const CSS = `
 .te .te-bar{bottom:calc(max(12px,2.5vh) + var(--ph,0px));transition:opacity .25s ease,transform .3s ease,visibility 0s}
 .te.te-nobar .te-bar{opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,24px);transition:opacity .2s ease,transform .3s ease,visibility 0s linear .3s}
 }
-@media(prefers-reduced-motion:reduce){.te .te-story,.te .te-bar,.te .te-chev svg,.te .st{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.te .te-story,.te .te-bar,.te .te-chev svg{transition:none!important}}
 `;
 
 // 原文照搬（0005），不可改寫
@@ -106,7 +103,8 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   songBtn.innerHTML = NOTE; songBtn.append(`《${SONG.name}》`);
 
   // 原文：點一段，鏡頭就到那一段的畫面
-  const stEls = STANZAS.map((t, i) => { const p = document.createElement('p'); p.className = 'st'; p.textContent = t; p.tabIndex = 0; p.onclick = () => { go(ORDER[STANZA_VIEW[i]]); }; p.onkeydown = (e) => { if (e.key === 'Enter') { go(ORDER[STANZA_VIEW[i]]); } }; return p; });
+  // 原文整篇照常顯示，讀者自己捲著讀（網站主人 2026-12 定：不跟著鏡頭分段亮起）
+  const stEls = STANZAS.map((t) => { const p = document.createElement('p'); p.className = 'st'; p.textContent = t; return p; });
   body.append(...stEls);
   const orig = document.createElement('a'); orig.className = 'orig'; orig.textContent = `閱讀原文 ${NUM} →`; orig.hidden = true; body.append(orig);
   if (!origLoaded) origLoaded = fetch('/writing/index.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) for (const p of j.pages) if (String(p.number).slice(0, 4) === NUM) origUrl = p.url; }).catch(() => {});
@@ -153,8 +151,6 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
   story.addEventListener('touchend', (e) => { const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY; if (open && !vert && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false); }, { passive: true });
   // 讀者自己捲過之後 8 秒內不自動捲
-  let userScroll = -1e9; const markUser = () => { userScroll = performance.now(); };
-  for (const ev of ['wheel', 'touchmove', 'keydown']) inner.addEventListener(ev, markUser, { passive: true });
 
   // ── 鏡頭：段落 ──
   const near0 = camera.near, far0 = camera.far, s = core.scale;
@@ -165,10 +161,6 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   function mark() {
     const i = ORDER.indexOf(view);
     lbl.textContent = i < 0 ? `— / ${ORDER.length}` : `${i + 1} / ${ORDER.length} ${VIEWS[view].name}`;
-    body.classList.toggle('all', i < 0);
-    stEls.forEach((el, k) => el.classList.toggle('on', STANZA_VIEW[k] === i));
-    const first = STANZA_VIEW.indexOf(i);
-    if (first >= 0 && open && performance.now() - userScroll > 8000) stEls[first].scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
     q('.b-room').setAttribute('aria-pressed', String(view === 'room'));
   }
   function target(name) {
