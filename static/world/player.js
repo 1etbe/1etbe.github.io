@@ -32,6 +32,7 @@ const CSS = `
 .wp-btn[hidden]{display:none!important}
 .wp-btn[aria-pressed=false]{color:var(--acc)}
 body.bg .wp,body.bg .wp-btn{display:none!important}
+@media(max-width:759px){.wp.dock{display:grid;grid-template-columns:148px 1fr;grid-template-areas:"v r" "v a";column-gap:10px;align-items:start;padding:8px}.wp.dock iframe{grid-area:v;min-height:0;width:148px}.wp.dock .wp-row{grid-area:r;flex-direction:column;align-items:flex-start;margin:0}.wp.dock .wp-row span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.wp.dock .wp-alt{grid-area:a;margin:4px 0 0}}
 @media(max-width:600px){.wp.float{right:10px;left:10px;width:auto;bottom:calc(max(12px,2.5vh) + 64px)}}
 @media(prefers-reduced-motion:reduce){.wp.float{transition:none}}
 `;
@@ -108,7 +109,7 @@ function place() {
     slot.style.height = el.offsetHeight + 'px';
     const r = slot.getBoundingClientRect();
     el.style.left = r.left + 'px'; el.style.top = r.top + 'px'; el.style.width = r.width + 'px';
-    el.inert = r.left >= innerWidth - 1;      // 面板收起時（在畫面外）不能被 Tab 到
+    el.inert = r.left >= innerWidth - 1 || r.top >= innerHeight - 1;      // 面板收起時（在畫面外）不能被 Tab 到
     raf = requestAnimationFrame(tick);
   };
   tick();

@@ -3,6 +3,7 @@
 //   每幀 ui.update(dt, info)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 import { AIM, fit } from './core.js?v=__BUILD__';
 import * as player from '../../player.js?v=__BUILD__';
+import { isSheet, sheetHeights, sheetGrip, shareButton } from '../../panel-kit.js?v=__BUILD__';
 import { createSound } from './sound.js?v=__BUILD__';
 
 const CSS = `
@@ -47,6 +48,26 @@ const CSS = `
 .fe .song svg{width:14px;height:14px}
 @media(max-width:600px){.fe .fe-plate p{display:none}.fe .fe-bar{gap:6px;padding:6px}.fe button{padding:0 10px;font-size:14px}}
 @media(prefers-reduced-motion:reduce){.fe .fe-story,.fe .st{transition:none}}
+/* 分享（標題卡裡、「回到世界」旁邊） */
+.fe .fe-share{display:inline-flex;align-items:center;min-height:36px;margin:6px 0 0 16px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;cursor:pointer}
+.fe .fe-share:hover{color:var(--ink)}
+/* 窄螢幕（<760px）：文字面板改成從下面拉上來的半版，可以邊看作品邊讀；把手往上滑拉滿、往下滑收起 */
+.fe .fe-grip{display:none;flex:none;height:24px;touch-action:none;cursor:grab}
+.fe .fe-grip::before{content:'';display:block;width:40px;height:4px;margin:10px auto;border-radius:2px;background:rgba(255,255,255,.32)}
+@media(max-width:759px){
+.fe .fe-story{top:auto;left:0;right:0;width:auto;height:var(--sh,42vh);border-radius:16px 16px 0 0;transform:translateY(calc(100% + 2px));transition:transform .35s ease,height .3s ease}
+.fe .fe-story.open{transform:none}
+.fe .fe-story.full{height:var(--shf,88vh)}
+.fe .fe-grip{display:block}
+.fe .fe-tab,.fe .fe-mic,.fe .fe-chev{left:auto;top:-44px;height:44px;min-height:44px;transform:none;border:1px solid rgba(255,255,255,.14);border-bottom:0;border-radius:12px 12px 0 0}
+.fe .fe-tab{right:64px;width:88px;padding:0;writing-mode:horizontal-tb;letter-spacing:.15em}
+.fe .fe-mic{right:10px;width:48px}
+.fe .fe-chev{right:158px}
+.fe .fe-chev svg{transform:rotate(90deg)}
+.fe .fe-chev[aria-expanded=true] svg{transform:rotate(-90deg)}
+.fe .fe-bar{bottom:calc(max(12px,2.5vh) + var(--ph,0px));transition:bottom .35s ease}
+}
+@media(prefers-reduced-motion:reduce){.fe .fe-story,.fe .fe-bar,.fe .fe-chev svg{transition:none!important}}
 `;
 
 // 原文照搬（0004），不可改寫
@@ -70,8 +91,8 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   const root = document.createElement('div');
   root.className = 'fe';
   root.innerHTML = `
-<div class="fe-plate"><h1>路邊的交叉鐵柵欄</h1><p>${NUM} · writing<br>柵欄長好之後，按住一條鐵線慢慢滑過去。</p><span class="fe-lv" aria-live="polite"></span>${host === 'world' ? '<button class="fe-back" type="button">← 回到世界</button>' : '<a class="fe-back" href="../../#fence">← 回到世界</a>'}</div>
-<aside class="fe-story" aria-label="原文"><button class="fe-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="fe-tab" aria-expanded="false">文字</button><button class="fe-mic" aria-pressed="false" title="${SONG.name}" aria-label="播放 ${SONG.name}">${NOTE}</button><div class="fe-pcard" hidden></div><div class="fe-inner"><div class="fe-tag">${NUM} · writing</div><h2>路邊的交叉鐵柵欄</h2><button class="song" type="button">${NOTE}《 ${SONG.name} 》</button><div class="fe-body"></div></div></aside>
+<div class="fe-plate"><h1>路邊的交叉鐵柵欄</h1><p>${NUM} · writing<br>柵欄長好之後，按住一條鐵線慢慢滑過去。</p><span class="fe-lv" aria-live="polite"></span>${host === 'world' ? '<button class="fe-back" type="button">← 回到世界</button>' : '<a class="fe-back" href="../../#fence">← 回到世界</a>'}<button class="fe-share" type="button">分享</button></div>
+<aside class="fe-story" aria-label="原文"><button class="fe-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="fe-tab" aria-expanded="false">文字</button><button class="fe-mic" aria-pressed="false" title="${SONG.name}" aria-label="播放 ${SONG.name}">${NOTE}</button><div class="fe-grip" aria-hidden="true"></div><div class="fe-pcard" hidden></div><div class="fe-inner"><div class="fe-tag">${NUM} · writing</div><h2>路邊的交叉鐵柵欄</h2><button class="song" type="button">${NOTE}《 ${SONG.name} 》</button><div class="fe-body"></div></div></aside>
 <div class="fe-bar" role="toolbar" aria-label="柵欄控制">
 <button class="b-grow">重新生長</button><button class="b-fast" aria-pressed="false">快轉</button><button class="b-snd" aria-pressed="true">聲音</button><button class="b-top" aria-pressed="false">正面</button><button class="b-spin" aria-pressed="false">自動環繞</button>
 </div>`;
@@ -110,28 +131,47 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
 
   // ── 文字面板（打開時把畫面中心往左挪）──
   let open = false, offT = 0, offC = 0, cur = -1;
-  function layoutOffset() { const P = open && innerWidth >= 760 ? story.offsetWidth : 0; offT = P; root.style.setProperty('--pw', P + 'px'); }
+  let vert = false, full = false;
+  function setFull(f) { full = f; story.classList.toggle('full', f); }
+  function layoutOffset() {
+    vert = isSheet();
+    if (!vert || !open) setFull(false);
+    const H = sheetHeights(q('.fe-plate').getBoundingClientRect().bottom);
+    root.style.setProperty('--sh', H.half + 'px'); root.style.setProperty('--shf', H.full + 'px');
+    const ph = vert ? (open ? H.half : 0) + 44 : 0;          // 半版：控制列讓出面板（＋上面那排分頁）的高度
+    root.style.setProperty('--ph', ph + 'px');
+    offT = vert ? (open ? ph + q('.fe-bar').offsetHeight + 12 : 0) : (open && innerWidth >= 760 ? story.offsetWidth : 0);
+    root.style.setProperty('--pw', (vert ? 0 : offT) + 'px');
+  }
   function applyView() {
-    const W = innerWidth, Hh = innerHeight, P = offC;
-    if (P < 0.5) { camera.clearViewOffset(); camera.aspect = W / Hh; } else { camera.aspect = (W + P) / Hh; camera.setViewOffset(W + P, Hh, P, 0, W, Hh); }
+    const W = innerWidth, H = innerHeight, P = offC;
+    if (P < 0.5) { camera.clearViewOffset(); camera.aspect = W / H; }
+    else if (vert) { camera.aspect = W / (H + P); camera.setViewOffset(W, H + P, 0, P, W, H); }   // 半版面板：畫面中心往上挪
+    else { camera.aspect = (W + P) / H; camera.setViewOffset(W + P, H, P, 0, W, H); }
     camera.updateProjectionMatrix();
   }
   function setOpen(o) { open = o; const ch = q('.fe-chev'); ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開'; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open);
-  // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；手機往右滑收起
+  // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；側邊面板往右滑收起；半版面板用把手
   q('.fe-chev').onclick = () => setOpen(!open);
+  sheetGrip(q('.fe-grip'), { isOpen: () => open, isFull: () => full, setFull, close: () => setOpen(false) });
+  shareButton(q('.fe-share'), { id: 'fence', title: q('.fe-plate h1').textContent });
   function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
   addEventListener('keydown', onKey, true);
   let swX = 0, swY = 0, swN = 0;
   story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
   story.addEventListener('touchend', (e) => {
     const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY;
-    if (open && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false);
+    if (open && !vert && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false);
   }, { passive: true });
+  // 讀者自己捲動過（滾輪、手指、鍵盤）就先不自動捲，8 秒後再恢復
+  let userScroll = -1e9;
+  const markUser = () => { userScroll = performance.now(); };
+  ['wheel', 'touchmove', 'keydown'].forEach((ev) => inner.addEventListener(ev, markUser, { passive: true }));
   function showStanza(i) {
     if (i === cur) return; cur = i;
     stEls.forEach((e, k) => e.classList.toggle('on', k === i));
-    if (open) stEls[i].scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    if (open && performance.now() - userScroll > 8000) stEls[i].scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
   }
 
   // ── 控制列 ──

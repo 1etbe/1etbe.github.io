@@ -3,6 +3,7 @@
 //   每幀 ui.update(dt)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 import { VIEWS } from './core.js?v=__BUILD__';
 import * as player from '../../player.js?v=__BUILD__';
+import { isSheet, sheetHeights, sheetGrip, shareButton } from '../../panel-kit.js?v=__BUILD__';
 
 const CSS = `
 .po{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
@@ -45,6 +46,26 @@ const CSS = `
 .po .song svg{width:14px;height:14px;flex:none}
 @media(max-width:600px){.po .po-plate p{display:none}.po .po-bar{gap:6px;padding:6px}.po button,.po .rng{padding:0 10px;font-size:14px}.po input[type=range]{width:64px}}
 @media(prefers-reduced-motion:reduce){.po .po-story{transition:none}}
+/* 分享（標題卡裡、「回到世界」旁邊） */
+.po .po-share{display:inline-flex;align-items:center;min-height:36px;margin:6px 0 0 16px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;cursor:pointer}
+.po .po-share:hover{color:var(--ink)}
+/* 窄螢幕（<760px）：文字面板改成從下面拉上來的半版，可以邊看作品邊讀；把手往上滑拉滿、往下滑收起 */
+.po .po-grip{display:none;flex:none;height:24px;touch-action:none;cursor:grab}
+.po .po-grip::before{content:'';display:block;width:40px;height:4px;margin:10px auto;border-radius:2px;background:rgba(255,255,255,.32)}
+@media(max-width:759px){
+.po .po-story{top:auto;left:0;right:0;width:auto;height:var(--sh,42vh);border-radius:16px 16px 0 0;transform:translateY(calc(100% + 2px));transition:transform .35s ease,height .3s ease}
+.po .po-story.open{transform:none}
+.po .po-story.full{height:var(--shf,88vh)}
+.po .po-grip{display:block}
+.po .po-tab,.po .po-mic,.po .po-chev{left:auto;top:-44px;height:44px;min-height:44px;transform:none;border:1px solid rgba(255,255,255,.14);border-bottom:0;border-radius:12px 12px 0 0}
+.po .po-tab{right:64px;width:88px;padding:0;writing-mode:horizontal-tb;letter-spacing:.15em}
+.po .po-mic{right:10px;width:48px}
+.po .po-chev{right:158px}
+.po .po-chev svg{transform:rotate(90deg)}
+.po .po-chev[aria-expanded=true] svg{transform:rotate(-90deg)}
+.po .po-bar{bottom:calc(max(12px,2.5vh) + var(--ph,0px));transition:bottom .35s ease}
+}
+@media(prefers-reduced-motion:reduce){.po .po-story,.po .po-bar,.po .po-chev svg{transition:none!important}}
 `;
 
 // 原文照搬（0006），不可改寫
@@ -70,8 +91,8 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   const root = document.createElement('div');
   root.className = 'po';
   root.innerHTML = `
-<div class="po-plate"><h1>${TITLE}</h1><p>${NUM} · writing<br>拖曳旋轉，滾輪或雙指縮放。</p>${host === 'world' ? '<button class="po-back" type="button">← 回到世界</button>' : '<a class="po-back" href="../../#pothos">← 回到世界</a>'}</div>
-<aside class="po-story" aria-label="原文"><button class="po-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="po-tab" aria-expanded="false">文字</button><button class="po-mic" aria-pressed="false" aria-label="播放配樂"></button><div class="po-pcard" hidden></div><div class="po-inner"><div class="po-tag">${NUM} · writing</div><h2>${TITLE}</h2><button class="song" type="button"></button><div class="po-body"></div></div></aside>
+<div class="po-plate"><h1>${TITLE}</h1><p>${NUM} · writing<br>拖曳旋轉，滾輪或雙指縮放。</p>${host === 'world' ? '<button class="po-back" type="button">← 回到世界</button>' : '<a class="po-back" href="../../#pothos">← 回到世界</a>'}<button class="po-share" type="button">分享</button></div>
+<aside class="po-story" aria-label="原文"><button class="po-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="po-tab" aria-expanded="false">文字</button><button class="po-mic" aria-pressed="false" aria-label="播放配樂"></button><div class="po-grip" aria-hidden="true"></div><div class="po-pcard" hidden></div><div class="po-inner"><div class="po-tag">${NUM} · writing</div><h2>${TITLE}</h2><button class="song" type="button"></button><div class="po-body"></div></div></aside>
 <div class="po-bar" role="toolbar" aria-label="場景控制">
 <label class="rng">風<input class="b-wind" type="range" min="0" max="2" step="0.05" value="${core.U.uWind.value}" aria-label="風力"></label><button class="b-view">看整棟</button><button class="b-spin" aria-pressed="false">自動環繞</button><button class="b-seed">重新生成</button>
 </div>`;
@@ -107,23 +128,38 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
 
   // ── 文字面板（打開時把畫面中心往左挪）──
   let open = false, offT = 0, offC = 0;
-  function layoutOffset() { const P = open && innerWidth >= 760 ? story.offsetWidth : 0; offT = P; root.style.setProperty('--pw', P + 'px'); }
+  let vert = false, full = false;
+  function setFull(f) { full = f; story.classList.toggle('full', f); }
+  function layoutOffset() {
+    vert = isSheet();
+    if (!vert || !open) setFull(false);
+    const H = sheetHeights(q('.po-plate').getBoundingClientRect().bottom);
+    root.style.setProperty('--sh', H.half + 'px'); root.style.setProperty('--shf', H.full + 'px');
+    const ph = vert ? (open ? H.half : 0) + 44 : 0;          // 半版：控制列讓出面板（＋上面那排分頁）的高度
+    root.style.setProperty('--ph', ph + 'px');
+    offT = vert ? (open ? ph + q('.po-bar').offsetHeight + 12 : 0) : (open && innerWidth >= 760 ? story.offsetWidth : 0);
+    root.style.setProperty('--pw', (vert ? 0 : offT) + 'px');
+  }
   function applyView() {
-    const W = innerWidth, Hh = innerHeight, P = offC;
-    if (P < 0.5) { camera.clearViewOffset(); camera.aspect = W / Hh; } else { camera.aspect = (W + P) / Hh; camera.setViewOffset(W + P, Hh, P, 0, W, Hh); }
+    const W = innerWidth, H = innerHeight, P = offC;
+    if (P < 0.5) { camera.clearViewOffset(); camera.aspect = W / H; }
+    else if (vert) { camera.aspect = W / (H + P); camera.setViewOffset(W, H + P, 0, P, W, H); }   // 半版面板：畫面中心往上挪
+    else { camera.aspect = (W + P) / H; camera.setViewOffset(W + P, H, P, 0, W, H); }
     camera.updateProjectionMatrix();
   }
   function setOpen(o) { open = o; const ch = q('.po-chev'); ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開'; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open);
-  // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；手機往右滑收起
+  // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；側邊面板往右滑收起；半版面板用把手
   q('.po-chev').onclick = () => setOpen(!open);
+  sheetGrip(q('.po-grip'), { isOpen: () => open, isFull: () => full, setFull, close: () => setOpen(false) });
+  shareButton(q('.po-share'), { id: 'pothos', title: q('.po-plate h1').textContent });
   function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
   addEventListener('keydown', onKey, true);
   let swX = 0, swY = 0, swN = 0;
   story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
   story.addEventListener('touchend', (e) => {
     const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY;
-    if (open && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false);
+    if (open && !vert && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false);
   }, { passive: true });
 
   // ── 鏡頭：近看盆栽／看整棟 ──
