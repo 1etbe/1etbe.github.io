@@ -710,10 +710,10 @@ export function createSundial(THREE, opts = {}) {
     beam.visible = false; sweepLine.visible = false; firstTile.visible = false;
     if (n === 0) S.fluor = 0;
   }
-  // 朝的時間軸（秒）：每一段文字停留得夠久，讀得完再換（第 1 段約 54 字、第 2 段約 95 字）
-  //   0 → night：凌晨（第 1 段）；beamA → beamB：光線從地平線長過來；tileA → tileB：第一塊磁磚亮起；
-  //   sweep：線開始掃動、插旗（第 2 段讀到一半）；text3：換第 3 段；之後掃完一圈（sweepSec）
-  const T = { night: 11, beamA: 12, beamB: 17, tileA: 16.5, tileB: 18, sweep: 19.5, text3: 30 };
+  // 朝的時間軸（秒）（網站主人 2026-12：光要快一點，進來 2 秒就射出、接著展開到廣場）
+  //   0 → night：凌晨；beamA → beamB：光線從地平線長過來；tileA → tileB：第一塊磁磚亮起；
+  //   sweep：線開始掃動、插旗、展開到整個廣場；之後掃完一圈（sweepSec）
+  const T = { night: 1.6, beamA: 2, beamB: 4, tileA: 3.6, tileB: 4.8, sweep: 5.4, text3: 16 };
   function step(dt) {
     S.t += dt;
     vis.beam = 0; vis.tile = 1; vis.line = 0;
