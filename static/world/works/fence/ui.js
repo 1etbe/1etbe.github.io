@@ -32,6 +32,9 @@ const CSS = `
 .fe .fe-mic{position:absolute;left:-44px;top:calc(50% + 68px);width:44px;height:48px;min-height:48px;display:grid;place-items:center;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);color:var(--acc);padding:0}
 .fe .fe-mic[aria-pressed=true]{background:var(--acc);color:#241a05}
 .fe .fe-mic svg{width:20px;height:20px}
+.fe .fe-mic.hint{animation:fe-hint 1.3s ease-in-out 2}
+@keyframes fe-hint{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,0)}50%{box-shadow:0 0 16px 3px rgba(242,193,78,.5);color:#fff3c4}}
+@media(prefers-reduced-motion:reduce){.fe .fe-mic.hint{animation:none}}
 .fe .fe-pcard{margin:16px 16px 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
 .fe .fe-pcard[hidden]{display:none}
 /* 收起：文字面板最上方的「›」 */
@@ -96,7 +99,11 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   const mine = () => player.current()?.id === SONG.id;
   const syncMic = () => mic.setAttribute('aria-pressed', String(mine()));
   const offSong = player.onChange(syncMic); syncMic();
-  if (player.current() && !mine()) player.play(SONG);   // 正在播別件作品的歌 → 進來就換成這件的歌（面板不自動打開）
+  // 正在播別件作品的歌：不換歌，只讓音符分頁輕輕亮兩下，提示這件有自己的歌
+  let hintT = 0;
+  function hintMic() { clearTimeout(hintT); hintT = setTimeout(() => { if (!mic.isConnected) return; mic.classList.remove('hint'); void mic.offsetWidth; mic.classList.add('hint'); }, 1200); }
+  mic.addEventListener('animationend', () => mic.classList.remove('hint'));
+  if (player.current() && !mine()) hintMic();
   function stopPlay() { player.stop(); }
   function play() { player.play(SONG); if (!open) setOpen(true); }
   mic.onclick = () => (mine() ? stopPlay() : play());
@@ -217,7 +224,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
     },
     resize() { layoutOffset(); offC = offT; applyView(); },
     destroy() {
-      undock(); offSong();
+      undock(); offSong(); clearTimeout(hintT);
       removeEventListener('keydown', onKey, true);
       removeEventListener('pointerdown', onDown, true); removeEventListener('pointermove', onMove, true);
       removeEventListener('pointerup', onUp, true); removeEventListener('pointercancel', onUp, true);
