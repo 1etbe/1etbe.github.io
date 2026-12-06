@@ -20,7 +20,8 @@ const c3 = (x, y, z) => [CUP_AT[0] + x, CUP_AT[1] + y, CUP_AT[2] + z];
 // 鏡頭（世界座標 [x,y,z]）：t 看哪裡、p 站哪裡；cut＝杯身要不要變透明；mood＝這一段的氣氛
 //   段落順序對應原文八段；room 是全景
 export const VIEWS = {
-  room:    { name: '全景',   t: [0.02, 0.55, 0], p: [1.35, 1.15, 1.5], cut: 0 },
+  // 全景：從路的另一側、差不多椅面高度平平地看過去，兩張椅子在桌子左右（網站主人 2026-12 挑的角度）
+  room:    { name: '全景',   t: [0.15, 0.55, 0], p: [0.9, 0.6, 2.0], cut: 0 },
   cup:     { name: '茶杯',   t: c3(0, 0.06, 0), p: c3(0.12, 0.21, 0.16), cut: 0 },
   tip:     { name: '冰山',   t: c3(-0.004, 0.073, 0), p: c3(0.05, 0.09, 0.075), cut: 1, mood: { steam: 0.15 } },
   bubbles: { name: '泡泡',   t: c3(-0.002, 0.077, 0), p: c3(0.042, 0.086, 0.062), cut: 1, mood: { rain: 1.25, swirl: 0.6, steam: 0.15 } },
@@ -28,8 +29,6 @@ export const VIEWS = {
   vortex:  { name: '漩渦',   t: c3(0, 0.045, 0), p: c3(0.006, 0.24, 0.012), cut: 0, mood: { swirl: 2.8, ess: 1.6, amb: 2.6, steam: 0.3, spin: 1 } },
 };
 export const ORDER = ['cup', 'tip', 'bubbles', 'base', 'vortex'];
-// 原文八段各自對應哪一個鏡頭（ORDER 的第幾個）：後四段都在漩渦
-export const STANZA_VIEW = [0, 1, 2, 3, 4, 4, 4, 4];
 const MOOD0 = { rain: 1, swirl: 1, ess: 1, amb: 1, jig: 1, steam: 1, glint: 0.3, spin: 0 };
 
 export const DEFAULTS = {   // 網站主人調好的數值（2026-12-07）
