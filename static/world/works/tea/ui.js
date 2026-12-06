@@ -8,12 +8,12 @@ import { isSheet, sheetHeights, sheetGrip, shareButton } from '../../panel-kit.j
 const CSS = `
 .te{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
 .te *{box-sizing:border-box;min-width:0}
-.te .te-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(420px,calc(100vw - 28px));padding:14px 16px;background:var(--plate);backdrop-filter:blur(6px);border-radius:12px;z-index:4}
-.te h1{font:600 clamp(22px,3vw,30px)/1.15 "Noto Serif TC",serif;margin:0 0 6px}
-.te .te-plate p{margin:0;color:var(--mute);font-size:14px}
-.te .te-back{display:inline-flex;align-items:center;min-height:36px;margin-top:6px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;text-decoration:none;cursor:pointer}
+.te .te-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(315px,calc(100vw - 28px));padding:10px 12px;background:var(--plate);backdrop-filter:blur(6px);border-radius:10px;z-index:4}
+.te h1{font:600 clamp(17px,2.3vw,23px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
+.te .te-plate p{margin:0;color:var(--mute);font-size:12px}
+.te .te-back{display:inline-flex;align-items:center;min-height:30px;margin-top:4px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;text-decoration:none;cursor:pointer}
 .te .te-back:hover{color:var(--ink)}
-.te .te-share{display:inline-flex;align-items:center;min-height:36px;margin:6px 0 0 16px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;cursor:pointer}
+.te .te-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
 .te .te-share:hover{color:var(--ink)}
 .te .te-mic.hint{animation:te-hint 1.3s ease-in-out 2}
 @keyframes te-hint{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,0)}50%{box-shadow:0 0 16px 3px rgba(242,193,78,.5);color:#fff3c4}}

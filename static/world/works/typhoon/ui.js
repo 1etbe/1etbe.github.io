@@ -8,11 +8,11 @@ import { isSheet, sheetHeights, sheetGrip, shareButton } from '../../panel-kit.j
 const CSS = `
 .ty{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(6,10,22,.64);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
 .ty *{box-sizing:border-box;min-width:0}
-.ty .ty-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(420px,calc(100vw - 28px));padding:14px 16px;background:var(--plate);backdrop-filter:blur(6px);border-radius:12px;z-index:4}
-.ty h1{font:600 clamp(22px,3vw,32px)/1.1 "Noto Serif TC",serif;margin:0 0 6px}
-.ty .ty-plate p{margin:0;color:var(--mute);font-size:14px}
-.ty .ty-lv{display:block;margin-top:8px;color:var(--acc);font-size:15px;font-variant-numeric:tabular-nums}
-.ty .ty-back{display:inline-flex;align-items:center;min-height:36px;margin-top:6px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;text-decoration:none;cursor:pointer}
+.ty .ty-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(315px,calc(100vw - 28px));padding:10px 12px;background:var(--plate);backdrop-filter:blur(6px);border-radius:10px;z-index:4}
+.ty h1{font:600 clamp(17px,2.3vw,23px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
+.ty .ty-plate p{margin:0;color:var(--mute);font-size:12px}
+.ty .ty-lv{display:block;margin-top:6px;color:var(--acc);font-size:13px;font-variant-numeric:tabular-nums}
+.ty .ty-back{display:inline-flex;align-items:center;min-height:30px;margin-top:4px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;text-decoration:none;cursor:pointer}
 .ty .ty-back:hover{color:var(--ink)}
 .ty .ty-bar{position:fixed;left:calc((100% - var(--pw,0px))/2);transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;width:max-content;max-width:calc(100vw - 20px);z-index:4}
 .ty button,.ty .ty-rng{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
@@ -53,7 +53,7 @@ const CSS = `
 @media(max-width:600px){.ty .ty-plate p{display:none}.ty .ty-bar{gap:6px;padding:6px}.ty button,.ty .ty-rng{padding:0 10px;font-size:14px}.ty input[type=range]{width:90px}}
 @media(prefers-reduced-motion:reduce){.ty .ty-story,.ty .ty-inner{transition:none}.ty .ty-tab.ping .n{animation:none}}
 /* 分享（標題卡裡、「回到世界」旁邊） */
-.ty .ty-share{display:inline-flex;align-items:center;min-height:36px;margin:6px 0 0 16px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;cursor:pointer}
+.ty .ty-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
 .ty .ty-share:hover{color:var(--ink)}
 /* 窄螢幕（<760px）：文字面板改成從下面拉上來的半版，可以邊看作品邊讀；把手往上滑拉滿、往下滑收起 */
 .ty .ty-grip{display:none;flex:none;height:24px;touch-action:none;cursor:grab}
