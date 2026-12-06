@@ -32,7 +32,12 @@ export function mount(THREE, world) {
       else ty.U.uTime.value += dt;
     },
     enter(env) {
-      if (ty.state.lite && !env.preferLite) ty.build(false);
+      // 手機：進來後維持輕量版（粒子減半），解析度也固定在 1，看誕生時才不會卡。
+      // 「手機」的判斷和世界的草一樣；控制列的「輕量模式」按鈕照樣可以切回完整版。
+      const phone = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
+      const lite = env.preferLite ?? phone;
+      if (ty.state.lite && !lite) ty.build(false);
+      if (lite && env.setLite) env.setLite(true);
       ui = mountUI({ core: ty, THREE, camera: env.camera, controls: env.controls, center: env.center, host: 'world', onExit: env.onExit, onLite: env.setLite });
     },
     exit() {
