@@ -190,7 +190,9 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     root.querySelectorAll('[data-stage]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.stage === n)));
     if (flyCam) flyTo(n, instant);
     highlight(); updateMic(); jumpToSong(instant);
-    const pn = playingNum(); if (pn && pn !== cur().num) play(cur().num);   // 正在播日晷的歌時，切段落跟著換歌
+    const pn = playingNum();
+    if (pn && pn !== cur().num) play(cur().num);                              // 正在播日晷的歌時，切段落跟著換歌
+    else if (!pn && player.current()) player.play(songAt(cur().num));        // 正在播別件作品的歌 → 進來就換成這段的歌
   }
   root.querySelectorAll('[data-stage]').forEach((b) => (b.onclick = () => setStage(+b.dataset.stage)));
   q('.b-all').onclick = () => flyTo('all');
