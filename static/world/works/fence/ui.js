@@ -96,6 +96,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   const mine = () => player.current()?.id === SONG.id;
   const syncMic = () => mic.setAttribute('aria-pressed', String(mine()));
   const offSong = player.onChange(syncMic); syncMic();
+  if (player.current() && !mine()) player.play(SONG);   // 正在播別件作品的歌 → 進來就換成這件的歌（面板不自動打開）
   function stopPlay() { player.stop(); }
   function play() { player.play(SONG); if (!open) setOpen(true); }
   mic.onclick = () => (mine() ? stopPlay() : play());
