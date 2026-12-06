@@ -64,7 +64,8 @@ const CSS = `
 .sd .sd-chev{right:158px}
 .sd .sd-chev svg{transform:rotate(90deg)}
 .sd .sd-chev[aria-expanded=true] svg{transform:rotate(-90deg)}
-.sd .sd-bar{bottom:calc(max(12px,2.5vh) + var(--ph,0px));transition:bottom .35s ease}
+.sd .sd-bar{bottom:calc(max(12px,2.5vh) + var(--ph,0px));transition:opacity .25s ease,transform .3s ease,visibility 0s}
+.sd.sd-nobar .sd-bar{opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,24px);transition:opacity .2s ease,transform .3s ease,visibility 0s linear .3s}
 }
 @media(prefers-reduced-motion:reduce){.sd .sd-story,.sd .sd-bar,.sd .sd-chev svg{transition:none!important}}
 `;
@@ -177,9 +178,10 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     if (!vert || !open) setFull(false);
     const H = sheetHeights(q('.sd-plate').getBoundingClientRect().bottom);
     root.style.setProperty('--sh', H.half + 'px'); root.style.setProperty('--shf', H.full + 'px');
-    const ph = vert ? (open ? H.half : 0) + 44 : 0;          // 半版：控制列讓出面板（＋上面那排分頁）的高度
+    const ph = vert ? 44 : 0;          // 半版：控制列只讓出上面那排分頁；面板拉起來時控制列先藏起來，收起再出現
     root.style.setProperty('--ph', ph + 'px');
-    offT = vert ? (open ? ph + q('.sd-bar').offsetHeight + 12 : 0) : (open && innerWidth >= 760 ? story.offsetWidth : 0);
+    offT = vert ? (open ? H.half + ph : 0) : (open && innerWidth >= 760 ? story.offsetWidth : 0);
+    const hideBar = vert && open; root.classList.toggle('sd-nobar', hideBar); q('.sd-bar').inert = hideBar;
     root.style.setProperty('--pw', (vert ? 0 : offT) + 'px');
   }
   function applyView() {
