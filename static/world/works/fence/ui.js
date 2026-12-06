@@ -32,15 +32,17 @@ const CSS = `
 .fe .fe-mic{position:absolute;left:-44px;top:calc(50% + 68px);width:44px;height:48px;min-height:48px;display:grid;place-items:center;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);color:var(--acc);padding:0}
 .fe .fe-mic[aria-pressed=true]{background:var(--acc);color:#241a05}
 .fe .fe-mic svg{width:20px;height:20px}
+.fe .fe-mic.hint{animation:fe-hint 1.3s ease-in-out 2}
+@keyframes fe-hint{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,0)}50%{box-shadow:0 0 16px 3px rgba(242,193,78,.5);color:#fff3c4}}
+@media(prefers-reduced-motion:reduce){.fe .fe-mic.hint{animation:none}}
 .fe .fe-pcard{margin:16px 16px 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
 .fe .fe-pcard[hidden]{display:none}
-/* 收起：文字面板最上方的「›」 */
-.fe .fe-head{flex:none;display:flex;justify-content:flex-end;padding:6px 6px 0}
-.fe .fe-close{width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mute);display:grid;place-items:center}
-.fe .fe-close:hover{color:var(--ink);background:rgba(255,255,255,.06)}
-.fe .fe-pcard{margin-top:2px}
-.fe .fe-pcard{padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
-.fe .fe-inner{padding-top:4px}
+/* 打開／收起：「文字」分頁上方的箭頭，收起時 ‹（打開）、打開時 ›（收起） */
+.fe .fe-chev{position:absolute;left:-44px;top:calc(50% - 112px);width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);color:var(--mute)}
+.fe .fe-chev:hover{color:var(--ink)}
+.fe .fe-chev svg{transition:transform .35s ease}
+.fe .fe-chev[aria-expanded=true] svg{transform:rotate(180deg)}
+.fe .fe-pcard{flex:none;padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
 .fe .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer}
 .fe .song svg{width:14px;height:14px}
 @media(max-width:600px){.fe .fe-plate p{display:none}.fe .fe-bar{gap:6px;padding:6px}.fe button{padding:0 10px;font-size:14px}}
@@ -69,7 +71,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   root.className = 'fe';
   root.innerHTML = `
 <div class="fe-plate"><h1>路邊的交叉鐵柵欄</h1><p>${NUM} · writing<br>柵欄長好之後，按住一條鐵線慢慢滑過去。</p><span class="fe-lv" aria-live="polite"></span>${host === 'world' ? '<button class="fe-back" type="button">← 回到世界</button>' : '<a class="fe-back" href="../../#fence">← 回到世界</a>'}</div>
-<aside class="fe-story" aria-label="原文"><button class="fe-tab" aria-expanded="false">文字</button><button class="fe-mic" aria-pressed="false" title="${SONG.name}" aria-label="播放 ${SONG.name}">${NOTE}</button><div class="fe-head"><button class="fe-close" type="button" aria-label="收起文字" title="收起"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="fe-pcard" hidden></div><div class="fe-inner"><div class="fe-tag">${NUM} · writing</div><h2>路邊的交叉鐵柵欄</h2><button class="song" type="button">${NOTE}《 ${SONG.name} 》</button><div class="fe-body"></div></div></aside>
+<aside class="fe-story" aria-label="原文"><button class="fe-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="fe-tab" aria-expanded="false">文字</button><button class="fe-mic" aria-pressed="false" title="${SONG.name}" aria-label="播放 ${SONG.name}">${NOTE}</button><div class="fe-pcard" hidden></div><div class="fe-inner"><div class="fe-tag">${NUM} · writing</div><h2>路邊的交叉鐵柵欄</h2><button class="song" type="button">${NOTE}《 ${SONG.name} 》</button><div class="fe-body"></div></div></aside>
 <div class="fe-bar" role="toolbar" aria-label="柵欄控制">
 <button class="b-grow">重新生長</button><button class="b-fast" aria-pressed="false">快轉</button><button class="b-snd" aria-pressed="true">聲音</button><button class="b-top" aria-pressed="false">正面</button><button class="b-spin" aria-pressed="false">自動環繞</button>
 </div>`;
@@ -96,7 +98,11 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   const mine = () => player.current()?.id === SONG.id;
   const syncMic = () => mic.setAttribute('aria-pressed', String(mine()));
   const offSong = player.onChange(syncMic); syncMic();
-  if (player.current() && !mine()) player.play(SONG);   // 正在播別件作品的歌 → 進來就換成這件的歌（面板不自動打開）
+  // 正在播別件作品的歌：不換歌，只讓音符分頁輕輕亮兩下，提示這件有自己的歌
+  let hintT = 0;
+  function hintMic() { clearTimeout(hintT); hintT = setTimeout(() => { if (!mic.isConnected) return; mic.classList.remove('hint'); void mic.offsetWidth; mic.classList.add('hint'); }, 1200); }
+  mic.addEventListener('animationend', () => mic.classList.remove('hint'));
+  if (player.current() && !mine()) hintMic();
   function stopPlay() { player.stop(); }
   function play() { player.play(SONG); if (!open) setOpen(true); }
   mic.onclick = () => (mine() ? stopPlay() : play());
@@ -110,10 +116,10 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
     if (P < 0.5) { camera.clearViewOffset(); camera.aspect = W / Hh; } else { camera.aspect = (W + P) / Hh; camera.setViewOffset(W + P, Hh, P, 0, W, Hh); }
     camera.updateProjectionMatrix();
   }
-  function setOpen(o) { open = o; q('.fe-close').inert = !o; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
+  function setOpen(o) { open = o; const ch = q('.fe-chev'); ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開'; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open);
-  // 收起：上方的「›」、Esc（面板開著時先收面板，再按一次才離開作品）、手機往右滑
-  q('.fe-close').onclick = () => { setOpen(false); tab.focus(); };
+  // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；手機往右滑收起
+  q('.fe-chev').onclick = () => setOpen(!open);
   function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
   addEventListener('keydown', onKey, true);
   let swX = 0, swY = 0, swN = 0;
@@ -217,7 +223,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
     },
     resize() { layoutOffset(); offC = offT; applyView(); },
     destroy() {
-      undock(); offSong();
+      undock(); offSong(); clearTimeout(hintT);
       removeEventListener('keydown', onKey, true);
       removeEventListener('pointerdown', onDown, true); removeEventListener('pointermove', onMove, true);
       removeEventListener('pointerup', onUp, true); removeEventListener('pointercancel', onUp, true);

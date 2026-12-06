@@ -30,15 +30,17 @@ const CSS = `
 .sd .sd-mic{position:absolute;left:-44px;top:calc(50% + 68px);width:44px;height:48px;min-height:48px;display:grid;place-items:center;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);color:var(--acc);padding:0}
 .sd .sd-mic[aria-pressed=true]{background:var(--acc);color:#241a05}
 .sd .sd-mic svg{width:20px;height:20px}
+.sd .sd-mic.hint{animation:sd-hint 1.3s ease-in-out 2}
+@keyframes sd-hint{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,0)}50%{box-shadow:0 0 16px 3px rgba(242,193,78,.5);color:#fff3c4}}
+@media(prefers-reduced-motion:reduce){.sd .sd-mic.hint{animation:none}}
 .sd .sd-pcard{margin:16px 16px 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
 .sd .sd-pcard[hidden]{display:none}
-/* 收起：文字面板最上方的「›」 */
-.sd .sd-head{flex:none;display:flex;justify-content:flex-end;padding:6px 6px 0}
-.sd .sd-close{width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mute);display:grid;place-items:center}
-.sd .sd-close:hover{color:var(--ink);background:rgba(255,255,255,.06)}
-.sd .sd-pcard{margin-top:2px}
-.sd .sd-pcard{padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
-.sd .sd-inner{padding-top:4px}
+/* 打開／收起：「文字」分頁上方的箭頭，收起時 ‹（打開）、打開時 ›（收起） */
+.sd .sd-chev{position:absolute;left:-44px;top:calc(50% - 112px);width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);color:var(--mute)}
+.sd .sd-chev:hover{color:var(--ink)}
+.sd .sd-chev svg{transition:transform .35s ease}
+.sd .sd-chev[aria-expanded=true] svg{transform:rotate(180deg)}
+.sd .sd-pcard{flex:none;padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
 .sd .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
 .sd .song svg{width:14px;height:14px;flex:none}
 
@@ -91,7 +93,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   root.className = 'sd';
   root.innerHTML = `
 <div class="sd-plate"><h1>日晷</h1><p>0028 · 0031 · 0032 · writing<br>天亮之前的廣場。等那道光，看熱力旗一面一面插滿。</p><span class="sd-lv" aria-live="polite"></span>${host === 'world' ? '<button class="sd-back" type="button">← 回到世界</button>' : '<a class="sd-back" href="../../#sundial">← 回到世界</a>'}</div>
-<aside class="sd-story" aria-label="原文"><button class="sd-tab" aria-expanded="false">文字</button><button class="sd-mic" type="button" aria-pressed="false">${NOTE}</button><div class="sd-head"><button class="sd-close" type="button" aria-label="收起文字" title="收起"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="sd-pcard" hidden></div><div class="sd-inner"></div></aside>
+<aside class="sd-story" aria-label="原文"><button class="sd-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="sd-tab" aria-expanded="false">文字</button><button class="sd-mic" type="button" aria-pressed="false">${NOTE}</button><div class="sd-pcard" hidden></div><div class="sd-inner"></div></aside>
 <div class="sd-bar" role="toolbar" aria-label="日晷控制">
 <button data-stage="1">朝</button><button data-stage="2">朝 2</button><button data-stage="3">朝 3</button><button class="b-all">全景</button><button class="b-bird">看鳥</button><button class="b-air" aria-pressed="false">空氣聲</button>
 </div>`;
@@ -131,6 +133,10 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   const cur = () => POSTS[Math.max(1, S.stage) - 1];
   function updateMic() { const n = songOf(cur().num); mic.title = n; mic.setAttribute('aria-label', '播放 ' + n); mic.setAttribute('aria-pressed', String(playingNum() === cur().num)); }
   const offSong = player.onChange(updateMic);
+  // 正在播別件作品的歌：不換歌，只讓音符分頁輕輕亮兩下，提示這件有自己的歌
+  let hintT = 0;
+  function hintMic() { clearTimeout(hintT); hintT = setTimeout(() => { if (!mic.isConnected) return; mic.classList.remove('hint'); void mic.offsetWidth; mic.classList.add('hint'); }, 1200); }
+  mic.addEventListener('animationend', () => mic.classList.remove('hint'));
   mic.onclick = () => (playingNum() === cur().num ? stopSong() : play(cur().num));
   // 切到某一段時，文字面板跳到那一段的曲名
   let lastJump = 0;
@@ -149,10 +155,10 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     if (Pw < 0.5) { camera.clearViewOffset(); camera.aspect = W / Hh; } else { camera.aspect = (W + Pw) / Hh; camera.setViewOffset(W + Pw, Hh, Pw, 0, W, Hh); }
     camera.updateProjectionMatrix();
   }
-  function setOpen(o) { open = o; q('.sd-close').inert = !o; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
+  function setOpen(o) { open = o; const ch = q('.sd-chev'); ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開'; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open);
-  // 收起：上方的「›」、Esc（面板開著時先收面板，再按一次才離開作品）、手機往右滑
-  q('.sd-close').onclick = () => { setOpen(false); tab.focus(); };
+  // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；手機往右滑收起
+  q('.sd-chev').onclick = () => setOpen(!open);
   function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
   addEventListener('keydown', onKey, true);
   let swX = 0, swY = 0, swN = 0;
@@ -192,7 +198,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     highlight(); updateMic(); jumpToSong(instant);
     const pn = playingNum();
     if (pn && pn !== cur().num) play(cur().num);                              // 正在播日晷的歌時，切段落跟著換歌
-    else if (!pn && player.current()) player.play(songAt(cur().num));        // 正在播別件作品的歌 → 進來就換成這段的歌
+    else if (!pn && player.current()) hintMic();                               // 正在播別件作品的歌 → 不換歌，音符分頁亮一下
   }
   root.querySelectorAll('[data-stage]').forEach((b) => (b.onclick = () => setStage(+b.dataset.stage)));
   q('.b-all').onclick = () => flyTo('all');
@@ -245,7 +251,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     resize() { layoutOffset(); offC = offT; applyView(); },
     setStage,
     destroy() {
-      undock(); offSong();
+      undock(); offSong(); clearTimeout(hintT);
       removeEventListener('keydown', onKey, true);
       controls.removeEventListener('start', stopFly);
       if (audio) { audio.ctx.close().catch(() => {}); audio = null; }
