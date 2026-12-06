@@ -482,8 +482,16 @@ function buildDir() {
     dir.append(b);
   });
 }
-function toggleDir(v) { dir.hidden = !v; dirBtn.setAttribute('aria-expanded', v); dirBtn.setAttribute('aria-label', v ? '收起目錄' : '打開目錄'); }
+function toggleDir(v) { dir.hidden = !v; dirBtn.setAttribute('aria-pressed', v); }
 dirBtn.onclick = () => toggleDir(dir.hidden);
+// 控制列左邊的箭頭：⌄ 收起整個控制列、⌃ 拉回來
+const dock = document.querySelector('.dock'), barBtn = $('barBtn');
+barBtn.onclick = () => {
+  const min = !dock.classList.contains('min');
+  dock.classList.toggle('min', min); $('bar').inert = min;
+  barBtn.setAttribute('aria-expanded', !min); barBtn.setAttribute('aria-label', min ? '打開控制列' : '收起控制列'); barBtn.title = min ? '打開' : '收起';
+  if (min) toggleDir(false);
+};
 
 // ── 鏡頭飛行 ──────────────────────────────────────────────
 let fly = null;
@@ -514,7 +522,7 @@ let mode = 'roam', current = null, saved = null;
 let timeOverride = null;
 // 配樂：作品裡開始播的歌，回到世界繼續播；控制列多一顆音符按鈕（有歌在播時才出現）
 player.mountButton(document.querySelector('.bar'));
-const worldUI = ['.lt', '.bar', '#card', '#labels'].map((s) => document.querySelector(s));
+const worldUI = ['.lt', '.dock', '#card', '#labels'].map((s) => document.querySelector(s));
 function enterWork(w) {
   if (!w.inst || mode === 'work') return;
   mode = 'work'; current = w;
