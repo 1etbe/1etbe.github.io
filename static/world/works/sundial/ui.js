@@ -30,6 +30,9 @@ const CSS = `
 .sd .sd-mic{position:absolute;left:-44px;top:calc(50% + 68px);width:44px;height:48px;min-height:48px;display:grid;place-items:center;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);color:var(--acc);padding:0}
 .sd .sd-mic[aria-pressed=true]{background:var(--acc);color:#241a05}
 .sd .sd-mic svg{width:20px;height:20px}
+.sd .sd-mic.hint{animation:sd-hint 1.3s ease-in-out 2}
+@keyframes sd-hint{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,0)}50%{box-shadow:0 0 16px 3px rgba(242,193,78,.5);color:#fff3c4}}
+@media(prefers-reduced-motion:reduce){.sd .sd-mic.hint{animation:none}}
 .sd .sd-pcard{margin:16px 16px 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
 .sd .sd-pcard[hidden]{display:none}
 /* 收起：文字面板最上方的「›」 */
@@ -131,6 +134,10 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   const cur = () => POSTS[Math.max(1, S.stage) - 1];
   function updateMic() { const n = songOf(cur().num); mic.title = n; mic.setAttribute('aria-label', '播放 ' + n); mic.setAttribute('aria-pressed', String(playingNum() === cur().num)); }
   const offSong = player.onChange(updateMic);
+  // 正在播別件作品的歌：不換歌，只讓音符分頁輕輕亮兩下，提示這件有自己的歌
+  let hintT = 0;
+  function hintMic() { clearTimeout(hintT); hintT = setTimeout(() => { if (!mic.isConnected) return; mic.classList.remove('hint'); void mic.offsetWidth; mic.classList.add('hint'); }, 1200); }
+  mic.addEventListener('animationend', () => mic.classList.remove('hint'));
   mic.onclick = () => (playingNum() === cur().num ? stopSong() : play(cur().num));
   // 切到某一段時，文字面板跳到那一段的曲名
   let lastJump = 0;
@@ -192,7 +199,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     highlight(); updateMic(); jumpToSong(instant);
     const pn = playingNum();
     if (pn && pn !== cur().num) play(cur().num);                              // 正在播日晷的歌時，切段落跟著換歌
-    else if (!pn && player.current()) player.play(songAt(cur().num));        // 正在播別件作品的歌 → 進來就換成這段的歌
+    else if (!pn && player.current()) hintMic();                               // 正在播別件作品的歌 → 不換歌，音符分頁亮一下
   }
   root.querySelectorAll('[data-stage]').forEach((b) => (b.onclick = () => setStage(+b.dataset.stage)));
   q('.b-all').onclick = () => flyTo('all');
@@ -245,7 +252,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     resize() { layoutOffset(); offC = offT; applyView(); },
     setStage,
     destroy() {
-      undock(); offSong();
+      undock(); offSong(); clearTimeout(hintT);
       removeEventListener('keydown', onKey, true);
       controls.removeEventListener('start', stopFly);
       if (audio) { audio.ctx.close().catch(() => {}); audio = null; }
