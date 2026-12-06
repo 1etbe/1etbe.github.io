@@ -9,11 +9,11 @@ import { createSound } from './sound.js?v=__BUILD__';
 const CSS = `
 .fe{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
 .fe *{box-sizing:border-box;min-width:0}
-.fe .fe-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(420px,calc(100vw - 28px));padding:14px 16px;background:var(--plate);backdrop-filter:blur(6px);border-radius:12px;z-index:4}
-.fe h1{font:600 clamp(22px,3vw,30px)/1.15 "Noto Serif TC",serif;margin:0 0 6px}
-.fe .fe-plate p{margin:0;color:var(--mute);font-size:14px}
-.fe .fe-lv{display:block;margin-top:8px;color:var(--acc);font-size:15px;font-variant-numeric:tabular-nums}
-.fe .fe-back{display:inline-flex;align-items:center;min-height:36px;margin-top:6px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;text-decoration:none;cursor:pointer}
+.fe .fe-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(315px,calc(100vw - 28px));padding:10px 12px;background:var(--plate);backdrop-filter:blur(6px);border-radius:10px;z-index:4}
+.fe h1{font:600 clamp(17px,2.3vw,23px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
+.fe .fe-plate p{margin:0;color:var(--mute);font-size:12px}
+.fe .fe-lv{display:block;margin-top:6px;color:var(--acc);font-size:13px;font-variant-numeric:tabular-nums}
+.fe .fe-back{display:inline-flex;align-items:center;min-height:30px;margin-top:4px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;text-decoration:none;cursor:pointer}
 .fe .fe-back:hover{color:var(--ink)}
 .fe .fe-bar{position:fixed;left:calc((100% - var(--pw,0px))/2);transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;width:max-content;max-width:calc(100vw - 20px);z-index:4}
 .fe button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
@@ -24,8 +24,7 @@ const CSS = `
 .fe .fe-inner{flex:1;min-height:0;overflow:auto;padding:22px 22px 26px}
 .fe .fe-tag{color:var(--acc);font-size:13px}
 .fe h2{font:600 20px/1.3 "Noto Serif TC",serif;margin:4px 0 14px}
-.fe .st{margin:0 0 18px;white-space:pre-line;font:16px/1.9 "Noto Serif TC",serif;color:var(--mute);opacity:.5;border-left:2px solid transparent;padding-left:12px;transition:opacity .6s,color .6s,border-color .6s}
-.fe .st.on{opacity:1;color:var(--ink);border-left-color:var(--acc)}
+.fe .st{margin:0 0 18px;white-space:pre-line;font:16px/1.9 "Noto Serif TC",serif;color:var(--ink)}
 .fe a.orig{display:inline-block;margin:4px 0 0;color:var(--acc);font-size:13px}
 .fe .fe-tab{position:absolute;left:-44px;top:50%;transform:translateY(-50%);width:44px;min-height:120px;padding:14px 0;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);writing-mode:vertical-rl;letter-spacing:.25em;display:flex;align-items:center;justify-content:center}
 .fe .fe-tab[aria-expanded=true]{color:var(--acc)}
@@ -47,9 +46,9 @@ const CSS = `
 .fe .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer}
 .fe .song svg{width:14px;height:14px}
 @media(max-width:600px){.fe .fe-plate p{display:none}.fe .fe-bar{gap:6px;padding:6px}.fe button{padding:0 10px;font-size:14px}}
-@media(prefers-reduced-motion:reduce){.fe .fe-story,.fe .st{transition:none}}
+@media(prefers-reduced-motion:reduce){.fe .fe-story{transition:none}}
 /* 分享（標題卡裡、「回到世界」旁邊） */
-.fe .fe-share{display:inline-flex;align-items:center;min-height:36px;margin:6px 0 0 16px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;cursor:pointer}
+.fe .fe-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
 .fe .fe-share:hover{color:var(--ink)}
 /* 窄螢幕（<760px）：文字面板改成從下面拉上來的半版，可以邊看作品邊讀；把手往上滑拉滿、往下滑收起 */
 .fe .fe-grip{display:none;flex:none;height:24px;touch-action:none;cursor:grab}
@@ -131,7 +130,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   q('.song').onclick = () => (mine() ? null : play());
 
   // ── 文字面板（打開時把畫面中心往左挪）──
-  let open = false, offT = 0, offC = 0, cur = -1;
+  let open = false, offT = 0, offC = 0;
   let vert = false, full = false;
   function setFull(f) { full = f; story.classList.toggle('full', f); }
   function layoutOffset() {
@@ -166,15 +165,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
     const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY;
     if (open && !vert && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false);
   }, { passive: true });
-  // 讀者自己捲動過（滾輪、手指、鍵盤）就先不自動捲，8 秒後再恢復
-  let userScroll = -1e9;
-  const markUser = () => { userScroll = performance.now(); };
-  ['wheel', 'touchmove', 'keydown'].forEach((ev) => inner.addEventListener(ev, markUser, { passive: true }));
-  function showStanza(i) {
-    if (i === cur) return; cur = i;
-    stEls.forEach((e, k) => e.classList.toggle('on', k === i));
-    if (open && performance.now() - userScroll > 8000) stEls[i].scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
-  }
+  // 原文整篇照常顯示，讀者自己捲著讀（網站主人 2026-12 定：不跟著生長分段亮起）
 
   // ── 控制列 ──
   q('.b-grow').onclick = () => { core.regrow(); touched = false; };
@@ -254,12 +245,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
       hissLv += ((touching ? speed : 0) - hissLv) * Math.min(1, dt * 12);
       if (touching) speed *= Math.max(0, 1 - dt * 6);  // 手停住，聲音就停
       snd.hiss(hissLv);
-      // 文字
-      if (!touching) released += dt;
       const p = info.progress;
-      let i = p < 0.12 ? 0 : p < 0.45 ? 1 : p < 0.85 ? 2 : !info.settled ? 3 : 4;
-      if (info.settled && !touching && ((touched && released > 1.5) || info.sinceSettled > 25)) i = 5;
-      showStanza(i);
       lv.textContent = info.settled ? (touching ? '摸著' : '已經長好了 · 按住一條鐵線滑過去') : `生長中 ${Math.floor(p * 100)}%`;
       if (offC !== offT) { offC = Math.abs(offT - offC) < 0.5 ? offT : offC + (offT - offC) * Math.min(1, dt * 8); applyView(); }
     },

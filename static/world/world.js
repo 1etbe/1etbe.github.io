@@ -482,7 +482,7 @@ function buildDir() {
     dir.append(b);
   });
 }
-function toggleDir(v) { dir.hidden = !v; dirBtn.setAttribute('aria-pressed', v); }
+function toggleDir(v) { dir.hidden = !v; dirBtn.setAttribute('aria-expanded', v); dirBtn.setAttribute('aria-label', v ? '收起目錄' : '打開目錄'); }
 dirBtn.onclick = () => toggleDir(dir.hidden);
 
 // ── 鏡頭飛行 ──────────────────────────────────────────────
@@ -514,7 +514,7 @@ let mode = 'roam', current = null, saved = null;
 let timeOverride = null;
 // 配樂：作品裡開始播的歌，回到世界繼續播；控制列多一顆音符按鈕（有歌在播時才出現）
 player.mountButton(document.querySelector('.bar'));
-const worldUI = ['.plate', '.bar', '#card', '#dir', '#labels'].map((s) => document.querySelector(s));
+const worldUI = ['.lt', '.bar', '#card', '#labels'].map((s) => document.querySelector(s));
 function enterWork(w) {
   if (!w.inst || mode === 'work') return;
   mode = 'work'; current = w;

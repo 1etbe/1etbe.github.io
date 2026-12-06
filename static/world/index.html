@@ -15,12 +15,18 @@ html,body{margin:0;height:100%;background:#050812;color:var(--ink);font:15px/1.5
 .isl small{display:block;font:12px "Noto Sans TC",sans-serif;color:var(--mute)}
 .isl.live small{color:var(--acc)}
 .isl.work{font-size:18px}
-.plate p.keys{margin-top:6px;font-size:12px;color:var(--acc)}
+.plate p.keys{margin-top:4px;font-size:11px;color:var(--acc);text-wrap:balance}
 @media(hover:none){.plate p.keys{display:none}}
-.plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(360px,calc(100vw - 28px));padding:12px 16px;background:var(--plate);backdrop-filter:blur(6px);border-radius:12px}
-h1{font:600 clamp(20px,2.6vw,28px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
-.plate p{margin:0;color:var(--mute);font-size:13px}
-.back{display:inline-block;margin-top:6px;color:var(--mute);font-size:13px;text-decoration:none}.back:hover{color:var(--ink)}
+/* 左上：標題卡＋下面的「目錄」分頁（⌄ 打開、⌃ 收起）＋目錄清單，排成一欄 */
+.lt{position:fixed;left:max(14px,3vw);top:max(14px,3vh);width:min(270px,calc(100vw - 28px));display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.plate{padding:9px 12px;background:var(--plate);backdrop-filter:blur(6px);border-radius:10px}
+#dirBtn{min-height:36px;padding:0 10px 0 12px;gap:6px;background:var(--plate);backdrop-filter:blur(6px);color:var(--mute);font-size:13px}
+#dirBtn:hover,#dirBtn[aria-expanded=true]{color:var(--ink)}
+#dirBtn svg{transition:transform .3s ease}
+#dirBtn[aria-expanded=true] svg{transform:rotate(180deg)}
+h1{font:600 clamp(16px,2vw,21px)/1.15 "Noto Serif TC",serif;margin:0 0 3px}
+.plate p{margin:0;color:var(--mute);font-size:12px}
+.back{display:inline-block;margin-top:4px;color:var(--mute);font-size:12px;text-decoration:none}.back:hover{color:var(--ink)}
 .bar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;max-width:calc(100vw - 20px)}
 button,.rng,.btn{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 button[aria-pressed=true]{background:var(--acc);color:#241a05;border-color:transparent}
@@ -38,13 +44,13 @@ input[type=range]{width:160px;accent-color:var(--acc)}
 #card li a{display:flex;gap:10px;padding:8px 2px;border-top:1px solid var(--line);color:var(--ink);text-decoration:none;font-size:14px}
 #card li a span{color:var(--mute);font-variant-numeric:tabular-nums}
 #card .x{position:absolute;top:10px;right:10px;min-height:36px;padding:0 10px}
-#dir{position:fixed;left:max(14px,3vw);top:calc(max(14px,3vh) + 96px);width:min(300px,calc(100vw - 28px));max-height:calc(100vh - 220px);overflow:auto;padding:10px;background:var(--plate);backdrop-filter:blur(8px);border-radius:14px}
+#dir{width:100%;max-height:calc(100vh - 260px);overflow:auto;padding:8px;background:var(--plate);backdrop-filter:blur(8px);border-radius:12px}
 #dir button{width:100%;justify-content:space-between;margin:0 0 6px;background:transparent}
 #dir button span{color:var(--mute);font-size:13px}
 #dir button.live span{color:var(--acc)}
-body.bg .plate,body.bg .bar,body.bg #card,body.bg #dir,body.bg #labels,body.bg #msg{display:none!important}
+body.bg .lt,body.bg .bar,body.bg #card,body.bg #dir,body.bg #labels,body.bg #msg{display:none!important}
 #msg{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mute);pointer-events:none}
-@media(max-width:600px){.plate{padding:10px 14px}.plate p{display:none}.bar{gap:6px;padding:6px;flex-wrap:nowrap}button,.rng,.btn{padding:0 10px;font-size:14px}.rng>span.lb{display:none}input[type=range]{width:84px}#card{top:auto;bottom:calc(max(12px,2.5vh) + 70px);right:max(10px,3vw);max-height:48vh}#dir{top:calc(max(14px,3vh) + 84px)}}
+@media(max-width:600px){.plate{padding:8px 12px}.plate p{display:none}.bar{gap:6px;padding:6px;flex-wrap:nowrap}button,.rng,.btn{padding:0 10px;font-size:14px}.rng>span.lb{display:none}input[type=range]{width:84px}#card{top:auto;bottom:calc(max(12px,2.5vh) + 70px);right:max(10px,3vw);max-height:48vh}#dir{max-height:calc(100vh - 240px)}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
@@ -54,11 +60,11 @@ body.bg .plate,body.bg .bar,body.bg #card,body.bg #dir,body.bg #labels,body.bg #
 <canvas id="c" aria-label="1etbe 的世界：每座島是一個系列，石碑是文字，發光的是 3D 作品"></canvas>
 <div id="labels"></div>
 <div id="msg">世界正在浮出水面⋯</div>
-<div class="plate"><h1>1etbe 的世界</h1><p>每座島是一個系列。石碑是文字，發光的是可以走進去的作品。</p><p class="keys">拖曳轉視角 · 右鍵拖曳平移 · 滾輪縮放 · 點選島嶼與作品</p><a class="back" href="/">← 回到網站</a></div>
+<div class="lt"><div class="plate"><h1>1etbe 的世界</h1><p>每座島是一個系列。石碑是文字，發光的是可以走進去的作品。</p><p class="keys">拖曳轉視角 · 右鍵拖曳平移 · 滾輪縮放 · 點選島嶼與作品</p><a class="back" href="/">← 回到網站</a></div>
+<button id="dirBtn" type="button" aria-expanded="false" aria-controls="dir" aria-label="打開目錄">目錄<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<nav id="dir" hidden aria-label="目錄"></nav></div>
 <aside id="card" hidden aria-live="polite"></aside>
-<nav id="dir" hidden aria-label="目錄"></nav>
 <div class="bar" role="toolbar" aria-label="世界控制">
-<button id="dirBtn" aria-pressed="false" aria-controls="dir">目錄</button>
 <label class="rng"><span class="lb">時間</span><input id="time" type="range" min="0" max="24" step="0.05" aria-label="世界時間"><span id="clock">--:--</span></label>
 <button id="now" aria-pressed="true">現在</button>
 <button id="home">全景</button>

@@ -7,11 +7,11 @@ const CSS = `
 /* 介面和柵欄、盆栽統一（同一套顏色、字、面板、按鈕） */
 .sd{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
 .sd *{box-sizing:border-box;min-width:0}
-.sd .sd-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(420px,calc(100vw - 28px));padding:14px 16px;background:var(--plate);backdrop-filter:blur(6px);border-radius:12px;z-index:4}
-.sd h1{font:600 clamp(22px,3vw,30px)/1.15 "Noto Serif TC",serif;margin:0 0 6px}
-.sd .sd-plate p{margin:0;color:var(--mute);font-size:14px}
-.sd .sd-lv{display:block;margin-top:8px;color:var(--acc);font-size:15px}
-.sd .sd-back{display:inline-flex;align-items:center;min-height:36px;margin-top:6px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;text-decoration:none;cursor:pointer}
+.sd .sd-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(315px,calc(100vw - 28px));padding:10px 12px;background:var(--plate);backdrop-filter:blur(6px);border-radius:10px;z-index:4}
+.sd h1{font:600 clamp(17px,2.3vw,23px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
+.sd .sd-plate p{margin:0;color:var(--mute);font-size:12px}
+.sd .sd-lv{display:block;margin-top:6px;color:var(--acc);font-size:13px}
+.sd .sd-back{display:inline-flex;align-items:center;min-height:30px;margin-top:4px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;text-decoration:none;cursor:pointer}
 .sd .sd-back:hover{color:var(--ink)}
 .sd .sd-bar{position:fixed;left:calc((100% - var(--pw,0px))/2);transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;width:max-content;max-width:calc(100vw - 20px);z-index:4;transition:left .35s ease}
 .sd button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
@@ -48,7 +48,7 @@ const CSS = `
 @media(max-width:600px){.sd .sd-plate p{display:none}.sd .sd-bar{gap:6px;padding:6px}.sd button{padding:0 10px;font-size:14px}}
 @media(prefers-reduced-motion:reduce){.sd .sd-story,.sd .st,.sd .sd-bar{transition:none}}
 /* 分享（標題卡裡、「回到世界」旁邊） */
-.sd .sd-share{display:inline-flex;align-items:center;min-height:36px;margin:6px 0 0 16px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:13px;cursor:pointer}
+.sd .sd-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
 .sd .sd-share:hover{color:var(--ink)}
 /* 窄螢幕（<760px）：文字面板改成從下面拉上來的半版，可以邊看作品邊讀；把手往上滑拉滿、往下滑收起 */
 .sd .sd-grip{display:none;flex:none;height:24px;touch-action:none;cursor:grab}
