@@ -39,6 +39,12 @@ const CSS = `
 .ty .ty-mic svg{width:20px;height:20px}
 .ty .ty-pcard{margin:16px 16px 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
 .ty .ty-pcard[hidden]{display:none}
+/* 收起：文字面板最上方的「›」 */
+.ty .ty-head{flex:none;display:flex;justify-content:flex-end;padding:6px 6px 0}
+.ty .ty-close{width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mute);display:grid;place-items:center}
+.ty .ty-close:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+.ty .ty-pcard{margin-top:2px}
+.ty .ty-inner{padding-top:4px}
 .ty .plrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-bottom:6px}
 .ty .plx{min-height:36px;padding:0 10px;font-size:13px}
 .ty .pl{display:block;width:100%;aspect-ratio:16/9;min-height:200px;border:0;border-radius:10px}
@@ -63,7 +69,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   root.className = 'ty';
   root.innerHTML = `
 <div class="ty-plate"><h1>颱風誕生</h1><p>Let the wind cut those wings.<br>藝術化示意，不是氣象模擬。</p><span class="ty-lv"></span>${host === 'world' ? '<button class="ty-back" type="button">← 回到世界</button>' : '<a class="ty-back" href="../../#typhoon">← 回到世界</a>'}</div>
-<aside class="ty-story" aria-label="五個階段的文字"><button class="ty-tab" aria-expanded="false"><span>文字</span><span class="n">1/5</span></button><div class="ty-pcard" hidden></div><div class="ty-inner" aria-live="polite"><div class="ty-tag"></div><h2></h2><div class="ty-body"></div></div></aside>
+<aside class="ty-story" aria-label="五個階段的文字"><button class="ty-tab" aria-expanded="false"><span>文字</span><span class="n">1/5</span></button><div class="ty-head"><button class="ty-close" type="button" aria-label="收起文字" title="收起"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="ty-pcard" hidden></div><div class="ty-inner" aria-live="polite"><div class="ty-tag"></div><h2></h2><div class="ty-body"></div></div></aside>
 <div class="ty-bar" role="toolbar" aria-label="颱風控制">
 <label class="ty-rng">強度<input type="range" min="0" max="100" step="0.1" aria-label="颱風強度 0 到 100%"></label>
 <button class="b-birth">誕生</button><button class="b-cont" aria-pressed="false">繼續</button><button class="b-top" aria-pressed="false">俯視</button><button class="b-spin" aria-pressed="true">自動環繞</button><button class="b-lite" aria-pressed="false">輕量模式</button>
@@ -123,8 +129,18 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
     if (P < 0.5) { camera.clearViewOffset(); camera.aspect = W / H; } else { camera.aspect = (W + P) / H; camera.setViewOffset(W + P, H, P, 0, W, H); }
     camera.updateProjectionMatrix();
   }
-  function setOpen(o) { open = o; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
+  function setOpen(o) { open = o; q('.ty-close').inert = !o; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open);
+  // 收起：上方的「›」、Esc（面板開著時先收面板，再按一次才離開作品）、手機往右滑
+  q('.ty-close').onclick = () => { setOpen(false); tab.focus(); };
+  function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
+  addEventListener('keydown', onKey, true);
+  let swX = 0, swY = 0, swN = 0;
+  story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
+  story.addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY;
+    if (open && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false);
+  }, { passive: true });
 
   const stageOf = (pct) => (pct <= 20 ? 0 : pct <= 40 ? 1 : pct <= 60 ? 2 : pct <= 80 ? 3 : 4);
   // 80–83%：風暴眼裡的寂靜 BPM 0；再往上是千手千腳的 2584
@@ -156,6 +172,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
     },
     resize() { layoutOffset(); offC = offT; applyView(); },
     destroy() {
+      removeEventListener('keydown', onKey, true);
       clearTimeout(stTimer); root.remove(); controls.autoRotate = false;
       camera.clearViewOffset(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
     },
