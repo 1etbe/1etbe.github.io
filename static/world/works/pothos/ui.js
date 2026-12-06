@@ -2,6 +2,7 @@
 //   const ui = mountUI({ core, THREE, camera, controls, host: 'page' | 'world', onExit });
 //   每幀 ui.update(dt)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 import { VIEWS } from './core.js?v=__BUILD__';
+import * as player from '../../player.js?v=__BUILD__';
 
 const CSS = `
 .po{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
@@ -36,11 +37,8 @@ const CSS = `
 .po .po-close{width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mute);display:grid;place-items:center}
 .po .po-close:hover{color:var(--ink);background:rgba(255,255,255,.06)}
 .po .po-pcard{margin-top:2px}
+.po .po-pcard{padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
 .po .po-inner{padding-top:4px}
-.po .plrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-bottom:6px}
-.po .plx{min-height:36px;padding:0 10px;font-size:13px}
-.po .pl{display:block;width:100%;aspect-ratio:16/9;min-height:180px;border:0;border-radius:10px}
-.po .plalt{display:block;margin:6px 0 0;font-size:12px;color:var(--mute)}
 .po .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
 .po .song svg{width:14px;height:14px;flex:none}
 @media(max-width:600px){.po .po-plate p{display:none}.po .po-bar{gap:6px;padding:6px}.po button,.po .rng{padding:0 10px;font-size:14px}.po input[type=range]{width:64px}}
@@ -89,20 +87,16 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   if (!origLoaded) origLoaded = fetch('/writing/index.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) for (const p of j.pages) if (String(p.number).slice(0, 4) === NUM) origUrl = p.url; }).catch(() => {});
   origLoaded.then(() => { if (origUrl) { orig.href = origUrl; orig.hidden = false; } });
 
-  // ── 配樂（YouTube 嵌入，和颱風、柵欄同一種做法）──
+  // ── 配樂（共用播放器 player.js：回到世界、進別的作品都繼續播）──
   const pcard = q('.po-pcard');
-  function stopPlay() { pcard.replaceChildren(); pcard.hidden = true; mic.setAttribute('aria-pressed', 'false'); }
-  function play() {
-    const f = document.createElement('iframe'); f.className = 'pl'; f.title = SONG.name; f.allowFullscreen = true;
-    f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.src = `https://www.youtube-nocookie.com/embed/${SONG.id}?autoplay=1&rel=0`;
-    const row = document.createElement('div'); row.className = 'plrow'; const cap = document.createElement('span'); cap.textContent = '正在播放：' + SONG.name;
-    const x = document.createElement('button'); x.className = 'plx'; x.textContent = '關閉'; x.onclick = stopPlay; row.append(cap, x);
-    const alt = document.createElement('a'); alt.className = 'plalt'; alt.href = SONG.url; alt.target = '_blank'; alt.rel = 'noopener'; alt.textContent = '播放器沒出現？在 YouTube Music 開啟';
-    pcard.replaceChildren(row, f, alt); pcard.hidden = false; mic.setAttribute('aria-pressed', 'true');
-    if (!open) setOpen(true);
-  }
-  mic.onclick = () => (pcard.hidden ? play() : stopPlay());
-  songBtn.onclick = () => (pcard.hidden ? play() : null);
+  const undock = player.dock(pcard);
+  const mine = () => player.current()?.id === SONG.id;
+  const syncMic = () => mic.setAttribute('aria-pressed', String(mine()));
+  const offSong = player.onChange(syncMic); syncMic();
+  function stopPlay() { player.stop(); }
+  function play() { player.play(SONG); if (!open) setOpen(true); }
+  mic.onclick = () => (mine() ? stopPlay() : play());
+  songBtn.onclick = () => (mine() ? null : play());
 
   // ── 文字面板（打開時把畫面中心往左挪）──
   let open = false, offT = 0, offC = 0;
@@ -179,6 +173,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     },
     resize() { layoutOffset(); offC = offT; applyView(); },
     destroy() {
+      undock(); offSong();
       removeEventListener('keydown', onKey, true);
       root.remove(); controls.autoRotate = false; controls.autoRotateSpeed = spd0; controls.enabled = true; freeLimits();
       camera.near = near0; camera.clearViewOffset(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
