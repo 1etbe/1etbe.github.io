@@ -15,7 +15,7 @@ const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentCol
 
 const CSS = `
 .wp{--ink:#eef1f6;--mute:#b8c2d6;--acc:#f2c14e;position:fixed;z-index:6;padding:10px 12px;border-radius:12px;color:var(--ink);font:13px/1.5 "Noto Sans TC",system-ui,sans-serif;box-sizing:border-box}
-.wp[hidden]{display:none}
+.wp[hidden]{display:none!important}
 .wp *{box-sizing:border-box}
 .wp.dock{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
 .wp.float{right:max(14px,3vw);bottom:calc(max(12px,2.5vh) + 72px);width:min(340px,calc(100vw - 28px));background:rgba(8,10,14,.78);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.12);transition:transform .35s ease}

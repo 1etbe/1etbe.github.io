@@ -69,7 +69,8 @@ const CSS = `
 .ty .ty-chev{right:182px}
 .ty .ty-chev svg{transform:rotate(90deg)}
 .ty .ty-chev[aria-expanded=true] svg{transform:rotate(-90deg)}
-.ty .ty-bar{bottom:calc(max(12px,2.5vh) + var(--ph,0px));transition:bottom .35s ease}
+.ty .ty-bar{bottom:calc(max(12px,2.5vh) + var(--ph,0px));transition:opacity .25s ease,transform .3s ease,visibility 0s}
+.ty.ty-nobar .ty-bar{opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,24px);transition:opacity .2s ease,transform .3s ease,visibility 0s linear .3s}
 }
 @media(prefers-reduced-motion:reduce){.ty .ty-story,.ty .ty-bar,.ty .ty-chev svg{transition:none!important}}
 `;
@@ -152,9 +153,10 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
     if (!vert || !open) setFull(false);
     const H = sheetHeights(q('.ty-plate').getBoundingClientRect().bottom);
     root.style.setProperty('--sh', H.half + 'px'); root.style.setProperty('--shf', H.full + 'px');
-    const ph = vert ? (open ? H.half : 0) + 44 : 0;          // 半版：控制列讓出面板（＋上面那排分頁）的高度
+    const ph = vert ? 44 : 0;          // 半版：控制列只讓出上面那排分頁；面板拉起來時控制列先藏起來，收起再出現
     root.style.setProperty('--ph', ph + 'px');
-    offT = vert ? (open ? ph + q('.ty-bar').offsetHeight + 12 : 0) : (open && innerWidth >= 760 ? story.offsetWidth : 0);
+    offT = vert ? (open ? H.half + ph : 0) : (open && innerWidth >= 760 ? story.offsetWidth : 0);
+    const hideBar = vert && open; root.classList.toggle('ty-nobar', hideBar); q('.ty-bar').inert = hideBar;
     root.style.setProperty('--pw', (vert ? 0 : offT) + 'px');
   }
   function applyView() {
