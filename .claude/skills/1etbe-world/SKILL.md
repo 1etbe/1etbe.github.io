@@ -148,7 +148,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 - 對應文章 0004（散篇，`series: 'misc'`），`onIsland: true, scale: 0.55, angle: 20, clear: 3.2`：一條橫貫散篇島的破爛柏油路。路長依島的大小（`2 × 0.74R × stretch / scale`）。
 - 島上的柵欄可以拉長、等比例縮小：config 的 `fenceSpan`（沿路的起迄，世界單位，目前 [-8.3, 13]）與選填的 `fenceHeight`（世界單位，目前 0.7；原本 2.75）。`work.js` 換算成 `createFence` 的 `k`（只縮鐵條與火花，路不縮）、`cx`、`fenceLength`；`core.aim`／`core.views` 跟著換，`fit(v, aspect, aim)`。獨立頁不受影響（k=1）。 config 的 `enterView`（`from: [沿長軸, 橫過長軸, 離路面高度]`、`at: [沿長軸, 高度]`、選填 `narrow: { from, at }`，世界單位）→ 進入時的鏡頭；寬畫面在路上低低地往北看（左颱風、右大樓），扣掉文字面板後寬高比 < 1.5（手機、窄筆電）改用 narrow：退到路南邊草地站高一點，大樓和颱風靠在一起。
 - 路面是格網：`m(x, z)` = 離路緣的距離（加上咬缺和坑洞），邊緣格點往下沉進土裡；底下一層土（`SOIL`）比島的草地高一點點。裂縫、碎石、小草、咸豐草（白花瓣黃花心）都是程式產生的，草會隨風擺。獨立頁用 `ground: true` 墊一塊和島一樣的土丘。
-- 配樂：Hello again - liana flores（YouTube 嵌入，和颱風同一種做法），文字分頁下方的音符按鈕。
+- 配樂：liana flores - Hello again（YouTube 嵌入，和颱風同一種做法），文字分頁下方的音符按鈕。
 - `core.js`：路（見上）、鐵條（兩族 45° 斜線 x−y=c、x+y=c，間距 S=2.5、高 H=5、長 FL=30；到頂端繞著對方捲一圈半）、交會火花、機車排氣、風。全部鐵條合成一個網格，生長用 shader 的 `uG`（生長時鐘）裁切，新長的部分白亮、`AGE` 秒後暗成灰。
 - 交會事件（`events`）＝兩根鐵條相交、第二根抵達的時刻；頂端的交會是大的一聲。`update()` 回傳這一幀發生的事件，聲音由 `ui.js` 播。
 - `sound.js`：Web Audio 即時合成（鏗、嘶嘶、沙沙、嘎啦、機車經過），沒有音檔。
@@ -160,7 +160,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 - 對應文章 0006（散篇），`onIsland: true, scale: 0.5, angle: 183, spot: [16, -6.5]`：路北側、柵欄盡頭的一棟破損大樓；陽台在頂樓（那一戶一路完整到屋頂，其他部分塌了），朝北面向颱風；前面開放、左右兩側是白鐵窗（拉長六角格），盆栽放在陽台前緣，兩條藤垂到外面。
 - 大樓、陽台、鐵窗、瓦礫是**實體網格**（自己堆的方塊，合成兩個 Mesh：混凝土、鐵窗），受世界的燈照；黃金葛、盆、土、浮塵是**點**。
 - 葉影／盆影／鐵窗格影：建置時用 CPU 算（`shadeAt`），烘進葉子的點（`aLit`）和地磚、陽台後牆的 canvas 貼圖（牆的門窗用 alphaTest 挖空）。
-- `ui.js`：原文八段（照搬 0006）、配樂 La femme d'argent - Air、近看盆栽（站在盆栽後面越過它往外看，遠處就是颱風；只在牆這一側擺動、不會穿牆）／看整棟、風、自動環繞。進入時把相機 `near` 暫時調成 0.02，離開還原。LOD：距離 <90 才畫點，大樓一直都在。
+- `ui.js`：原文八段（照搬 0006）、配樂 Air - La femme d'argent、近看盆栽（站在盆栽後面越過它往外看，遠處就是颱風；只在牆這一側擺動、不會穿牆）／看整棟、風、自動環繞。進入時把相機 `near` 暫時調成 0.02，離開還原。LOD：距離 <90 才畫點，大樓一直都在。
 
 ## 日晷（works/sundial/）
 

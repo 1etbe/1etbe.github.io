@@ -81,7 +81,7 @@ const STANZAS = [
 ];
 const NUM = '0006', TITLE = '窗台上的盆栽';
 // 配樂
-const SONG = { id: 'BswuwCn1hBo', url: 'https://music.youtube.com/watch?v=BswuwCn1hBo', name: "La femme d'argent - Air" };
+const SONG = { id: 'BswuwCn1hBo', url: 'https://music.youtube.com/watch?v=BswuwCn1hBo', name: "Air - La femme d'argent" };
 const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.4L9 8.9z"/></svg>';
 let origUrl = null, origLoaded = null;
 
@@ -103,7 +103,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   // 曲名用 textContent 放進去（裡面有撇號）
   const mic = q('.po-mic'), songBtn = q('.song');
   mic.innerHTML = NOTE; mic.title = SONG.name; mic.setAttribute('aria-label', '播放 ' + SONG.name);
-  songBtn.innerHTML = NOTE; songBtn.append(`《 ${SONG.name} 》`);
+  songBtn.innerHTML = NOTE; songBtn.append(`《${SONG.name}》`);
 
   body.append(...STANZAS.map((t) => { const p = document.createElement('p'); p.className = 'st'; p.textContent = t; return p; }));
   const orig = document.createElement('a'); orig.className = 'orig'; orig.textContent = `閱讀原文 ${NUM} →`; orig.hidden = true; body.append(orig);
