@@ -115,7 +115,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 
 ### A′. 住在系列的島上、可以原地進入（`config.js` 寫 `onIsland: true`）——例如柵欄
 
-- config 另外可寫 `scale`（縮放）、`angle`（方向，度）、`clear`（這個半寬內不放石碑，給路用）、`spot`（`[沿長軸, 橫過長軸]`，相對島中心；不寫就在島中心）。
+- config 另外可寫 `scale`（縮放）、`angle`（方向，度）、`clear`（這個半寬內不放石碑，給路用）、`spot`（`[沿長軸, 橫過長軸]`，相對島中心；不寫就在島中心）、`lawn`（世界單位，作品周圍這個半徑內不長草（邊緣參差），`grassField` 的 `lawns`；茶桌椅用）。
 - 島的形狀：`SERIES`／`MISC` 可寫 `size`（R 乘上去）、`stretch`＋`axis`（沿 axis 度方向拉長，石碑仍排在中間的圓上）。`world.island` 會多給 `stretch`。
 - 草地：島寫 `grass: true`（每平方單位 28 根）或數字（每平方單位幾根；散篇島目前 84）→ `world.js` 的 `grassField()`：每根草一片細長三角形（7 頂點、5 三角形，高 0.17–0.42、底寬 0.05 往尖端收窄），全部草是一個 `InstancedBufferGeometry`（`iA`＝x、z、高、傾倒方向；`iB`＝擺動相位、明暗、枯黃、鏽色），一次繪製；草片在 shader 裡側身面向鏡頭，太遠至少約 1 像素寬（用 `uScale` 算）。2026-12 以前是一串點，網站主人想要草更多，換成三角形後同樣效能約可長三倍。枯黃區用低頻雜訊決定，路（`clear` 帶＋0.6）與石碑旁不長；遠一點的草混一點天空色（朦朧）。柔光層拿掉了（網站主人不要）。遠近用 `instanceCount`（草的順序本來就隨機）：<70 全部、<160 一半、<320 四分之一、更遠 12%。顏色跟 `uDay`／`uDusk`，`grassU.uScale` 每幀設成 pointScale。手機（pointer: coarse 或螢幕短邊 < 700）草只長一半。
 - `mount(THREE, world)` 會多收到 `world.island = { R, top, scale, angle }`（`top` 是島頂草地高度 `ISLAND_TOP` = 1.95）。作品自己縮放、決定高度；世界把它放到島中心、轉到 `angle`，`w.center` 就是作品物件的位置。
@@ -161,6 +161,16 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 - 大樓、陽台、鐵窗、瓦礫是**實體網格**（自己堆的方塊，合成兩個 Mesh：混凝土、鐵窗），受世界的燈照；黃金葛、盆、土、浮塵是**點**。
 - 葉影／盆影／鐵窗格影：建置時用 CPU 算（`shadeAt`），烘進葉子的點（`aLit`）和地磚、陽台後牆的 canvas 貼圖（牆的門窗用 alphaTest 挖空）。
 - `ui.js`：原文八段（照搬 0006）、配樂 Air - La femme d'argent、近看盆栽（站在盆栽後面越過它往外看，遠處就是颱風；只在牆這一側擺動、不會穿牆）／看整棟、風、自動環繞。進入時把相機 `near` 暫時調成 0.02，離開還原。LOD：距離 <90 才畫點，大樓一直都在。
+
+## 紅茶茶包 & 柚香（works/tea/）
+
+- 對應文章 0005（散篇），`onIsland: true, scale: 0.9, angle: 20, spot: [3, 5.5], lawn: 1.6`：路南側草地上一張圓木桌、兩張椅子（黑鐵框、灰椅墊、木椅背），桌上一杯紅茶。房間、花瓶、柚子網站主人不要。
+- 作品座標是公尺（桌高 0.75）。世界沒有陰影貼圖和環境反射，所以 `core.js` 自己帶：桌、椅、杯下各一片柔和的圓影（blob），和一張程式畫的小環境貼圖（`envTex`，equirect，給瓷杯、水面、紙的反光）。
+- 茶包是正四面體（PET 網，`netTex`），水面切在高度 0.6：露出水面像冰山一樣雪白（`uSnow`），水下從淺琥珀漸層到深紅褐（`uUnder`、`ICE` shader 片段）；水面上的白色倒影是 `reflMat` 在 shader 裡把反射光線和四面體求交（`uBagInv`、`uPl`），畫在茶包之後。
+- 茶湯會吸光：水面、內壁、杯底用乘法混合（`volMat`）乘上茶色，越深越濃；水面之後畫的東西（茶包、泡泡）自己在 shader 裡乘茶色（`UNDER`／`ICE`）。杯底有一塊實心的瓷（`foot`），杯身透明時也擋住桌面。
+- 一開始就是「透視杯身」（杯身透明度 `cutLevel` 0.03）；泡泡（近百顆，下大上小，茶色反光）在茶包裡水面附近，杯緣內壁有幾簇泡沫，跟著漩渦慢慢繞；杯裡的粒子是淺茶色（精華＋對流＋旋轉）。
+- 段落：全景、茶杯、冰山、泡泡、地基、漩渦（`ORDER`）；原文八段的後四段都對應漩渦（`STANZA_VIEW`）。「小船」放一艘摺紙小船到茶面上繞。配樂《Far Caspian - Let's Go Outside》。網站主人調好的數值在 `core.js` 的 `DEFAULTS`。
+- 點的大小：世界裡 `U.uScale = pointScale × scale`（和盆栽一樣）；LOD：距離 < 30 才畫粒子和茶包裡的東西，遠了只留桌椅和杯子。進入時近裁切面跟著鏡頭到目標的距離調（`0.03 × 距離`），離開還原。
 
 ## 日晷（works/sundial/）
 

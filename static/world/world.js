@@ -262,7 +262,12 @@ function buildIsland(i) {
     s.userData = { kind: 'post', post: p, island: i };
     g.add(s); pickables.push(s);
   });
-  if (i.grass) g.add(grassField(i, strip, posts.map((p, n) => { const a = angleOf(n, posts.length); return [Math.cos(a) * ring, Math.sin(a) * ring]; })));
+  // config 的 lawn（選填，世界單位）：作品周圍這個半徑內的草剪掉（例如茶桌椅），[x, z, 半徑]（島的座標）
+  const lawns = living.filter((w) => w.lawn).map((w) => {
+    const a = (i.axis * Math.PI) / 180, [u, v] = w.spot || [0, 0];
+    return [u * Math.cos(a) + v * Math.sin(a), -u * Math.sin(a) + v * Math.cos(a), w.lawn];
+  });
+  if (i.grass) g.add(grassField(i, strip, posts.map((p, n) => { const a = angleOf(n, posts.length); return [Math.cos(a) * ring, Math.sin(a) * ring]; }), lawns));
 
   // 小型作品放在島中央（preview.js），大型作品用 at 放在海上（work.js）
   onIsland.forEach((w, n) => {
@@ -295,7 +300,7 @@ function buildIsland(i) {
 // 路（clear 帶）和石碑旁邊不長；草跟著世界的時間變亮變暗，隨風擺。
 const grassU = { uTime: U.uTime, uDay: U.uDay, uDusk: U.uDusk, uScale: { value: 800 } };
 const grassMats = [];
-function grassField(i, strip, stones) {
+function grassField(i, strip, stones, lawns = []) {
   const r = rng(hash(i.id + ':grass'));
   const ax = (i.axis * Math.PI) / 180, ca = Math.cos(ax), sa = Math.sin(ax);
   const sphi = strip ? -((strip.angle || 0) * Math.PI) / 180 : 0, sClear = strip ? strip.clear + 0.6 : 0;
@@ -311,6 +316,7 @@ function grassField(i, strip, stones) {
     if (strip && Math.abs(-Math.sin(sphi) * x + Math.cos(sphi) * z) < sClear + (r() - 0.5) * 0.8) continue;
     if (stones.some(([sx, sz]) => (sx - x) ** 2 + (sz - z) ** 2 < 0.55)) continue;
     const dry = Math.max(0, nz(x + i.pos[0], z + i.pos[1]) - 0.62) * 3.2 + (r() < 0.07 ? 0.5 : 0);   // 枯黃的區域，和零星幾根
+    if (lawns.some(([lx, lz, lr]) => (lx - x) ** 2 + (lz - z) ** 2 < lr * lr * (0.75 + 0.5 * r()))) continue;   // 作品周圍的草剪掉（邊緣參差）
     const h = 0.17 + r() * 0.25 * (1 - Math.min(0.5, dry * 0.4));
     A.push(x, z, h, r() * Math.PI * 2);                    // 位置、高度、傾倒方向
     B.push(r() * 6.283, 0.85 + r() * 0.3, dry, r() * 0.4); // 擺動相位、明暗、枯黃、鏽色
