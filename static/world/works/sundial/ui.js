@@ -31,6 +31,12 @@ const CSS = `
 .sd .sd-mic svg{width:20px;height:20px}
 .sd .sd-pcard{margin:16px 16px 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
 .sd .sd-pcard[hidden]{display:none}
+/* 收起：文字面板最上方的「›」 */
+.sd .sd-head{flex:none;display:flex;justify-content:flex-end;padding:6px 6px 0}
+.sd .sd-close{width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mute);display:grid;place-items:center}
+.sd .sd-close:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+.sd .sd-pcard{margin-top:2px}
+.sd .sd-inner{padding-top:4px}
 .sd .plrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-bottom:6px}
 .sd .plx{min-height:36px;padding:0 10px;font-size:13px}
 .sd .pl{display:block;width:100%;aspect-ratio:16/9;min-height:180px;border:0;border-radius:10px}
@@ -87,7 +93,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   root.className = 'sd';
   root.innerHTML = `
 <div class="sd-plate"><h1>日晷</h1><p>0028 · 0031 · 0032 · writing<br>天亮之前的廣場。等那道光，看熱力旗一面一面插滿。</p><span class="sd-lv" aria-live="polite"></span>${host === 'world' ? '<button class="sd-back" type="button">← 回到世界</button>' : '<a class="sd-back" href="../../#sundial">← 回到世界</a>'}</div>
-<aside class="sd-story" aria-label="原文"><button class="sd-tab" aria-expanded="false">文字</button><button class="sd-mic" type="button" aria-pressed="false">${NOTE}</button><div class="sd-pcard" hidden></div><div class="sd-inner"></div></aside>
+<aside class="sd-story" aria-label="原文"><button class="sd-tab" aria-expanded="false">文字</button><button class="sd-mic" type="button" aria-pressed="false">${NOTE}</button><div class="sd-head"><button class="sd-close" type="button" aria-label="收起文字" title="收起"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="sd-pcard" hidden></div><div class="sd-inner"></div></aside>
 <div class="sd-bar" role="toolbar" aria-label="日晷控制">
 <button data-stage="1">朝</button><button data-stage="2">朝 2</button><button data-stage="3">朝 3</button><button class="b-all">全景</button><button class="b-bird">看鳥</button><button class="b-air" aria-pressed="false">空氣聲</button>
 </div>`;
@@ -152,8 +158,18 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     if (Pw < 0.5) { camera.clearViewOffset(); camera.aspect = W / Hh; } else { camera.aspect = (W + Pw) / Hh; camera.setViewOffset(W + Pw, Hh, Pw, 0, W, Hh); }
     camera.updateProjectionMatrix();
   }
-  function setOpen(o) { open = o; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
+  function setOpen(o) { open = o; q('.sd-close').inert = !o; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open);
+  // 收起：上方的「›」、Esc（面板開著時先收面板，再按一次才離開作品）、手機往右滑
+  q('.sd-close').onclick = () => { setOpen(false); tab.focus(); };
+  function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
+  addEventListener('keydown', onKey, true);
+  let swX = 0, swY = 0, swN = 0;
+  story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
+  story.addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY;
+    if (open && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false);
+  }, { passive: true });
   setOpen(innerWidth > 900);
 
   // ── 段落與鏡頭 ──
@@ -236,6 +252,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     resize() { layoutOffset(); offC = offT; applyView(); },
     setStage,
     destroy() {
+      removeEventListener('keydown', onKey, true);
       controls.removeEventListener('start', stopFly);
       if (audio) { audio.ctx.close().catch(() => {}); audio = null; }
       root.remove();

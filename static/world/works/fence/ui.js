@@ -33,6 +33,12 @@ const CSS = `
 .fe .fe-mic svg{width:20px;height:20px}
 .fe .fe-pcard{margin:16px 16px 0;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
 .fe .fe-pcard[hidden]{display:none}
+/* 收起：文字面板最上方的「›」 */
+.fe .fe-head{flex:none;display:flex;justify-content:flex-end;padding:6px 6px 0}
+.fe .fe-close{width:44px;min-height:44px;padding:0;border:0;background:none;color:var(--mute);display:grid;place-items:center}
+.fe .fe-close:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+.fe .fe-pcard{margin-top:2px}
+.fe .fe-inner{padding-top:4px}
 .fe .plrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-bottom:6px}
 .fe .plx{min-height:36px;padding:0 10px;font-size:13px}
 .fe .pl{display:block;width:100%;aspect-ratio:16/9;min-height:180px;border:0;border-radius:10px}
@@ -65,7 +71,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   root.className = 'fe';
   root.innerHTML = `
 <div class="fe-plate"><h1>路邊的交叉鐵柵欄</h1><p>${NUM} · writing<br>柵欄長好之後，按住一條鐵線慢慢滑過去。</p><span class="fe-lv" aria-live="polite"></span>${host === 'world' ? '<button class="fe-back" type="button">← 回到世界</button>' : '<a class="fe-back" href="../../#fence">← 回到世界</a>'}</div>
-<aside class="fe-story" aria-label="原文"><button class="fe-tab" aria-expanded="false">文字</button><button class="fe-mic" aria-pressed="false" title="${SONG.name}" aria-label="播放 ${SONG.name}">${NOTE}</button><div class="fe-pcard" hidden></div><div class="fe-inner"><div class="fe-tag">${NUM} · writing</div><h2>路邊的交叉鐵柵欄</h2><button class="song" type="button">${NOTE}《 ${SONG.name} 》</button><div class="fe-body"></div></div></aside>
+<aside class="fe-story" aria-label="原文"><button class="fe-tab" aria-expanded="false">文字</button><button class="fe-mic" aria-pressed="false" title="${SONG.name}" aria-label="播放 ${SONG.name}">${NOTE}</button><div class="fe-head"><button class="fe-close" type="button" aria-label="收起文字" title="收起"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="fe-pcard" hidden></div><div class="fe-inner"><div class="fe-tag">${NUM} · writing</div><h2>路邊的交叉鐵柵欄</h2><button class="song" type="button">${NOTE}《 ${SONG.name} 》</button><div class="fe-body"></div></div></aside>
 <div class="fe-bar" role="toolbar" aria-label="柵欄控制">
 <button class="b-grow">重新生長</button><button class="b-fast" aria-pressed="false">快轉</button><button class="b-snd" aria-pressed="true">聲音</button><button class="b-top" aria-pressed="false">正面</button><button class="b-spin" aria-pressed="false">自動環繞</button>
 </div>`;
@@ -109,8 +115,18 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
     if (P < 0.5) { camera.clearViewOffset(); camera.aspect = W / Hh; } else { camera.aspect = (W + P) / Hh; camera.setViewOffset(W + P, Hh, P, 0, W, Hh); }
     camera.updateProjectionMatrix();
   }
-  function setOpen(o) { open = o; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
+  function setOpen(o) { open = o; q('.fe-close').inert = !o; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open);
+  // 收起：上方的「›」、Esc（面板開著時先收面板，再按一次才離開作品）、手機往右滑
+  q('.fe-close').onclick = () => { setOpen(false); tab.focus(); };
+  function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
+  addEventListener('keydown', onKey, true);
+  let swX = 0, swY = 0, swN = 0;
+  story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
+  story.addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY;
+    if (open && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false);
+  }, { passive: true });
   function showStanza(i) {
     if (i === cur) return; cur = i;
     stEls.forEach((e, k) => e.classList.toggle('on', k === i));
@@ -206,6 +222,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
     },
     resize() { layoutOffset(); offC = offT; applyView(); },
     destroy() {
+      removeEventListener('keydown', onKey, true);
       removeEventListener('pointerdown', onDown, true); removeEventListener('pointermove', onMove, true);
       removeEventListener('pointerup', onUp, true); removeEventListener('pointercancel', onUp, true);
       if (touching) onUp();
