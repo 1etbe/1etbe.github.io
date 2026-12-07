@@ -115,7 +115,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
 
   // ── 配樂（共用播放器 player.js：回到世界、進別的作品都繼續播）──
   const mic = q('.fe-mic'), pcard = q('.fe-pcard');
-  const undock = player.dock(pcard);
+  const undock = player.dock(pcard, { avoid: q('.fe-plate') });
   const mine = () => player.current()?.id === SONG.id;
   const syncMic = () => mic.setAttribute('aria-pressed', String(mine()));
   const offSong = player.onChange(syncMic); syncMic();
@@ -125,7 +125,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   mic.addEventListener('animationend', () => mic.classList.remove('hint'));
   if (player.current() && !mine()) hintMic();
   function stopPlay() { player.stop(); }
-  function play() { player.play(SONG); if (!open) setOpen(true); }
+  function play() { player.play(SONG); if (!open && !isSheet()) setOpen(true); }   // 手機：播放器在右上角，不必拉起文字面板
   mic.onclick = () => (mine() ? stopPlay() : play());
   q('.song').onclick = () => (mine() ? null : play());
 
