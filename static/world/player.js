@@ -10,8 +10,11 @@
 //         const off = player.onChange((song) => …);    // 換歌／停止時通知（用來更新音符按鈕的亮暗）
 //         destroy 時 undock(); off();
 //   寬螢幕：播放器蓋在 pcard 那一格上（每幀跟著那一格的位置與寬度），pcard 的高度跟著播放器。
-//   窄螢幕（< 760，文字面板是下方半版時）：播放器浮在右上角、標題卡旁邊，pcard 收起，面板只放文字；
+//   窄螢幕（< 760，文字面板是下方半版時）：播放器浮在標題卡下面、整個畫面寬，pcard 收起，面板只放文字；
 //         「收起」後縮成右上角一顆音符小按鈕，點了再打開；文字面板拉高碰到播放器時，也先縮成小按鈕。
+//
+// YouTube 嵌入的畫面至少要 200×200，太小會按不了播放（Instagram 這類 App 內建瀏覽器不會自動播放，一定要點），
+// 所以 iframe 一律 min-height:200px，手機上也不能縮成小卡。
 // 世界：  player.mountButton(bar)；沒有停靠時，播放器浮在右下角，可以用控制列上的音符按鈕收起／打開。
 //
 // 注意：這裡的 class 一律加 wp- 前綴。世界的 index.html 有一個 .dock（底部控制列），
@@ -34,16 +37,16 @@ const CSS = `
 .wp button{min-height:36px;padding:0 10px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
 .wp button:focus-visible,.wp a:focus-visible,.wp-btn:focus-visible,.wp-chip:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .wp.wp-docked .wp-min{display:none}
-.wp iframe{display:block;width:100%;aspect-ratio:16/9;min-height:180px;border:0;border-radius:10px}
+.wp iframe{display:block;width:100%;aspect-ratio:16/9;min-height:200px;border:0;border-radius:10px}
 .wp .wp-alt{display:block;margin:6px 0 0;font-size:12px;color:var(--mute)}
-.wp.wp-top{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n b" "v v" "a a";gap:6px 8px;align-items:start;padding:8px;border-radius:10px}
+.wp.wp-top{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n b" "a b" "v v";gap:2px 8px;align-items:center;padding:7px 8px;border-radius:10px}
 .wp.wp-top .wp-row{display:contents}
-.wp.wp-top .wp-cap{grid-area:n;align-self:center;font-size:12px;line-height:1.4;white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
-.wp.wp-top .wp-pre{display:none}
-.wp.wp-top .wp-acts{grid-area:b;gap:4px}
-.wp.wp-top button{min-height:32px;padding:0 8px;border-radius:8px;font-size:12px}
-.wp.wp-top iframe{grid-area:v;min-height:0;border-radius:6px}
-.wp.wp-top .wp-alt{grid-area:a;margin:0;font-size:11px;line-height:1.4}
+.wp.wp-top .wp-cap{grid-area:n;font-size:13px;line-height:1.35}
+.wp.wp-top .wp-cap .wp-pre{display:none}
+.wp.wp-top .wp-acts{grid-area:b;gap:6px}
+.wp.wp-top button{min-height:34px;padding:0 12px;border-radius:9px}
+.wp.wp-top iframe{grid-area:v;margin-top:5px;border-radius:6px}
+.wp.wp-top .wp-alt{grid-area:a;margin:0;font-size:11px;line-height:1.35}
 .wp.wp-top.wp-hide{transform:translateX(calc(100% + 40px));pointer-events:none}
 .wp-chip{position:fixed;z-index:6;width:44px;height:44px;min-height:44px;display:grid;place-items:center;padding:0;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(8,10,14,.62);backdrop-filter:blur(6px);color:#f2c14e;cursor:pointer}
 .wp-chip[hidden]{display:none!important}
@@ -96,7 +99,7 @@ export function play(s) {
   nm.textContent = song.name; cap.title = song.name;
   chip.title = '打開播放器：' + song.name; chip.setAttribute('aria-label', '打開播放器：' + song.name);
   alt.href = song.url;
-  el.hidden = false; force = false;
+  el.hidden = false; force = true;      // 讀者自己按的歌：先整張打開，讓他按得到播放（面板拉高時也是）
   setExpanded(true);
   place(); emit();
 }
@@ -155,18 +158,19 @@ function placeDocked() {
 
 function placeTop() {
   const m = Math.max(14, innerWidth * 0.03);                            // 和標題卡左邊一樣的邊距
-  let top = Math.max(14, innerHeight * 0.03), cardTop = top, chipTop = top, w = Math.min(240, innerWidth - 2 * m);
+  // 卡片放在標題卡下面、整個畫面寬（YouTube 至少 200×200，標題卡旁邊放不下）；收起後的音符小按鈕在標題卡右邊
+  let top = Math.max(14, innerHeight * 0.03), cardTop = top, chipTop = top;
+  const w = innerWidth - 2 * m;
   if (avoid) {
     const a = avoid.getBoundingClientRect(), room = innerWidth - a.right - 10 - m;
-    top = a.top;
-    if (room >= 180) { cardTop = top; w = Math.min(240, room); } else cardTop = a.bottom + 8;   // 標題卡太寬：放到它下面
+    top = a.top; cardTop = a.bottom + 8;
     chipTop = room >= 44 ? top : a.bottom + 8;
   }
   el.style.right = m + 'px'; el.style.top = cardTop + 'px'; el.style.width = w + 'px';
   chip.style.right = m + 'px'; chip.style.top = chipTop + 'px';
   // 文字面板（連同上緣那排 44px 的分頁）拉高到碰到播放器時，先縮成小按鈕；讀者自己點開就照他的
   const panel = slot.parentElement, pt = panel ? panel.getBoundingClientRect().top - 44 : innerHeight;
-  const clash = cardTop + el.offsetHeight + 8 > pt;
+  const clash = cardTop + el.offsetHeight > pt;
   if (!clash) force = false;
   const show = expanded && (!clash || force);
   el.classList.toggle('wp-hide', !show); el.inert = !show;
