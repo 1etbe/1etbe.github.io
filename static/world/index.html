@@ -56,6 +56,8 @@ input[type=range]{width:160px;accent-color:var(--acc)}
 body.bg .lt,body.bg .dock,body.bg #card,body.bg #dir,body.bg #labels,body.bg #msg{display:none!important}
 #msg{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mute);pointer-events:none}
 @media(max-width:600px){.plate{padding:8px 12px}.plate p{display:none}.dock{gap:6px}.bar{gap:6px;padding:6px;flex-wrap:nowrap}#barBtn{width:38px;padding:0}button,.rng,.btn{padding:0 10px;font-size:14px}.rng>span.lb{display:none}input[type=range]{width:84px}#card{top:auto;bottom:calc(max(12px,2.5vh) + 70px);right:max(10px,3vw);max-height:48vh}#dir{max-height:calc(100vh - 240px)}}
+/* 手機：控制列的按鈕不被壓扁（字不貼邊），讓時間拉桿吃掉剩下的寬度；有歌在播時多一顆音符也排得下 */
+@media(max-width:600px){.bar{gap:4px;padding:5px}.bar>button{flex:none;padding:0 8px}.bar .rng{flex:1 1 auto;padding:0 7px;gap:5px}.bar input[type=range]{flex:1 1 auto;width:auto;min-width:32px}#clock{flex:none;min-width:0}.bar .wp-btn{width:40px;padding:0;justify-content:center}#barBtn{width:36px}}
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
