@@ -3,7 +3,7 @@
 //   每幀 ui.update(dt, info)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 import { AIM, fit } from './core.js?v=__BUILD__';
 import * as player from '../../player.js?v=__BUILD__';
-import { isSheet, sheetHeights, sheetGrip, shareButton } from '../../panel-kit.js?v=__BUILD__';
+import { shareButton } from '../../panel-kit.js?v=__BUILD__';
 import { createSound } from './sound.js?v=__BUILD__';
 
 const CSS = `
@@ -50,21 +50,9 @@ const CSS = `
 /* 分享（標題卡裡、「回到世界」旁邊） */
 .fe .fe-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
 .fe .fe-share:hover{color:var(--ink)}
-/* 窄螢幕（<760px）：文字面板改成從下面拉上來的半版，可以邊看作品邊讀；把手往上滑拉滿、往下滑收起 */
-.fe .fe-grip{display:none;flex:none;height:24px;touch-action:none;cursor:grab}
-.fe .fe-grip::before{content:'';display:block;width:40px;height:4px;margin:10px auto;border-radius:2px;background:rgba(255,255,255,.32)}
+/* 窄螢幕（<760px）：側邊文字面板打開時蓋住大半個畫面，底部控制列先藏起來，收起面板再出現 */
 @media(max-width:759px){
-.fe .fe-story{top:auto;left:0;right:0;width:auto;height:var(--sh,42vh);border-radius:16px 16px 0 0;transform:translateY(calc(100% + 2px));transition:transform .35s ease,height .3s ease}
-.fe .fe-story.open{transform:none}
-.fe .fe-story.full{height:var(--shf,88vh)}
-.fe .fe-grip{display:block}
-.fe .fe-tab,.fe .fe-mic,.fe .fe-chev{left:auto;top:-44px;height:44px;min-height:44px;transform:none;border:1px solid rgba(255,255,255,.14);border-bottom:0;border-radius:12px 12px 0 0}
-.fe .fe-tab{right:64px;width:88px;padding:0;writing-mode:horizontal-tb;letter-spacing:.15em}
-.fe .fe-mic{right:10px;width:48px}
-.fe .fe-chev{right:158px}
-.fe .fe-chev svg{transform:rotate(90deg)}
-.fe .fe-chev[aria-expanded=true] svg{transform:rotate(-90deg)}
-.fe .fe-bar{bottom:calc(max(12px,2.5vh) + var(--ph,0px));transition:opacity .25s ease,transform .3s ease,visibility 0s}
+.fe .fe-bar{transition:opacity .25s ease,transform .3s ease,visibility 0s}
 .fe.fe-nobar .fe-bar{opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,24px);transition:opacity .2s ease,transform .3s ease,visibility 0s linear .3s}
 }
 @media(prefers-reduced-motion:reduce){.fe .fe-story,.fe .fe-bar,.fe .fe-chev svg{transition:none!important}}
@@ -92,7 +80,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   root.className = 'fe';
   root.innerHTML = `
 <div class="fe-plate"><h1>路邊的交叉鐵柵欄</h1><p>${NUM} · writing<br>柵欄長好之後，按住一條鐵線慢慢滑過去。</p><span class="fe-lv" aria-live="polite"></span>${host === 'world' ? '<button class="fe-back" type="button">← 回到世界</button>' : '<a class="fe-back" href="../../#fence">← 回到世界</a>'}<button class="fe-share" type="button">分享</button></div>
-<aside class="fe-story" aria-label="原文"><button class="fe-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="fe-tab" aria-expanded="false">文字</button><button class="fe-mic" aria-pressed="false" title="${SONG.name}" aria-label="播放 ${SONG.name}">${NOTE}</button><div class="fe-grip" aria-hidden="true"></div><div class="fe-pcard" hidden></div><div class="fe-inner"><div class="fe-tag">${NUM} · writing</div><h2>路邊的交叉鐵柵欄</h2><button class="song" type="button">${NOTE}《${SONG.name}》</button><div class="fe-body"></div></div></aside>
+<aside class="fe-story" aria-label="原文"><button class="fe-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="fe-tab" aria-expanded="false">文字</button><button class="fe-mic" aria-pressed="false" title="${SONG.name}" aria-label="播放 ${SONG.name}">${NOTE}</button><div class="fe-pcard" hidden></div><div class="fe-inner"><div class="fe-tag">${NUM} · writing</div><h2>路邊的交叉鐵柵欄</h2><button class="song" type="button">${NOTE}《${SONG.name}》</button><div class="fe-body"></div></div></aside>
 <div class="fe-bar" role="toolbar" aria-label="柵欄控制">
 <button class="b-grow">重新生長</button><button class="b-fast" aria-pressed="false">快轉</button><button class="b-snd" aria-pressed="true">聲音</button><button class="b-top" aria-pressed="false">正面</button><button class="b-spin" aria-pressed="false">自動環繞</button>
 </div>`;
@@ -115,7 +103,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
 
   // ── 配樂（共用播放器 player.js：回到世界、進別的作品都繼續播）──
   const mic = q('.fe-mic'), pcard = q('.fe-pcard');
-  const undock = player.dock(pcard, { avoid: q('.fe-plate') });
+  const undock = player.dock(pcard);
   const mine = () => player.current()?.id === SONG.id;
   const syncMic = () => mic.setAttribute('aria-pressed', String(mine()));
   const offSong = player.onChange(syncMic); syncMic();
@@ -125,37 +113,28 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   mic.addEventListener('animationend', () => mic.classList.remove('hint'));
   if (player.current() && !mine()) hintMic();
   function stopPlay() { player.stop(); }
-  function play() { player.play(SONG); if (!open && !isSheet()) setOpen(true); }   // 手機：播放器在右上角，不必拉起文字面板
+  function play() { player.play(SONG); if (!open) setOpen(true); }
   mic.onclick = () => (mine() ? stopPlay() : play());
   q('.song').onclick = () => (mine() ? null : play());
 
   // ── 文字面板（打開時把畫面中心往左挪）──
   let open = false, offT = 0, offC = 0;
-  let vert = false, full = false;
-  function setFull(f) { full = f; story.classList.toggle('full', f); }
   function layoutOffset() {
-    vert = isSheet();
-    if (!vert || !open) setFull(false);
-    const H = sheetHeights(q('.fe-plate').getBoundingClientRect().bottom);
-    root.style.setProperty('--sh', H.half + 'px'); root.style.setProperty('--shf', H.full + 'px');
-    const ph = vert ? 44 : 0;          // 半版：控制列只讓出上面那排分頁；面板拉起來時控制列先藏起來，收起再出現
-    root.style.setProperty('--ph', ph + 'px');
-    offT = vert ? (open ? H.half + ph : 0) : (open && innerWidth >= 760 ? story.offsetWidth : 0);
-    const hideBar = vert && open; root.classList.toggle('fe-nobar', hideBar); q('.fe-bar').inert = hideBar;
-    root.style.setProperty('--pw', (vert ? 0 : offT) + 'px');
+    offT = open && innerWidth >= 760 ? story.offsetWidth : 0;
+    const hideBar = open && innerWidth < 760;   // 窄螢幕：面板蓋住大半個畫面，控制列先藏起來
+    root.classList.toggle('fe-nobar', hideBar); q('.fe-bar').inert = hideBar;
+    root.style.setProperty('--pw', offT + 'px');
   }
   function applyView() {
     const W = innerWidth, H = innerHeight, P = offC;
     if (P < 0.5) { camera.clearViewOffset(); camera.aspect = W / H; }
-    else if (vert) { camera.aspect = W / (H + P); camera.setViewOffset(W, H + P, 0, P, W, H); }   // 半版面板：畫面中心往上挪
     else { camera.aspect = (W + P) / H; camera.setViewOffset(W + P, H, P, 0, W, H); }
     camera.updateProjectionMatrix();
   }
   function setOpen(o) { open = o; const ch = q('.fe-chev'); ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開'; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open);
-  // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；側邊面板往右滑收起；半版面板用把手
+  // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；面板往右滑收起
   q('.fe-chev').onclick = () => setOpen(!open);
-  sheetGrip(q('.fe-grip'), { isOpen: () => open, isFull: () => full, setFull, close: () => setOpen(false) });
   shareButton(q('.fe-share'), { id: 'fence', title: q('.fe-plate h1').textContent });
   function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
   addEventListener('keydown', onKey, true);
@@ -163,7 +142,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
   story.addEventListener('touchend', (e) => {
     const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY;
-    if (open && !vert && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false);
+    if (open && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false);
   }, { passive: true });
   // 原文整篇照常顯示，讀者自己捲著讀（網站主人 2026-12 定：不跟著生長分段亮起）
 

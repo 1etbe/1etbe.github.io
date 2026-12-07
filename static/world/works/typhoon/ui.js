@@ -3,7 +3,7 @@
 //   每幀 ui.update(dt, moved)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 import { LBL, SIDE, TOP, AIM } from './core.js?v=__BUILD__';
 import * as player from '../../player.js?v=__BUILD__';
-import { isSheet, sheetHeights, sheetGrip, shareButton } from '../../panel-kit.js?v=__BUILD__';
+import { shareButton } from '../../panel-kit.js?v=__BUILD__';
 
 const CSS = `
 .ty{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(6,10,22,.64);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
@@ -55,21 +55,9 @@ const CSS = `
 /* 分享（標題卡裡、「回到世界」旁邊） */
 .ty .ty-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
 .ty .ty-share:hover{color:var(--ink)}
-/* 窄螢幕（<760px）：文字面板改成從下面拉上來的半版，可以邊看作品邊讀；把手往上滑拉滿、往下滑收起 */
-.ty .ty-grip{display:none;flex:none;height:24px;touch-action:none;cursor:grab}
-.ty .ty-grip::before{content:'';display:block;width:40px;height:4px;margin:10px auto;border-radius:2px;background:rgba(255,255,255,.32)}
+/* 窄螢幕（<760px）：側邊文字面板打開時蓋住大半個畫面，底部控制列先藏起來，收起面板再出現 */
 @media(max-width:759px){
-.ty .ty-story{top:auto;left:0;right:0;width:auto;height:var(--sh,42vh);border-radius:16px 16px 0 0;transform:translateY(calc(100% + 2px));transition:transform .35s ease,height .3s ease}
-.ty .ty-story.open{transform:none}
-.ty .ty-story.full{height:var(--shf,88vh)}
-.ty .ty-grip{display:block}
-.ty .ty-tab,.ty .ty-mic,.ty .ty-chev{left:auto;top:-44px;height:44px;min-height:44px;transform:none;border:1px solid rgba(255,255,255,.14);border-bottom:0;border-radius:12px 12px 0 0}
-.ty .ty-tab{right:64px;width:112px;padding:0;writing-mode:horizontal-tb;letter-spacing:.15em}
-.ty .ty-mic{right:10px;width:48px}
-.ty .ty-chev{right:182px}
-.ty .ty-chev svg{transform:rotate(90deg)}
-.ty .ty-chev[aria-expanded=true] svg{transform:rotate(-90deg)}
-.ty .ty-bar{bottom:calc(max(12px,2.5vh) + var(--ph,0px));transition:opacity .25s ease,transform .3s ease,visibility 0s}
+.ty .ty-bar{transition:opacity .25s ease,transform .3s ease,visibility 0s}
 .ty.ty-nobar .ty-bar{opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,24px);transition:opacity .2s ease,transform .3s ease,visibility 0s linear .3s}
 }
 @media(prefers-reduced-motion:reduce){.ty .ty-story,.ty .ty-bar,.ty .ty-chev svg{transition:none!important}}
@@ -91,7 +79,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   root.className = 'ty';
   root.innerHTML = `
 <div class="ty-plate"><h1>颱風誕生</h1><p>Let the wind cut those wings.<br>藝術化示意，不是氣象模擬。</p><span class="ty-lv"></span>${host === 'world' ? '<button class="ty-back" type="button">← 回到世界</button>' : '<a class="ty-back" href="../../#typhoon">← 回到世界</a>'}<button class="ty-share" type="button">分享</button></div>
-<aside class="ty-story" aria-label="五個階段的文字"><button class="ty-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="ty-tab" aria-expanded="false"><span>文字</span><span class="n">1/5</span></button><div class="ty-grip" aria-hidden="true"></div><div class="ty-pcard" hidden></div><div class="ty-inner" aria-live="polite"><div class="ty-tag"></div><h2></h2><div class="ty-body"></div></div></aside>
+<aside class="ty-story" aria-label="五個階段的文字"><button class="ty-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="ty-tab" aria-expanded="false"><span>文字</span><span class="n">1/5</span></button><div class="ty-pcard" hidden></div><div class="ty-inner" aria-live="polite"><div class="ty-tag"></div><h2></h2><div class="ty-body"></div></div></aside>
 <div class="ty-bar" role="toolbar" aria-label="颱風控制">
 <label class="ty-rng">強度<input type="range" min="0" max="100" step="0.1" aria-label="颱風強度 0 到 100%"></label>
 <button class="b-birth">誕生</button><button class="b-cont" aria-pressed="false">繼續</button><button class="b-top" aria-pressed="false">俯視</button><button class="b-spin" aria-pressed="true">自動環繞</button><button class="b-lite" aria-pressed="false">輕量模式</button>
@@ -105,7 +93,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
 
   // 配樂：放在文字面板最上方，不擋颱風
   const mic = document.createElement('button'); mic.className = 'ty-mic'; mic.setAttribute('aria-pressed', 'false'); mic.title = KY.name; mic.setAttribute('aria-label', '播放 ' + KY.name); mic.innerHTML = NOTE; story.append(mic);
-  const undock = player.dock(pcard, { avoid: q('.ty-plate') });
+  const undock = player.dock(pcard);
   const mine = () => player.current()?.id === KY.id;
   const syncMic = () => mic.setAttribute('aria-pressed', String(mine()));
   const offSong = player.onChange(syncMic); syncMic();
@@ -115,7 +103,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   mic.addEventListener('animationend', () => mic.classList.remove('hint'));
   if (player.current() && !mine()) hintMic();
   function stopPlay() { player.stop(); }
-  function play() { player.play(KY); if (!open && !isSheet()) setOpen(true); }   // 手機：播放器在右上角，不必拉起文字面板
+  function play() { player.play(KY); if (!open) setOpen(true); }
   mic.onclick = () => (mine() ? stopPlay() : play());
 
   // 五階段文字
@@ -146,31 +134,22 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   origLoaded.then(() => { if (curStage >= 0) showStage(curStage, true); });
 
   // 文字面板打開時，把畫面中心往左挪，颱風不會被蓋住
-  let vert = false, full = false;
-  function setFull(f) { full = f; story.classList.toggle('full', f); }
   function layoutOffset() {
-    vert = isSheet();
-    if (!vert || !open) setFull(false);
-    const H = sheetHeights(q('.ty-plate').getBoundingClientRect().bottom);
-    root.style.setProperty('--sh', H.half + 'px'); root.style.setProperty('--shf', H.full + 'px');
-    const ph = vert ? 44 : 0;          // 半版：控制列只讓出上面那排分頁；面板拉起來時控制列先藏起來，收起再出現
-    root.style.setProperty('--ph', ph + 'px');
-    offT = vert ? (open ? H.half + ph : 0) : (open && innerWidth >= 760 ? story.offsetWidth : 0);
-    const hideBar = vert && open; root.classList.toggle('ty-nobar', hideBar); q('.ty-bar').inert = hideBar;
-    root.style.setProperty('--pw', (vert ? 0 : offT) + 'px');
+    offT = open && innerWidth >= 760 ? story.offsetWidth : 0;
+    const hideBar = open && innerWidth < 760;   // 窄螢幕：面板蓋住大半個畫面，控制列先藏起來
+    root.classList.toggle('ty-nobar', hideBar); q('.ty-bar').inert = hideBar;
+    root.style.setProperty('--pw', offT + 'px');
   }
   function applyView() {
     const W = innerWidth, H = innerHeight, P = offC;
     if (P < 0.5) { camera.clearViewOffset(); camera.aspect = W / H; }
-    else if (vert) { camera.aspect = W / (H + P); camera.setViewOffset(W, H + P, 0, P, W, H); }   // 半版面板：畫面中心往上挪
     else { camera.aspect = (W + P) / H; camera.setViewOffset(W + P, H, P, 0, W, H); }
     camera.updateProjectionMatrix();
   }
   function setOpen(o) { open = o; const ch = q('.ty-chev'); ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開'; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open);
-  // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；側邊面板往右滑收起；半版面板用把手
+  // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；面板往右滑收起
   q('.ty-chev').onclick = () => setOpen(!open);
-  sheetGrip(q('.ty-grip'), { isOpen: () => open, isFull: () => full, setFull, close: () => setOpen(false) });
   shareButton(q('.ty-share'), { id: 'typhoon', title: q('.ty-plate h1').textContent });
   function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
   addEventListener('keydown', onKey, true);
@@ -178,7 +157,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
   story.addEventListener('touchend', (e) => {
     const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY;
-    if (open && !vert && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false);
+    if (open && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false);
   }, { passive: true });
 
   const stageOf = (pct) => (pct <= 20 ? 0 : pct <= 40 ? 1 : pct <= 60 ? 2 : pct <= 80 ? 3 : 4);

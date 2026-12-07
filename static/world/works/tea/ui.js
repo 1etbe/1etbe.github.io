@@ -3,7 +3,7 @@
 //   每幀 ui.update(dt)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 import { VIEWS, ORDER } from './core.js?v=__BUILD__';
 import * as player from '../../player.js?v=__BUILD__';
-import { isSheet, sheetHeights, sheetGrip, shareButton } from '../../panel-kit.js?v=__BUILD__';
+import { shareButton } from '../../panel-kit.js?v=__BUILD__';
 
 const CSS = `
 .te{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
@@ -47,21 +47,10 @@ const CSS = `
 .te .te-pcard[hidden]{display:none}
 .te .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
 .te .song svg{width:14px;height:14px;flex:none}
-.te .te-grip{display:none;flex:none;height:24px;touch-action:none;cursor:grab}
-.te .te-grip::before{content:'';display:block;width:40px;height:4px;margin:10px auto;border-radius:2px;background:rgba(255,255,255,.32)}
 @media(max-width:600px){.te .te-plate p{display:none}.te .te-bar{gap:6px;padding:6px}.te button,.te .rng{padding:0 10px;font-size:14px}.te .te-step .lbl{min-width:4.5em}}
+/* 窄螢幕（<760px）：側邊文字面板打開時蓋住大半個畫面，底部控制列先藏起來，收起面板再出現 */
 @media(max-width:759px){
-.te .te-story{top:auto;left:0;right:0;width:auto;height:var(--sh,42vh);border-radius:16px 16px 0 0;transform:translateY(calc(100% + 2px));transition:transform .35s ease,height .3s ease}
-.te .te-story.open{transform:none}
-.te .te-story.full{height:var(--shf,88vh)}
-.te .te-grip{display:block}
-.te .te-tab,.te .te-mic,.te .te-chev{left:auto;top:-44px;height:44px;min-height:44px;transform:none;border:1px solid rgba(255,255,255,.14);border-bottom:0;border-radius:12px 12px 0 0}
-.te .te-tab{right:64px;width:88px;padding:0;writing-mode:horizontal-tb;letter-spacing:.15em}
-.te .te-mic{right:10px;width:48px}
-.te .te-chev{right:158px}
-.te .te-chev svg{transform:rotate(90deg)}
-.te .te-chev[aria-expanded=true] svg{transform:rotate(-90deg)}
-.te .te-bar{bottom:calc(max(12px,2.5vh) + var(--ph,0px));transition:opacity .25s ease,transform .3s ease,visibility 0s}
+.te .te-bar{transition:opacity .25s ease,transform .3s ease,visibility 0s}
 .te.te-nobar .te-bar{opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,24px);transition:opacity .2s ease,transform .3s ease,visibility 0s linear .3s}
 }
 @media(prefers-reduced-motion:reduce){.te .te-story,.te .te-bar,.te .te-chev svg{transition:none!important}}
@@ -89,7 +78,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   const root = document.createElement('div'); root.className = 'te';
   root.innerHTML = `
 <div class="te-plate"><h1></h1><p>${NUM} · writing<br>拖曳旋轉，滾輪或雙指縮放；點茶杯靠近。</p>${host === 'world' ? '<button class="te-back" type="button">← 回到世界</button>' : '<a class="te-back" href="../../#tea">← 回到世界</a>'}<button class="te-share" type="button">分享</button></div>
-<aside class="te-story" aria-label="原文"><button class="te-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="te-tab" aria-expanded="false">文字</button><button class="te-mic" aria-pressed="false" aria-label="播放配樂"></button><div class="te-grip" aria-hidden="true"></div><div class="te-pcard" hidden></div><div class="te-inner"><div class="te-tag">${NUM} · writing</div><h2></h2><button class="song" type="button"></button><div class="te-body"></div></div></aside>
+<aside class="te-story" aria-label="原文"><button class="te-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="te-tab" aria-expanded="false">文字</button><button class="te-mic" aria-pressed="false" aria-label="播放配樂"></button><div class="te-pcard" hidden></div><div class="te-inner"><div class="te-tag">${NUM} · writing</div><h2></h2><button class="song" type="button"></button><div class="te-body"></div></div></aside>
 <div class="te-bar" role="toolbar" aria-label="場景控制">
 <button class="b-room">全景</button><div class="te-step"><button class="b-prev" aria-label="上一段">‹</button><span class="rng lbl" aria-live="polite"></span><button class="b-next" aria-label="下一段">›</button></div><button class="b-cut" aria-pressed="true">透視杯身</button><button class="b-spin" aria-pressed="false">自動環繞</button><button class="b-boat" aria-pressed="false">小船</button>
 </div>`;
@@ -111,7 +100,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   origLoaded.then(() => { if (origUrl) { orig.href = origUrl; orig.hidden = false; } });
 
   // 配樂
-  const pcard = q('.te-pcard'), undock = player.dock(pcard, { avoid: q('.te-plate') });
+  const pcard = q('.te-pcard'), undock = player.dock(pcard);
   const mine = () => player.current()?.id === SONG.id;
   const syncMic = () => mic.setAttribute('aria-pressed', String(mine()));
   const offSong = player.onChange(syncMic); syncMic();
@@ -120,36 +109,30 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   function hintMic() { clearTimeout(hintT); hintT = setTimeout(() => { if (!mic.isConnected) return; mic.classList.remove('hint'); void mic.offsetWidth; mic.classList.add('hint'); }, 1200); }
   mic.addEventListener('animationend', () => mic.classList.remove('hint'));
   if (player.current() && !mine()) hintMic();
-  function play() { player.play(SONG); if (!open && !isSheet()) setOpen(true); }   // 手機：播放器在右上角，不必拉起文字面板
+  function play() { player.play(SONG); if (!open) setOpen(true); }
   mic.onclick = () => (mine() ? player.stop() : play());
   songBtn.onclick = () => (mine() ? null : play());
 
   // 文字面板（打開時把畫面中心挪開）
-  let open = false, offT = 0, offC = 0, vert = false, full = false;
-  function setFull(f) { full = f; story.classList.toggle('full', f); }
+  let open = false, offT = 0, offC = 0;
   function layoutOffset() {
-    vert = isSheet(); if (!vert || !open) setFull(false);
-    const pb = q('.te-plate').getBoundingClientRect().bottom, H = sheetHeights(pb);
-    root.style.setProperty('--sh', H.half + 'px'); root.style.setProperty('--shf', H.full + 'px');
-    const ph = vert ? 44 : 0; root.style.setProperty('--ph', ph + 'px');   // 半版：控制列只讓出上面那排分頁；面板拉起來時控制列先藏起來，收起再出現
-    offT = vert ? (open ? H.half + ph : 0) : (open && innerWidth >= 760 ? story.offsetWidth : 0);
-    const hideBar = vert && open; root.classList.toggle('te-nobar', hideBar); q('.te-bar').inert = hideBar;
-    root.style.setProperty('--pw', (vert ? 0 : offT) + 'px');
+    offT = open && innerWidth >= 760 ? story.offsetWidth : 0;
+    const hideBar = open && innerWidth < 760;   // 窄螢幕：面板蓋住大半個畫面，控制列先藏起來
+    root.classList.toggle('te-nobar', hideBar); q('.te-bar').inert = hideBar;
+    root.style.setProperty('--pw', offT + 'px');
   }
   function applyView() {
     const W = innerWidth, H = innerHeight, Pp = offC;
     if (Pp < 0.5) { camera.clearViewOffset(); camera.aspect = W / H; }
-    else if (vert) { camera.aspect = W / (H + Pp); camera.setViewOffset(W, H + Pp, 0, Pp, W, H); }
     else { camera.aspect = (W + Pp) / H; camera.setViewOffset(W + Pp, H, Pp, 0, W, H); }
     camera.updateProjectionMatrix();
   }
   function setOpen(o) { open = o; const ch = q('.te-chev'); ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開'; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open); q('.te-chev').onclick = () => setOpen(!open);
-  sheetGrip(q('.te-grip'), { isOpen: () => open, isFull: () => full, setFull, close: () => setOpen(false) });
   shareButton(q('.te-share'), { id: 'tea', title: TITLE });
   let swX = 0, swY = 0, swN = 0;
   story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
-  story.addEventListener('touchend', (e) => { const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY; if (open && !vert && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false); }, { passive: true });
+  story.addEventListener('touchend', (e) => { const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY; if (open && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false); }, { passive: true });
   // 讀者自己捲過之後 8 秒內不自動捲
 
   // ── 鏡頭：段落 ──
