@@ -105,7 +105,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
 
   // 配樂：放在文字面板最上方，不擋颱風
   const mic = document.createElement('button'); mic.className = 'ty-mic'; mic.setAttribute('aria-pressed', 'false'); mic.title = KY.name; mic.setAttribute('aria-label', '播放 ' + KY.name); mic.innerHTML = NOTE; story.append(mic);
-  const undock = player.dock(pcard);
+  const undock = player.dock(pcard, { avoid: q('.ty-plate') });
   const mine = () => player.current()?.id === KY.id;
   const syncMic = () => mic.setAttribute('aria-pressed', String(mine()));
   const offSong = player.onChange(syncMic); syncMic();
@@ -115,7 +115,7 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   mic.addEventListener('animationend', () => mic.classList.remove('hint'));
   if (player.current() && !mine()) hintMic();
   function stopPlay() { player.stop(); }
-  function play() { player.play(KY); if (!open) setOpen(true); }
+  function play() { player.play(KY); if (!open && !isSheet()) setOpen(true); }   // 手機：播放器在右上角，不必拉起文字面板
   mic.onclick = () => (mine() ? stopPlay() : play());
 
   // 五階段文字

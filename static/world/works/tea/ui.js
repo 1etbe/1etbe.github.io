@@ -111,7 +111,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   origLoaded.then(() => { if (origUrl) { orig.href = origUrl; orig.hidden = false; } });
 
   // 配樂
-  const pcard = q('.te-pcard'), undock = player.dock(pcard);
+  const pcard = q('.te-pcard'), undock = player.dock(pcard, { avoid: q('.te-plate') });
   const mine = () => player.current()?.id === SONG.id;
   const syncMic = () => mic.setAttribute('aria-pressed', String(mine()));
   const offSong = player.onChange(syncMic); syncMic();
@@ -120,7 +120,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   function hintMic() { clearTimeout(hintT); hintT = setTimeout(() => { if (!mic.isConnected) return; mic.classList.remove('hint'); void mic.offsetWidth; mic.classList.add('hint'); }, 1200); }
   mic.addEventListener('animationend', () => mic.classList.remove('hint'));
   if (player.current() && !mine()) hintMic();
-  function play() { player.play(SONG); if (!open) setOpen(true); }
+  function play() { player.play(SONG); if (!open && !isSheet()) setOpen(true); }   // 手機：播放器在右上角，不必拉起文字面板
   mic.onclick = () => (mine() ? player.stop() : play());
   songBtn.onclick = () => (mine() ? null : play());
 

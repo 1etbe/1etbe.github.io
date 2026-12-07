@@ -147,11 +147,11 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     .then((m) => POSTS.forEach((p) => { if (m[p.num] && p.origEl.isConnected) { p.origEl.href = m[p.num]; p.origEl.hidden = false; } }));
 
   // ── 配樂（共用播放器 player.js：回到世界、進別的作品都繼續播）──
-  const undock = player.dock(pcard);
+  const undock = player.dock(pcard, { avoid: q('.sd-plate') });
   const songAt = (num) => ({ id: POSTS.find((p) => p.num === num).song, name: songOf(num) });
   const playingNum = () => { const s = player.current(), p = s && POSTS.find((q) => q.song === s.id); return p ? p.num : null; };   // 別件作品的歌 → null
   function stopSong() { player.stop(); }
-  function play(num) { player.play(songAt(num)); if (!open) setOpen(true); }
+  function play(num) { player.play(songAt(num)); if (!open && !isSheet()) setOpen(true); }   // 手機：播放器在右上角，不必拉起文字面板
   const cur = () => POSTS[Math.max(1, S.stage) - 1];
   function updateMic() { const n = songOf(cur().num); mic.title = n; mic.setAttribute('aria-label', '播放 ' + n); mic.setAttribute('aria-pressed', String(playingNum() === cur().num)); }
   const offSong = player.onChange(updateMic);
