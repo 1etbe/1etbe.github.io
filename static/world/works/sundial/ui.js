@@ -2,7 +2,7 @@
 //   const ui = mountUI({ core: sd, THREE, camera, controls, host: 'page' | 'world', onExit });
 //   每幀 ui.update(dt)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 import * as player from '../../player.js?v=__BUILD__';
-import { isSheet, sheetHeights, sheetGrip, shareButton } from '../../panel-kit.js?v=__BUILD__';
+import { shareButton } from '../../panel-kit.js?v=__BUILD__';
 const CSS = `
 /* 介面和柵欄、盆栽統一（同一套顏色、字、面板、按鈕） */
 .sd{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
@@ -50,21 +50,9 @@ const CSS = `
 /* 分享（標題卡裡、「回到世界」旁邊） */
 .sd .sd-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
 .sd .sd-share:hover{color:var(--ink)}
-/* 窄螢幕（<760px）：文字面板改成從下面拉上來的半版，可以邊看作品邊讀；把手往上滑拉滿、往下滑收起 */
-.sd .sd-grip{display:none;flex:none;height:24px;touch-action:none;cursor:grab}
-.sd .sd-grip::before{content:'';display:block;width:40px;height:4px;margin:10px auto;border-radius:2px;background:rgba(255,255,255,.32)}
+/* 窄螢幕（<760px）：側邊文字面板打開時蓋住大半個畫面，底部控制列先藏起來，收起面板再出現 */
 @media(max-width:759px){
-.sd .sd-story{top:auto;left:0;right:0;width:auto;height:var(--sh,42vh);border-radius:16px 16px 0 0;transform:translateY(calc(100% + 2px));transition:transform .35s ease,height .3s ease}
-.sd .sd-story.open{transform:none}
-.sd .sd-story.full{height:var(--shf,88vh)}
-.sd .sd-grip{display:block}
-.sd .sd-tab,.sd .sd-mic,.sd .sd-chev{left:auto;top:-44px;height:44px;min-height:44px;transform:none;border:1px solid rgba(255,255,255,.14);border-bottom:0;border-radius:12px 12px 0 0}
-.sd .sd-tab{right:64px;width:88px;padding:0;writing-mode:horizontal-tb;letter-spacing:.15em}
-.sd .sd-mic{right:10px;width:48px}
-.sd .sd-chev{right:158px}
-.sd .sd-chev svg{transform:rotate(90deg)}
-.sd .sd-chev[aria-expanded=true] svg{transform:rotate(-90deg)}
-.sd .sd-bar{bottom:calc(max(12px,2.5vh) + var(--ph,0px));transition:opacity .25s ease,transform .3s ease,visibility 0s}
+.sd .sd-bar{transition:opacity .25s ease,transform .3s ease,visibility 0s}
 .sd.sd-nobar .sd-bar{opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,24px);transition:opacity .2s ease,transform .3s ease,visibility 0s linear .3s}
 }
 @media(prefers-reduced-motion:reduce){.sd .sd-story,.sd .sd-bar,.sd .sd-chev svg{transition:none!important}}
@@ -115,7 +103,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   root.className = 'sd';
   root.innerHTML = `
 <div class="sd-plate"><h1>日晷</h1><p>0028 · 0031 · 0032 · writing<br>天亮之前的廣場。等那道光，看熱力旗一面一面插滿。</p><span class="sd-lv" aria-live="polite"></span>${host === 'world' ? '<button class="sd-back" type="button">← 回到世界</button>' : '<a class="sd-back" href="../../#sundial">← 回到世界</a>'}<button class="sd-share" type="button">分享</button></div>
-<aside class="sd-story" aria-label="原文"><button class="sd-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="sd-tab" aria-expanded="false">文字</button><button class="sd-mic" type="button" aria-pressed="false">${NOTE}</button><div class="sd-grip" aria-hidden="true"></div><div class="sd-pcard" hidden></div><div class="sd-inner"></div></aside>
+<aside class="sd-story" aria-label="原文"><button class="sd-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="sd-tab" aria-expanded="false">文字</button><button class="sd-mic" type="button" aria-pressed="false">${NOTE}</button><div class="sd-pcard" hidden></div><div class="sd-inner"></div></aside>
 <div class="sd-bar" role="toolbar" aria-label="日晷控制">
 <button data-stage="1">朝</button><button data-stage="2">朝 2</button><button data-stage="3">朝 3</button><button class="b-all">全景</button><button class="b-bird">看鳥</button><button class="b-air" aria-pressed="false">空氣聲</button>
 </div>`;
@@ -147,11 +135,11 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     .then((m) => POSTS.forEach((p) => { if (m[p.num] && p.origEl.isConnected) { p.origEl.href = m[p.num]; p.origEl.hidden = false; } }));
 
   // ── 配樂（共用播放器 player.js：回到世界、進別的作品都繼續播）──
-  const undock = player.dock(pcard, { avoid: q('.sd-plate') });
+  const undock = player.dock(pcard);
   const songAt = (num) => ({ id: POSTS.find((p) => p.num === num).song, name: songOf(num) });
   const playingNum = () => { const s = player.current(), p = s && POSTS.find((q) => q.song === s.id); return p ? p.num : null; };   // 別件作品的歌 → null
   function stopSong() { player.stop(); }
-  function play(num) { player.play(songAt(num)); if (!open && !isSheet()) setOpen(true); }   // 手機：播放器在右上角，不必拉起文字面板
+  function play(num) { player.play(songAt(num)); if (!open) setOpen(true); }
   const cur = () => POSTS[Math.max(1, S.stage) - 1];
   function updateMic() { const n = songOf(cur().num); mic.title = n; mic.setAttribute('aria-label', '播放 ' + n); mic.setAttribute('aria-pressed', String(playingNum() === cur().num)); }
   const offSong = player.onChange(updateMic);
@@ -171,31 +159,22 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
 
   // ── 文字面板（打開時把畫面中心往左挪）──
   let open = false, offT = 0, offC = 0;
-  let vert = false, full = false;
-  function setFull(f) { full = f; story.classList.toggle('full', f); }
   function layoutOffset() {
-    vert = isSheet();
-    if (!vert || !open) setFull(false);
-    const H = sheetHeights(q('.sd-plate').getBoundingClientRect().bottom);
-    root.style.setProperty('--sh', H.half + 'px'); root.style.setProperty('--shf', H.full + 'px');
-    const ph = vert ? 44 : 0;          // 半版：控制列只讓出上面那排分頁；面板拉起來時控制列先藏起來，收起再出現
-    root.style.setProperty('--ph', ph + 'px');
-    offT = vert ? (open ? H.half + ph : 0) : (open && innerWidth >= 760 ? story.offsetWidth : 0);
-    const hideBar = vert && open; root.classList.toggle('sd-nobar', hideBar); q('.sd-bar').inert = hideBar;
-    root.style.setProperty('--pw', (vert ? 0 : offT) + 'px');
+    offT = open && innerWidth >= 760 ? story.offsetWidth : 0;
+    const hideBar = open && innerWidth < 760;   // 窄螢幕：面板蓋住大半個畫面，控制列先藏起來
+    root.classList.toggle('sd-nobar', hideBar); q('.sd-bar').inert = hideBar;
+    root.style.setProperty('--pw', offT + 'px');
   }
   function applyView() {
     const W = innerWidth, H = innerHeight, P = offC;
     if (P < 0.5) { camera.clearViewOffset(); camera.aspect = W / H; }
-    else if (vert) { camera.aspect = W / (H + P); camera.setViewOffset(W, H + P, 0, P, W, H); }   // 半版面板：畫面中心往上挪
     else { camera.aspect = (W + P) / H; camera.setViewOffset(W + P, H, P, 0, W, H); }
     camera.updateProjectionMatrix();
   }
   function setOpen(o) { open = o; const ch = q('.sd-chev'); ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開'; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open);
-  // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；側邊面板往右滑收起；半版面板用把手
+  // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；面板往右滑收起
   q('.sd-chev').onclick = () => setOpen(!open);
-  sheetGrip(q('.sd-grip'), { isOpen: () => open, isFull: () => full, setFull, close: () => setOpen(false) });
   shareButton(q('.sd-share'), { id: 'sundial', title: q('.sd-plate h1').textContent });
   function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
   addEventListener('keydown', onKey, true);
@@ -203,7 +182,7 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
   story.addEventListener('touchend', (e) => {
     const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY;
-    if (open && !vert && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false);
+    if (open && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false);
   }, { passive: true });
   setOpen(innerWidth > 900);
 
