@@ -21,6 +21,14 @@
 - `.github/workflows/hugo.yaml`：推到 `main` 時建置並部署；Hugo 固定 0.155.3（Hugo 0.171 起移除了 Blowfish 還在用的 `.Site.Data`）；部署時把 `/world/` 裡的 `__BUILD__` 換成 commit 版本號。
 - `.gitignore` 擋掉了所有音檔（mp3/wav/flac/ogg）；要放世界用的音檔時，要加例外。
 
+## 收件匣（`_inbox/`）
+
+網站主人把想做成 3D 的文章放在 `_inbox/<編號>/`（參考圖、草圖、`notes.md`），每週四的排程任務把它們做成第一版測試頁。規則與產出寫在 `_inbox/README.md`。
+
+- `_inbox/` 在 repo 根目錄，Hugo 不建置、不發布。`_` 開頭的子資料夾（`_template`、`_done`）一律略過。
+- 已處理的判斷：遠端已有 `draft/<編號>` 分支就跳過。
+- 初稿只放 `_inbox/<編號>/draft/`，不碰 `static/world/` 與 `config.js`。
+
 ## 升級
 
 Hugo、Blowfish、Three.js 都是固定版本。要升級時：開分支、一起升到互相相容的版本、本機建置與瀏覽器測試、發 PR。
