@@ -23,11 +23,12 @@
 
 ## 收件匣（`_inbox/`）
 
-網站主人把想做成 3D 的文章放在 `_inbox/<編號>/`（參考圖、草圖、`notes.md`），每週四的排程任務把它們做成第一版測試頁。規則與產出寫在 `_inbox/README.md`。
+網站主人把想做成 3D 的文章放在 `_inbox/<編號…>/`（資料夾名稱以四碼編號開頭，可接標題；參考圖、草圖、`notes.md`），每週四的排程任務（或網站主人隨時叫 Claude 跑）把它們做成第一版測試頁，成果放在 `_outbox/<同名資料夾>/`。規則與產出寫在 `_inbox/README.md`。
 
 - `_inbox/` 在 repo 根目錄，Hugo 不建置、不發布。`_` 開頭的子資料夾（`_template`、`_done`）一律略過。
-- 已處理的判斷：遠端已有 `draft/<編號>` 分支就跳過。
-- 初稿只放 `_inbox/<編號>/draft/`，不碰 `static/world/` 與 `config.js`。
+- `_inbox/`、`_outbox/` 都在 repo 根目錄，Hugo 不建置、不發布。
+- 已處理的判斷：遠端已有 `draft/<編號>` 分支，或 `_outbox/` 已有該編號的資料夾，就跳過。
+- 初稿只放 `_outbox/`，不碰 `static/world/` 與 `config.js`。
 
 ## 升級
 
