@@ -457,7 +457,8 @@ function showCard(kind, data, island) {
   } else {
     card.append(x, h('div', { className: 'tag', textContent: `${island.name} · 3D 作品` }), h('h2', { textContent: data.title }));
     const acts = h('div', { className: 'acts' }, enterBtn(data, '進入作品'));
-    if (inWorld(data)) acts.append(h('a', { className: 'btn', href: `works/${data.id}/`, textContent: '單獨開啟' }));
+    // config 的 page: false：這件沒有獨立頁，不顯示「單獨開啟」
+    if (inWorld(data) && data.page !== false) acts.append(h('a', { className: 'btn', href: `works/${data.id}/`, textContent: '單獨開啟' }));
     card.append(acts);
     const ul = h('ul');
     (data.postObjs || []).forEach((p) => ul.append(postLink(p)));

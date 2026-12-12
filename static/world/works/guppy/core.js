@@ -1,5 +1,5 @@
 // 莫斯科藍孔雀魚 · 本體（不碰 DOM 介面）：魚缸、底沙、粒子水草、流木（低解析度像素）、三公三母的孔雀魚、水中的小點、飼料
-//   const g = createGuppy(THREE, { scale, stand })
+//   const g = createGuppy(THREE, { scale, stand })（只在世界裡用，這件沒有獨立頁）
 //   g.group：放進場景；每幀 g.update(dt, camera, pointScale)；世界裡 g.setLight(0–1) 跟著天色
 //   作品座標是公尺：魚缸內寬 60 × 深 30 × 高 36 公分，水位 33；stand＝魚缸放在一個木櫃上（世界裡用）
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
