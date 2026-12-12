@@ -102,6 +102,17 @@ export const WORKS = [
     lawn: 1.6,        // 桌椅周圍這個半徑（世界單位）內的草剪掉，椅子才不會被草蓋住
   },
   {
+    id: 'guppy',
+    title: '莫斯科藍孔雀魚(Moscow Blue Guppy)',
+    series: 'misc',
+    posts: ['0017'],
+    onIsland: true,   // 住在散篇島上：島的左端（路的南側），一個木櫃上放著水草缸
+    scale: 0.9,       // 縮放（1 = 1 公尺；木櫃加魚缸高約 1）
+    angle: 20,        // 方向（度）：魚缸正面朝南，和路平行
+    spot: [-19.5, 4.5], // 在島上的位置：[沿著島的長軸, 橫過長軸]（負的往左端；正的是路的南側）
+    lawn: 0.7,        // 木櫃周圍這個半徑（世界單位）內的草剪掉
+  },
+  {
     id: 'sundial',
     title: '日晷',
     series: 'sundial',

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>莫斯科藍孔雀魚(Moscow Blue Guppy)</title>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#1d1a17;color:#eef1f6;font:15px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#msg{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#b8c2d6;pointer-events:none}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@400;600&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script>setTimeout(function(){if(!window.__ok){var m=document.getElementById('msg');if(m)m.textContent='場景沒有載入成功。可能是網路擋住了 Three.js，或這個瀏覽器不支援 WebGL。'}},12000)</script>
+</head>
+<body>
+<canvas id="c" aria-label="莫斯科藍孔雀魚：桌上一個長方形水草缸，底沙、流木、石頭，六條孔雀魚在游，三公三母"></canvas>
+<div id="msg">正在放水⋯</div>
+<script type="module">
+// 獨立頁：只負責舞台（房間：桌面、牆、窗光、魚缸上方的燈、陰影）；魚缸在 core.js，介面在 ui.js
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createGuppy } from './core.js?v=__BUILD__';
+import { mountUI } from './ui.js?v=__BUILD__';
+const msg = document.getElementById('msg');
+try {
+  const canvas = document.getElementById('c');
+  const coarse = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x1f1b18);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.005, 40);
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.58;
+  { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); scene.environmentIntensity = 0.3; }
+
+  // 房間：桌面、牆、窗光；魚缸上方一支燈（有陰影）
+  const lamp = new THREE.DirectionalLight(0xf2fbff, 1.7);
+  lamp.position.set(0.04, 1.2, 0.08); lamp.target.position.set(0, 0, 0);
+  lamp.castShadow = true; lamp.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
+  Object.assign(lamp.shadow.camera, { left: -0.34, right: 0.34, top: 0.2, bottom: -0.2, near: 0.5, far: 1.6 });
+  lamp.shadow.bias = -0.0004; lamp.shadow.normalBias = 0.002;
+  const win = new THREE.DirectionalLight(0xffe2bc, 0.45); win.position.set(-1.2, 0.8, 0.9);
+  scene.add(lamp, lamp.target, win, new THREE.HemisphereLight(0xfff4e6, 0x3a2c22, 0.3));
+  const table = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.04, 0.7), new THREE.MeshStandardMaterial({ color: 0x9a7350, roughness: 0.55 }));
+  table.position.set(0, -0.028, 0.05); table.receiveShadow = true; scene.add(table);
+  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(5, 3), new THREE.MeshStandardMaterial({ color: 0x6f665c, roughness: 0.95 }));
+  backWall.position.set(0, 0.6, -0.45); scene.add(backWall);
+
+  const g = createGuppy(THREE, {});
+  scene.add(g.group);
+  const ui = mountUI({ core: g, THREE, camera, controls, host: 'page' });
+  const bs = new THREE.Vector2();
+  const pointScale = () => renderer.getDrawingBufferSize(bs).y / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  function resize() { renderer.setSize(innerWidth, innerHeight, false); ui.resize(); }
+  resize(); addEventListener('resize', resize);
+  window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, ...g.info() });
+
+  const clock = new THREE.Clock(); let first = true;
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.05);
+    g.update(dt, camera, pointScale()); ui.update(dt); controls.update();
+    renderer.render(scene, camera);
+    if (first) { first = false; window.__ok = true; msg.style.display = 'none'; }
+  });
+} catch (err) { window.__ok = true; msg.textContent = '這個瀏覽器無法顯示 3D 場景（WebGL）：' + (err && err.message ? err.message : err); console.error(err); }
+</script>
+</body>
+</html>
