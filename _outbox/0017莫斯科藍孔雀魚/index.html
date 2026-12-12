@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>莫斯科藍孔雀魚 3D 初稿</title>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#1d1a17;color:#eef1f6;font:15px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#msg{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#b8c2d6;pointer-events:none}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@400;600&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script>setTimeout(function(){if(!window.__ok){var m=document.getElementById('msg');if(m)m.textContent='場景沒有載入成功。可能是網路擋住了 Three.js，或這個瀏覽器不支援 WebGL。'}},12000)</script>
+</head>
+<body>
+<canvas id="c" aria-label="莫斯科藍孔雀魚：桌上一個長方形水草缸，底沙、流木、石頭，六條黑藍色的孔雀魚在游"></canvas>
+<div id="msg">正在放水⋯</div>
+<script type="module">
+// 0017 莫斯科藍孔雀魚 · 第一版測試頁（單一檔案；定稿時再拆成 core.js／ui.js／work.js）
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+// ═════════════ 共用介面（照「作品介面標準」：左上標題卡、右側文字面板、曲名在開頭、底部控制列）═════════════
+// 測試頁是單一檔案，所以把世界的 player.js、panel-kit.js 縮成一份內嵌在這裡；定稿進世界時換回共用模組。
+const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.4L9 8.9z"/></svg>';
+const KIT_CSS = `
+.§{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
+.§ *{box-sizing:border-box;min-width:0}
+.§ .§-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(315px,calc(100vw - 28px));padding:10px 12px;background:var(--plate);backdrop-filter:blur(6px);border-radius:10px;z-index:4}
+.§ h1{font:600 clamp(17px,2.3vw,23px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
+.§ .§-plate p{margin:0;color:var(--mute);font-size:12px}
+.§ .§-plate .§-status{color:var(--acc);font-size:13px;margin-top:3px}
+.§ .§-plate .§-status:empty{display:none}
+.§ .§-back{display:inline-flex;align-items:center;min-height:30px;margin-top:4px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;text-decoration:none;cursor:pointer}
+.§ .§-back:hover{color:var(--ink)}
+.§ .§-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
+.§ .§-share:hover{color:var(--ink)}
+.§ .§-bar{position:fixed;left:calc((100% - var(--pw,0px))/2);transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;width:max-content;max-width:calc(100vw - 20px - var(--pw,0px));z-index:4}
+.§ button,.§ .rng{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
+.§ button[aria-pressed=true]{background:var(--acc);color:#241a05;border-color:transparent}
+.§ button:focus-visible,.§ a:focus-visible,.§ input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.§ .rng{display:flex;gap:8px;align-items:center;cursor:default}
+.§ input[type=range]{width:100px;accent-color:var(--acc)}
+.§ .§-story{position:fixed;top:0;right:0;bottom:0;width:min(340px,86vw);display:flex;flex-direction:column;background:var(--plate);backdrop-filter:blur(8px);transform:translateX(100%);transition:transform .35s ease;z-index:5}
+.§ .§-story.open{transform:none}
+.§ .§-inner{flex:1;min-height:0;overflow:auto;padding:22px 22px 26px}
+.§ .§-tag{color:var(--acc);font-size:13px}
+.§ h2{font:600 20px/1.3 "Noto Serif TC",serif;margin:4px 0 14px}
+.§ .st{margin:0 0 18px;white-space:pre-line;font:16px/1.9 "Noto Serif TC",serif;color:var(--ink)}
+.§ a.orig{display:inline-block;margin:4px 0 0;color:var(--acc);font-size:13px}
+.§ .§-tab{position:absolute;left:-44px;top:50%;transform:translateY(-50%);width:44px;min-height:120px;padding:14px 0;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);writing-mode:vertical-rl;letter-spacing:.25em;display:flex;align-items:center;justify-content:center}
+.§ .§-tab[aria-expanded=true]{color:var(--acc)}
+.§ .§-mic{position:absolute;left:-44px;top:calc(50% + 68px);width:44px;height:48px;min-height:48px;display:grid;place-items:center;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);color:var(--acc);padding:0}
+.§ .§-mic[aria-pressed=true]{background:var(--acc);color:#241a05}
+.§ .§-mic svg{width:20px;height:20px}
+.§ .§-chev{position:absolute;left:-44px;top:calc(50% - 112px);width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);color:var(--mute)}
+.§ .§-chev:hover{color:var(--ink)}
+.§ .§-chev svg{transition:transform .35s ease}
+.§ .§-chev[aria-expanded=true] svg{transform:rotate(180deg)}
+.§ .§-pcard{flex:none;margin:16px 16px 0;padding:0;background:none;border:0}
+.§ .§-pcard[hidden]{display:none}
+.§ .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
+.§ .song svg{width:14px;height:14px;flex:none}
+/* 臨時調整面板（測試頁專用，定稿時拿掉） */
+.§ .§-tune{position:fixed;left:max(14px,3vw);top:calc(max(14px,3vh) + 132px);width:min(300px,calc(100vw - 28px));max-height:calc(100vh - max(14px,3vh) - 132px - 96px);overflow:auto;padding:10px 12px 12px;background:rgba(8,10,14,.78);backdrop-filter:blur(8px);border:1px solid rgba(242,193,78,.35);border-radius:10px;z-index:4;font-size:13px}
+.§ .§-tune[hidden]{display:none}
+.§ .§-tune h3{margin:0 0 6px;font:500 13px/1.4 "Noto Sans TC",sans-serif;color:var(--acc)}
+.§ .§-tune label{display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:center;margin:6px 0 0;color:var(--mute)}
+.§ .§-tune label output{color:var(--ink);font-variant-numeric:tabular-nums}
+.§ .§-tune label input[type=range]{grid-column:1/3;width:100%;margin:2px 0 0}
+.§ .§-tune label input[type=color]{width:44px;height:26px;padding:0;border:0;background:none}
+.§ .§-tune .row{display:flex;gap:6px;margin-top:10px}
+.§ .§-tune .row button{min-height:36px;padding:0 10px;font-size:13px}
+@media(max-width:600px){.§ .§-plate p{display:none}.§ .§-bar{gap:6px;padding:6px}.§ button,.§ .rng{padding:0 10px;font-size:14px}.§ input[type=range]{width:64px}.§ .§-tune{top:auto;bottom:calc(max(12px,2.5vh) + 120px);max-height:46vh}}
+@media(max-width:759px){
+.§ .§-bar{transition:opacity .25s ease,transform .3s ease,visibility 0s}
+.§.§-nobar .§-bar,.§.§-nobar .§-tune{opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,24px);transition:opacity .2s ease,transform .3s ease,visibility 0s linear .3s}
+.§.§-nobar .§-tune{transform:none}
+}
+@media(prefers-reduced-motion:reduce){.§ .§-story,.§ .§-bar,.§ .§-chev svg{transition:none!important}}
+.wp{--ink:#eef1f6;--mute:#b8c2d6;--acc:#f2c14e;position:fixed;z-index:6;padding:10px 12px;border-radius:12px;color:var(--ink);font:13px/1.5 "Noto Sans TC",system-ui,sans-serif;box-sizing:border-box;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.wp[hidden]{display:none!important}
+.wp *{box-sizing:border-box}
+.wp .wp-row{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--mute);margin-bottom:6px}
+.wp .wp-cap{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wp button{min-height:36px;padding:0 10px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
+.wp iframe{display:block;width:100%;aspect-ratio:16/9;min-height:200px;border:0;border-radius:10px}
+.wp .wp-alt{display:block;margin:6px 0 0;font-size:12px;color:var(--mute)}
+`;
+
+// 配樂播放器（世界的 player.js 縮小版：只做停靠在文字面板最上方那一格）
+const player = (() => {
+  let el = null, nm, cap, frame = null, alt, song = null, slot = null, raf = 0;
+  const subs = new Set();
+  function build() {
+    if (el) return;
+    el = document.createElement('div'); el.className = 'wp'; el.hidden = true;
+    el.setAttribute('role', 'region'); el.setAttribute('aria-label', '配樂');
+    const row = document.createElement('div'); row.className = 'wp-row';
+    cap = document.createElement('span'); cap.className = 'wp-cap'; cap.append('正在播放：'); nm = document.createElement('span'); cap.append(nm);
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '關閉'; x.onclick = stop;
+    row.append(cap, x);
+    alt = document.createElement('a'); alt.className = 'wp-alt'; alt.target = '_blank'; alt.rel = 'noopener'; alt.textContent = '播放器沒出現？在 YouTube Music 開啟';
+    el.append(row, alt); document.body.append(el);
+  }
+  const emit = () => { for (const f of subs) f(song); };
+  function play(s) {
+    build(); if (song && song.id === s.id) return;
+    song = { ...s };
+    const f = document.createElement('iframe'); f.title = s.name; f.allowFullscreen = true;
+    f.allow = 'autoplay; encrypted-media; picture-in-picture';
+    f.src = `https://www.youtube-nocookie.com/embed/${s.id}?autoplay=1&rel=0`;
+    if (frame) frame.replaceWith(f); else alt.before(f);
+    frame = f; nm.textContent = s.name; cap.title = s.name; alt.href = s.url;
+    el.hidden = false; place(); emit();
+  }
+  function stop() { if (!song) return; song = null; if (frame) { frame.remove(); frame = null; } el.hidden = true; place(); emit(); }
+  function place() {
+    cancelAnimationFrame(raf); raf = 0; if (!slot) return;
+    slot.hidden = !song; if (!song) return;
+    const tick = () => {
+      slot.style.height = el.offsetHeight + 'px';
+      const r = slot.getBoundingClientRect();
+      el.style.left = r.left + 'px'; el.style.top = r.top + 'px'; el.style.width = r.width + 'px';
+      el.inert = r.left >= innerWidth - 1;
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+  function dock(s) { build(); slot = s; place(); }
+  return { play, stop, dock, current: () => song, onChange: (f) => (subs.add(f), () => subs.delete(f)) };
+})();
+
+// mountUI：P＝CSS 前綴；bar＝控制列（作品自己的按鈕 HTML）；tune＝調整面板 { items, params, defaults, onChange }
+function mountUI({ P, id, num, title, hint, stanzas, song, origUrl, bar, camera, controls, tune }) {
+  const st = document.createElement('style'); st.textContent = KIT_CSS.replace(/§/g, P); document.head.append(st);
+  const root = document.createElement('div'); root.className = P;
+  root.innerHTML = `
+<div class="${P}-plate"><h1></h1><p>${num} · writing<br><span class="${P}-hint"></span></p><div class="${P}-status" role="status"></div><a class="${P}-back" href="https://1etbe.com/world/">← 回到世界</a><button class="${P}-share" type="button">分享</button></div>
+<aside class="${P}-story" aria-label="原文"><button class="${P}-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="${P}-tab" aria-expanded="false">文字</button><button class="${P}-mic" aria-pressed="false"></button><div class="${P}-pcard" hidden></div><div class="${P}-inner"><div class="${P}-tag">${num} · writing</div><h2></h2><button class="song" type="button"></button><div class="${P}-body"></div></div></aside>
+<div class="${P}-tune" hidden aria-label="調整面板"><h3>調整（測試用，定稿時拿掉）</h3><div class="${P}-sl"></div><div class="row"><button type="button" class="t-copy">複製數值</button><button type="button" class="t-reset">重設</button></div></div>
+<div class="${P}-bar" role="toolbar" aria-label="場景控制">${bar}<button class="b-tune" aria-pressed="false">調整</button></div>`;
+  document.body.append(root);
+  const q = (s) => root.querySelector(s);
+  q('h1').textContent = title; q('h2').textContent = title; q(`.${P}-hint`).textContent = hint;
+  const story = q(`.${P}-story`), inner = q(`.${P}-inner`), tab = q(`.${P}-tab`), body = q(`.${P}-body`), mic = q(`.${P}-mic`), songBtn = q('.song');
+  // 原文照搬（一字不改），整篇照常顯示
+  body.append(...stanzas.map((t) => { const p = document.createElement('p'); p.className = 'st'; p.textContent = t; return p; }));
+  const orig = document.createElement('a'); orig.className = 'orig'; orig.textContent = `閱讀原文 ${num} →`; orig.href = origUrl; orig.target = '_blank'; orig.rel = 'noopener'; body.append(orig);
+  // 曲名（開頭、黃色、音符）＋音符分頁
+  mic.innerHTML = NOTE; mic.title = song.name; mic.setAttribute('aria-label', '播放 ' + song.name);
+  songBtn.innerHTML = NOTE; songBtn.append(`《${song.name}》`);
+  player.dock(q(`.${P}-pcard`));
+  const mine = () => player.current()?.id === song.id;
+  const syncMic = () => mic.setAttribute('aria-pressed', String(mine()));
+  player.onChange(syncMic);
+  const play = () => { player.play(song); if (!open) setOpen(true); };
+  mic.onclick = () => (mine() ? player.stop() : play());
+  songBtn.onclick = () => (mine() ? null : play());
+  // 分享：作品還沒進世界，先分享這個測試頁的網址
+  const sh = q(`.${P}-share`);
+  sh.onclick = async () => {
+    const url = location.href;
+    if (matchMedia('(pointer: coarse)').matches && navigator.share) { try { await navigator.share({ title: title + ' · 1etbe', url }); } catch (e) {} return; }
+    try { await navigator.clipboard.writeText(url); sh.textContent = '已複製連結'; setTimeout(() => (sh.textContent = '分享'), 2000); } catch (e) { window.prompt('複製這個連結：', url); }
+  };
+
+  // ── 文字面板（打開時把畫面中心往左挪）──
+  let open = false, offT = 0, offC = 0;
+  function layoutOffset() {
+    offT = open && innerWidth >= 760 ? story.offsetWidth : 0;
+    const hide = open && innerWidth < 760;
+    root.classList.toggle(`${P}-nobar`, hide); q(`.${P}-bar`).inert = hide;
+    root.style.setProperty('--pw', offT + 'px');
+  }
+  function applyView() {
+    const W = innerWidth, H = innerHeight, Pw = offC;
+    if (Pw < 0.5) { camera.clearViewOffset(); camera.aspect = W / H; }
+    else { camera.aspect = (W + Pw) / H; camera.setViewOffset(W + Pw, H, Pw, 0, W, H); }
+    camera.updateProjectionMatrix();
+  }
+  function setOpen(o) {
+    open = o; const ch = q(`.${P}-chev`);
+    ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開';
+    story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset();
+  }
+  tab.onclick = () => setOpen(!open);
+  q(`.${P}-chev`).onclick = () => setOpen(!open);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); } });
+  let swX = 0, swY = 0, swN = 0;
+  story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
+  story.addEventListener('touchend', (e) => { const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY; if (open && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false); }, { passive: true });
+
+  // ── 臨時調整面板 ──
+  const tp = q(`.${P}-tune`), sl = q(`.${P}-sl`), tb = q('.b-tune');
+  const fmt = (it, v) => (it.type === 'color' ? v : (+v).toFixed(it.step < 0.01 ? 3 : it.step < 0.1 ? 2 : it.step < 1 ? 1 : 0));
+  const inputs = {};
+  for (const it of tune.items) {
+    const lab = document.createElement('label'), sp = document.createElement('span'), out = document.createElement('output'), inp = document.createElement('input');
+    sp.textContent = it.label;
+    if (it.type === 'color') { inp.type = 'color'; inp.value = tune.params[it.k]; }
+    else { inp.type = 'range'; inp.min = it.min; inp.max = it.max; inp.step = it.step; inp.value = tune.params[it.k]; }
+    out.textContent = fmt(it, tune.params[it.k]);
+    const set = () => { const v = it.type === 'color' ? inp.value : +inp.value; tune.params[it.k] = v; out.textContent = fmt(it, v); tune.onChange(it.k, v); };
+    inp.addEventListener(it.heavy ? 'change' : 'input', set);
+    if (it.heavy) inp.addEventListener('input', () => (out.textContent = fmt(it, inp.value)));
+    lab.append(sp, out, inp); sl.append(lab); inputs[it.k] = { inp, out, it };
+  }
+  tb.onclick = () => { tp.hidden = !tp.hidden; tb.setAttribute('aria-pressed', String(!tp.hidden)); };
+  q('.t-copy').onclick = async (e) => {
+    const s = JSON.stringify(tune.params, null, 1);
+    try { await navigator.clipboard.writeText(s); e.target.textContent = '已複製'; setTimeout(() => (e.target.textContent = '複製數值'), 2000); } catch (er) { window.prompt('複製這些數值：', s); }
+  };
+  q('.t-reset').onclick = () => {
+    for (const k in inputs) { const { inp, out, it } = inputs[k]; const v = tune.defaults[k]; tune.params[k] = v; inp.value = v; out.textContent = fmt(it, v); tune.onChange(k, v, true); }
+    tune.onReset && tune.onReset();
+  };
+
+  setOpen(innerWidth >= 1000);
+  offC = offT; applyView();
+  return {
+    root, q,
+    status(s) { q(`.${P}-status`).textContent = s || ''; },
+    get open() { return open; },
+    update(dt) { if (offC !== offT) { offC = Math.abs(offT - offC) < 0.5 ? offT : offC + (offT - offC) * Math.min(1, dt * 8); applyView(); } },
+    resize() { layoutOffset(); offC = offT; applyView(); },
+  };
+}
+// ═════════════ 共用介面結束 ═════════════
+
+
+// 原文照搬（0017），不可改寫
+const STANZAS = [
+  '魚 水中移動流下的幻影',
+  '在孔雀魚這種品種 (Guppy) 的擴散培育下\n發展了無數的色種',
+  '莫斯科藍\n一股帶著俄羅斯寒氣的顏色\n接近黑的金屬質地\n黑鐵的鱗\n附著淬火處理後的虹藍',
+  '那是展品\n其上還附著一層的黏液層\n像油畫保存處理用的蛋白霜\n護著\n同時讓孔雀魚交換水中的水壓\n這是頭部至身體的部分',
+  '在魚缸外看著\n則是一種細打磨的\n黑藍耳環的一邊\n他會在缸中尋找\n適配這對耳環的\n另一隻對件',
+  '遊立於水中時\n黑鐵的頭部\n以點式穿劃了流體\n水中的小點碰到了鐵體\n在魚稍停時\n緩掉到了底部',
+  '鰭(尾鰭)\n在左右晃動下\n像是一面60度開扇的柔旗\n在我們的選擇下\n設計了這種\n不太正相關於流體力學的\n美麗結構',
+];
+const SONG = { id: 'c41a2plXLU4', url: 'https://www.youtube.com/watch?v=c41a2plXLU4', name: 'Brian Stiroh - Field Of Daisies' };
+
+const DEFAULTS = { count: 6, size: 1, speed: 1, sway: 1, fan: 60, irid: 0.45, body: '#0b1228', tail: '#2c43d6', specks: 260, food: 1, plants: 1, tint: 0.14, lamp: 1.7 };
+const P = { ...DEFAULTS };
+const V3 = THREE.Vector3;
+const mulberry = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const coarse = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
+const msg = document.getElementById('msg');
+
+// 魚缸（公尺）：內寬 60 × 深 30 × 高 36，水位 33
+const TW = 0.6, TD = 0.3, TH = 0.36, WY = 0.33;
+const sandY = (x, z) => 0.022 + ((0.15 - z) / 0.3) * 0.035 + 0.004 * Math.sin(x * 23 + z * 7) * Math.cos(z * 19) + 0.012 * Math.exp(-((x + 0.04) ** 2 + (z + 0.05) ** 2) / 0.006);
+
+try {
+  const canvas = document.getElementById('c');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.5 : 1.5));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x1f1b18);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.005, 40);
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true; controls.minDistance = 0.06; controls.maxDistance = 3; controls.maxPolarAngle = Math.PI * 0.58;
+  { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); scene.environmentIntensity = 0.3; }
+  const U = { uT: { value: 0 } };
+
+  // ── 房間：桌面、牆、窗光；魚缸上方一支燈 ──
+  const lamp = new THREE.DirectionalLight(0xf2fbff, P.lamp);
+  lamp.position.set(0.04, 1.2, 0.08); lamp.target.position.set(0, 0, 0);
+  lamp.castShadow = true; lamp.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
+  Object.assign(lamp.shadow.camera, { left: -0.34, right: 0.34, top: 0.2, bottom: -0.2, near: 0.5, far: 1.6 });
+  lamp.shadow.bias = -0.0004; lamp.shadow.normalBias = 0.002;
+  const win = new THREE.DirectionalLight(0xffe2bc, 0.45); win.position.set(-1.2, 0.8, 0.9);
+  scene.add(lamp, lamp.target, win, new THREE.HemisphereLight(0xfff4e6, 0x3a2c22, 0.3));
+  const table = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.04, 0.7), new THREE.MeshStandardMaterial({ color: 0x9a7350, roughness: 0.55 }));
+  table.position.set(0, -0.028, 0.05); table.receiveShadow = true; scene.add(table);
+  const backWall = new THREE.Mesh(new THREE.PlaneGeometry(5, 3), new THREE.MeshStandardMaterial({ color: 0x6f665c, roughness: 0.95 }));
+  backWall.position.set(0, 0.6, -0.45); scene.add(backWall);
+
+  // ── 魚缸：玻璃、邊緣的綠、黑色上框、燈架；水面、水的顏色 ──
+  const tank = new THREE.Group(); scene.add(tank);
+  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xeefcf8, transparent: true, opacity: 0.1, roughness: 0.03, metalness: 0, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.4 });
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0x8fd6c8, transparent: true, opacity: 0.55, roughness: 0.1 });
+  const blackMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.4 });
+  const gT = 0.006;
+  for (const [w, h, x, y, z, ry] of [[TW, TH, 0, TH / 2, TD / 2 + gT / 2, 0], [TW, TH, 0, TH / 2, -TD / 2 - gT / 2, 0], [TD, TH, -TW / 2 - gT / 2, TH / 2, 0, Math.PI / 2], [TD, TH, TW / 2 + gT / 2, TH / 2, 0, Math.PI / 2]]) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat); m.position.set(x, y, z); m.rotation.y = ry; m.renderOrder = 3; tank.add(m);
+  }
+  const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); tank.add(m); return m; };
+  box(TW + 2 * gT, gT, TD + 2 * gT, edgeMat, 0, -gT / 2, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(gT, TH, gT, edgeMat, sx * (TW / 2 + gT / 2), TH / 2, sz * (TD / 2 + gT / 2));
+  for (const sz of [-1, 1]) box(TW + 2 * gT, 0.008, 0.012, blackMat, 0, TH + 0.004, sz * (TD / 2 + 0.003));
+  for (const sx of [-1, 1]) box(0.012, 0.008, TD, blackMat, sx * (TW / 2 + 0.003), TH + 0.004, 0);
+  for (const sx of [-1, 1]) { box(0.006, 0.1, 0.006, blackMat, sx * 0.28, TH + 0.05, -0.12); box(0.006, 0.006, 0.05, blackMat, sx * 0.28, TH + 0.1, -0.1); }
+  box(0.58, 0.006, 0.03, blackMat, 0, TH + 0.1, -0.075);
+  const led = box(0.55, 0.002, 0.022, new THREE.MeshBasicMaterial({ color: 0xf4fbff }), 0, TH + 0.0965, -0.075); led.castShadow = false;
+  // 水面（淺淺的波）與水的顏色（從玻璃外看進去有一點青綠）
+  const surf = new THREE.Mesh(new THREE.PlaneGeometry(TW, TD, 48, 24).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0xcfeeee, transparent: true, opacity: 0.35, roughness: 0.04, metalness: 0, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2 }));
+  surf.position.y = WY; surf.renderOrder = 2;
+  surf.material.onBeforeCompile = (sh) => { sh.uniforms.uT = U.uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.y += .0012*sin(position.x*60.+uT*1.7)+.0008*sin(position.z*80.-uT*2.3);').replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(vec3(-.072*cos(position.x*60.+uT*1.7),1.,-.064*cos(position.z*80.-uT*2.3)));\n#ifdef USE_TANGENT\nvec3 objectTangent=vec3(tangent.xyz);\n#endif'); };
+  tank.add(surf);
+  const tintMat = (side, k) => new THREE.MeshBasicMaterial({ color: 0x2f7f86, transparent: true, opacity: P.tint * k, depthWrite: false, side });
+  const waterBox = new THREE.BoxGeometry(TW - 0.002, WY, TD - 0.002).translate(0, WY / 2, 0);
+  const tintBack = new THREE.Mesh(waterBox, tintMat(THREE.BackSide, 1.6)), tintFront = new THREE.Mesh(waterBox, tintMat(THREE.FrontSide, 0.6));
+  tintBack.renderOrder = 1; tintFront.renderOrder = 2; tank.add(tintBack, tintFront);
+
+  // ── 底沙（高低起伏、細砂顆粒、水面的光紋）──
+  {
+    const g = new THREE.PlaneGeometry(TW, TD, 90, 45).rotateX(-Math.PI / 2), p = g.attributes.position, col = new Float32Array(p.count * 3), rnd = mulberry(5);
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); p.setY(i, sandY(x, z)); const b = 0.85 + rnd() * 0.25; col.set([0.42 * b, 0.33 * b, 0.21 * b], i * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uT = U.uT;
+      sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n vW=(modelMatrix*vec4(transformed,1.)).xyz;');
+      sh.fragmentShader = `uniform float uT;varying vec3 vW;
+float caust(vec2 p){p*=46.;float t=uT;float a=sin(p.x+sin(p.y*.8+t*.9)*1.3+t*.5),b=sin(p.y*1.1+sin(p.x*.9-t*.7)*1.2-t*.4),c=sin((p.x+p.y)*.7+sin(p.x*.5+t)*1.1);return pow(max(0.,1.-abs(a+b+c)/1.1),3.);}
+float grain(vec2 p){return fract(sin(dot(floor(p*900.),vec2(12.9898,78.233)))*43758.5453);}
+` + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb*=.86+.22*grain(vW.xz);\n diffuseColor.rgb*=1.+.55*caust(vW.xz);');
+    };
+    const sand = new THREE.Mesh(g, m); sand.receiveShadow = true; tank.add(sand);
+  }
+
+  // ── 水草造景：有莖水草（三叢）、細長的草、前景的苔、兩根流木、三顆石頭 ──
+  const swayU = { uSway: { value: 0.012 * P.sway } };
+  const swayPatch = (m) => { m.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = U.uT; sh.uniforms.uSway = swayU.uSway;
+    sh.vertexShader = 'uniform float uT,uSway;\n' + sh.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition=vec4(transformed,1.);
+#ifdef USE_INSTANCING
+mvPosition=instanceMatrix*mvPosition;
+#endif
+{float hh=max(mvPosition.y-.03,0.)*8.;mvPosition.x+=sin(uT*1.3+mvPosition.x*20.+mvPosition.z*13.)*uSway*hh*hh;mvPosition.z+=cos(uT*1.05+mvPosition.x*17.)*uSway*.7*hh*hh;}
+mvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`);
+  }; return m; };
+  let plants = null;
+  function buildPlants() {
+    if (plants) { tank.remove(plants); plants.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+    plants = new THREE.Group(); tank.add(plants);
+    const rnd = mulberry(31), k = P.plants, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new V3(), p = new V3(), col = new THREE.Color();
+    // 流木
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.9 });
+    for (const pts of [[[-0.06, 0.03, -0.02], [-0.09, 0.08, -0.05], [-0.15, 0.15, -0.07], [-0.2, 0.2, -0.06]], [[-0.04, 0.035, -0.03], [0.02, 0.09, -0.06], [0.08, 0.14, -0.08], [0.12, 0.19, -0.1]], [[-0.07, 0.06, -0.04], [-0.02, 0.12, -0.02], [0.0, 0.17, 0.0]]]) {
+      const c = new THREE.CatmullRomCurve3(pts.map((v) => new V3(...v))), t = new THREE.Mesh(new THREE.TubeGeometry(c, 24, 0.0065, 8), woodMat); t.castShadow = t.receiveShadow = true; plants.add(t);
+    }
+    // 石頭
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x6e7174, roughness: 0.85, flatShading: true });
+    for (const [x, z, s] of [[-0.05, -0.04, 0.045], [0.1, 0.02, 0.03], [-0.17, 0.04, 0.022]]) {
+      const g = new THREE.IcosahedronGeometry(s, 1), pp = g.attributes.position;
+      for (let i = 0; i < pp.count; i++) { const v = new V3(pp.getX(i), pp.getY(i), pp.getZ(i)), n = 0.75 + 0.35 * Math.sin(v.x * 90 + v.z * 40) * Math.cos(v.y * 70); v.multiplyScalar(n); v.y *= 0.8; pp.setXYZ(i, v.x, v.y, v.z); }
+      g.computeVertexNormals(); const r = new THREE.Mesh(g, rockMat); r.position.set(x, sandY(x, z) + s * 0.25, z); r.rotation.y = rnd() * 6; r.castShadow = r.receiveShadow = true; plants.add(r);
+    }
+    // 有莖水草：葉子成對長在莖上，頂端偏紅
+    const leafShape = new THREE.Shape(); leafShape.moveTo(0, 0); leafShape.quadraticCurveTo(0.35, 0.5, 0, 1); leafShape.quadraticCurveTo(-0.35, 0.5, 0, 0);
+    const leafGeo = new THREE.ShapeGeometry(leafShape, 4);
+    const leafMat = swayPatch(new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide }));
+    const stems = [], leaves = [];
+    for (const [cx, cz, n, hMax] of [[-0.2, -0.1, 16, 0.26], [0.18, -0.105, 18, 0.27], [-0.1, -0.075, 10, 0.18], [0.23, 0.0, 7, 0.14]]) {
+      for (let s = 0; s < Math.round(n * k); s++) {
+        const x0 = cx + (rnd() - 0.5) * 0.07, z0 = cz + (rnd() - 0.5) * 0.04, y0 = sandY(x0, z0), h = hMax * (0.55 + rnd() * 0.45), lean = (rnd() - 0.5) * 0.4, lz = (rnd() - 0.5) * 0.2;
+        const N = Math.floor(h / 0.007);
+        for (let i = 0; i < N; i++) {
+          const t = i / N, y = y0 + t * h, x = x0 + lean * t * t * h, z = z0 + lz * t * t * h;
+          stems.push([x, y, z]);
+          for (const side of [0, Math.PI]) {
+            const yaw = i * 1.571 + side + rnd() * 0.3, L = 0.011 + 0.006 * Math.sin(t * 3) + rnd() * 0.003;
+            e.set(-0.9 - rnd() * 0.3, yaw, 0, 'YXZ'); q.setFromEuler(e); sc.set(L * 0.9, L, L); p.set(x, y, z); m4.compose(p, q, sc);
+            const red = Math.max(0, t - 0.7) * 2.4; col.setRGB(0.04 + 0.32 * red + rnd() * 0.02, 0.15 + 0.12 * t - 0.1 * red + rnd() * 0.05, 0.025 + rnd() * 0.02);
+            leaves.push([m4.clone(), col.clone()]);
+          }
+        }
+      }
+    }
+    const lm = new THREE.InstancedMesh(leafGeo, leafMat, leaves.length);
+    leaves.forEach(([mm, cc], i) => { lm.setMatrixAt(i, mm); lm.setColorAt(i, cc); }); lm.castShadow = true; lm.receiveShadow = true; plants.add(lm);
+    const stemMat = swayPatch(new THREE.MeshStandardMaterial({ color: 0x5a7a2c, roughness: 0.7 }));
+    const sm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.0009, 0.0009, 0.0075, 4), stemMat, stems.length);
+    stems.forEach((s, i) => { m4.makeTranslation(s[0], s[1], s[2]); sm.setMatrixAt(i, m4); }); plants.add(sm);
+    // 細長的草（中景）
+    const blade = new THREE.PlaneGeometry(0.0035, 1, 1, 6).translate(0, 0.5, 0);
+    { const bp = blade.attributes.position; for (let i = 0; i < bp.count; i++) { const y = bp.getY(i); bp.setX(i, bp.getX(i) * (1 - y * 0.85)); bp.setZ(i, y * y * 0.18); } blade.computeVertexNormals(); }
+    const bladeMat = swayPatch(new THREE.MeshStandardMaterial({ roughness: 0.6, side: THREE.DoubleSide }));
+    const NB = Math.round(240 * k), bm = new THREE.InstancedMesh(blade, bladeMat, NB);
+    for (let i = 0; i < NB; i++) {
+      const cl = rnd() < 0.5 ? [0.06, -0.01] : rnd() < 0.5 ? [-0.22, -0.02] : [0.16, -0.05];
+      const x = cl[0] + (rnd() - 0.5) * 0.12, z = cl[1] + (rnd() - 0.5) * 0.08, h = 0.04 + rnd() * rnd() * 0.12;
+      e.set(0, rnd() * 6.28, (rnd() - 0.5) * 0.25); q.setFromEuler(e); sc.set(1, h, h); p.set(x, sandY(x, z), z); m4.compose(p, q, sc);
+      bm.setMatrixAt(i, m4); bm.setColorAt(i, col.setRGB(0.05 + rnd() * 0.04, 0.2 + rnd() * 0.1, 0.03 + rnd() * 0.02));
+    }
+    bm.receiveShadow = true; plants.add(bm);
+    // 前景的苔（一片片小葉）
+    const NC = Math.round(3200 * k), cm = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshStandardMaterial({ roughness: 0.8 }), NC);
+    for (let i = 0; i < NC; i++) {
+      let x, z; do { x = (rnd() - 0.5) * (TW - 0.02); z = -0.02 + rnd() * 0.16; } while (z < 0.03 && Math.abs(x + 0.05) < 0.08);
+      const s = 0.0012 + rnd() * 0.0016; sc.set(s * 1.4, s * 0.8, s); e.set(rnd() * 0.5, rnd() * 6, 0); q.setFromEuler(e); p.set(x, sandY(x, z) + s * 0.4, z); m4.compose(p, q, sc);
+      cm.setMatrixAt(i, m4); cm.setColorAt(i, col.setRGB(0.05 + rnd() * 0.05, 0.2 + rnd() * 0.12, 0.03));
+    }
+    cm.receiveShadow = true; plants.add(cm);
+  }
+  buildPlants();
+
+  // ═══ 孔雀魚：身體（黑鐵的鱗＋虹彩＋一層黏液的清漆）、60 度開扇的尾鰭、背鰭、眼睛 ═══
+  const L = 0.03;   // 頭到尾柄 3 公分，加上尾鰭約 5 公分（和茶包差不多）
+  const scaleTex = (() => {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const c = cv.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, 512, 128);
+    for (let r = 0; r < 10; r++) for (let k = 0; k < 34; k++) { const x = k * 15 + (r % 2) * 7.5, y = r * 13 + 6; c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 8, -1.2, 1.2); c.stroke(); c.fillStyle = 'rgba(255,255,255,.5)'; c.beginPath(); c.arc(x - 2, y, 5, -1, 1); c.fill(); }
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  })();
+  const finTex = (() => {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256; const c = cv.getContext('2d');
+    const g = c.createLinearGradient(0, 256, 0, 0); g.addColorStop(0, 'rgba(60,50,170,.92)'); g.addColorStop(0.35, 'rgba(90,115,255,.78)'); g.addColorStop(0.8, 'rgba(55,80,220,.62)'); g.addColorStop(1, 'rgba(8,10,34,.85)');
+    c.fillStyle = g; c.fillRect(0, 0, 256, 256);
+    c.strokeStyle = 'rgba(8,10,40,.55)'; c.lineWidth = 1.5; for (let i = 0; i <= 24; i++) { c.beginPath(); c.moveTo((i / 24) * 256, 256); c.lineTo((i / 24) * 256, 0); c.stroke(); }
+    c.fillStyle = 'rgba(120,255,200,.25)'; c.fillRect(0, 230, 256, 26);   // 尾柄附近一點綠（參考圖）
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  function bodyGeo() {
+    const NS = 30, NC = 18, pos = [], uv = [], at = [], col = [], idx = [];
+    for (let i = 0; i <= NS; i++) {
+      const t = i / NS, x = L * (0.35 - t);
+      const h = t < 0.3 ? 0.0012 + 0.0083 * Math.sin((t / 0.3) * Math.PI / 2) ** 0.7 : 0.0095 - ((t - 0.3) / 0.7) * 0.006, w = h * 0.6, yc = -0.0007 * Math.sin(Math.PI * t);
+      for (let j = 0; j <= NC; j++) {
+        const a = (j / NC) * Math.PI * 2, ca = Math.cos(a);
+        pos.push(x, yc + ca * (h / 2) * (ca < 0 ? 1.08 : 1), Math.sin(a) * (w / 2)); uv.push(t * 2.2, j / NC); at.push(t);
+        const head = t < 0.27 ? 0.35 + t * 1.5 : 1, belly = ca < -0.3 ? 1.35 : 1; col.push(head * belly, head * belly, head * belly);
+      }
+    }
+    for (let i = 0; i < NS; i++) for (let j = 0; j < NC; j++) { const a = i * (NC + 1) + j, b = a + NC + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aT', new THREE.Float32BufferAttribute(at, 1)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+  function tailGeo() {   // 開扇：從尾柄放射出去，開角 = P.fan 度
+    const NR = 8, NJ = 18, R = 0.022, fan = THREE.MathUtils.degToRad(P.fan), x0 = -0.65 * L, pos = [], uv = [], at = [], idx = [];
+    for (let i = 0; i <= NR; i++) for (let j = 0; j <= NJ; j++) {
+      const r = (i / NR) * R, a = Math.PI + (j / NJ - 0.5) * fan, y0 = (j / NJ - 0.5) * 0.0032 * (1 - i / NR);
+      pos.push(x0 + Math.cos(a) * r, y0 + Math.sin(a) * r, 0); uv.push(j / NJ, i / NR); at.push(1 + (r / R) * 0.9);
+    }
+    for (let i = 0; i < NR; i++) for (let j = 0; j < NJ; j++) { const a = i * (NJ + 1) + j, b = a + NJ + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aT', new THREE.Float32BufferAttribute(at, 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+  function dorsalGeo() {
+    const pos = [], uv = [], at = [], idx = [], N = 6;
+    for (let i = 0; i <= N; i++) { const t = 0.42 + (i / N) * 0.36, x = L * (0.35 - t), h = t < 0.3 ? 0.009 : 0.0095 - ((t - 0.3) / 0.7) * 0.006; pos.push(x, h / 2 - 0.0005, 0, x - 0.006 - (i / N) * 0.004, h / 2 + 0.004 + (i / N) * 0.0045, 0); uv.push(i / N, 0, i / N, 1); at.push(t, t + 0.15); }
+    for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aT', new THREE.Float32BufferAttribute(at, 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+  const BODY = bodyGeo(), DORSAL = dorsalGeo(); let TAIL = tailGeo();
+  const EYE = new THREE.SphereGeometry(0.0013, 10, 8), PUPIL = new THREE.SphereGeometry(0.00085, 8, 6);
+  const eyeMat = new THREE.MeshStandardMaterial({ color: 0x8a949c, metalness: 0.8, roughness: 0.3 }), pupilMat = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.1 });
+  // 擺尾：身體從頭到尾越擺越大，尾鰭接著同一個波，再加一點旗子般的波紋
+  const bend = (m, u, fin) => { m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u, U);
+    sh.vertexShader = 'uniform float uPh,uAmp,uT;attribute float aT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+ float wv=sin(uPh-aT*4.6)*uAmp*(.12+aT*aT*1.25);transformed.z+=wv;` + (fin ? `
+ transformed.z+=sin(uT*7.+aT*9.+position.y*600.)*.0007*max(aT-1.,0.)*uAmp/.0015;` : ''));
+  }; return m; };
+  const fish = [];
+  function makeFish(i) {
+    const rnd = mulberry(100 + i * 13);
+    const u = { uPh: { value: rnd() * 6 }, uAmp: { value: 0.0012 } };
+    const bodyMat = bend(new THREE.MeshPhysicalMaterial({ color: P.body, vertexColors: true, map: scaleTex, metalness: 0.55, roughness: 0.32, iridescence: P.irid, iridescenceIOR: 1.6, iridescenceThicknessRange: [380, 480], sheen: 1, sheenColor: new THREE.Color(0x2a4dff), sheenRoughness: 0.35, clearcoat: 0.9, clearcoatRoughness: 0.12 }), u, false);
+    const finMat = bend(new THREE.MeshPhysicalMaterial({ color: P.tail, map: finTex, transparent: true, side: THREE.DoubleSide, roughness: 0.35, metalness: 0.1, iridescence: P.irid * 0.6, iridescenceIOR: 1.5, depthWrite: false }), u, true);
+    const g = new THREE.Group(); g.rotation.order = 'YZX';
+    const body = new THREE.Mesh(BODY, bodyMat); body.castShadow = true;
+    const tail = new THREE.Mesh(TAIL, finMat), dors = new THREE.Mesh(DORSAL, finMat); tail.renderOrder = dors.renderOrder = 1;
+    g.add(body, tail, dors);
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(EYE, eyeMat), pu = new THREE.Mesh(PUPIL, pupilMat); e.position.set(L * 0.26, 0.0012, s * 0.0021); pu.position.set(L * 0.272, 0.0012, s * 0.0026); g.add(e, pu); }
+    const F = { i, g, u, bodyMat, finMat, tail, pos: new V3((rnd() - 0.5) * 0.4, 0.12 + rnd() * 0.15, (rnd() - 0.5) * 0.16), dir: new V3(rnd() - 0.5, 0, rnd() - 0.5).normalize(), sp: 0.03, target: new V3(), tT: 0, mode: 'wander', mT: 2 + rnd() * 4, panic: 0, roll: 0, food: null, rnd };
+    pickT(F); tank.add(g); fish.push(F); return F;
+  }
+  const BOUND = { x: TW / 2 - 0.035, z: TD / 2 - 0.03, top: WY - 0.02 };
+  function pickT(F) { const x = (F.rnd() - 0.5) * 2 * BOUND.x, z = (F.rnd() - 0.5) * 2 * BOUND.z, lo = sandY(x, z) + 0.03; F.target.set(x, lo + F.rnd() * (BOUND.top - lo), z); F.tT = 3 + F.rnd() * 5; }
+  function buildFish() { while (fish.length) { const F = fish.pop(); tank.remove(F.g); F.bodyMat.dispose(); F.finMat.dispose(); } for (let i = 0; i < P.count; i++) makeFish(i); }
+  buildFish();
+
+  // ── 水中的小點：碰到魚的頭會黏著，魚停下來時慢慢掉到底 ──
+  const dotTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.beginPath(); c.arc(16, 16, 15, 0, 6.283); c.fill(); return new THREE.CanvasTexture(cv); })();
+  const PSIZE = 1 / Math.tan(THREE.MathUtils.degToRad(20));   // PointsMaterial 的 size 換成世界大小
+  let specks = null, sp = [];
+  function buildSpecks() {
+    if (specks) { tank.remove(specks); specks.geometry.dispose(); }
+    const N = Math.round(P.specks); sp = [];
+    const pos = new Float32Array(Math.max(1, N) * 3);
+    for (let i = 0; i < N; i++) sp.push({ p: new V3((Math.random() - 0.5) * (TW - 0.02), 0, (Math.random() - 0.5) * (TD - 0.02)), s: 0, f: null, off: new V3(), t: Math.random() * 10 }), sp[i].p.y = sandY(sp[i].p.x, sp[i].p.z) + 0.01 + Math.random() * (WY - 0.06);
+    specks = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ size: 0.0011 * PSIZE, map: dotTex, alphaTest: 0.5, color: 0xe8efe8, transparent: true, opacity: 0.8 }));
+    specks.frustumCulled = false; tank.add(specks);
+  }
+  buildSpecks();
+  // ── 飼料：從水面上方撒下，進水後散開、慢慢沉，魚會游過去吃 ──
+  const FOODMAX = 500, foodPos = new Float32Array(FOODMAX * 3), food = [];
+  const foodPts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(foodPos, 3)), new THREE.PointsMaterial({ size: 0.0024 * PSIZE, map: dotTex, alphaTest: 0.5, color: 0xc8742e }));
+  foodPts.frustumCulled = false; tank.add(foodPts);
+  function sprinkle(x, z) {
+    const n = Math.round(36 * P.food);
+    for (let i = 0; i < n && food.length < FOODMAX; i++) { const a = Math.random() * 6.283, r = Math.random() * 0.025; food.push({ p: new V3(x + Math.cos(a) * r, WY + 0.05 + Math.random() * 0.04, z + Math.sin(a) * r), v: new V3(0, -0.05 - Math.random() * 0.05, 0), ph: 0, life: 50 }); }
+  }
+
+  const tmp = new V3(), tmp2 = new V3(), up = new V3(0, 1, 0);
+  function updateFish(dt) {
+    const sz = P.size;
+    for (const F of fish) {
+      F.mT -= dt; F.tT -= dt; F.panic = Math.max(0, F.panic - dt);
+      // 有飼料就去吃（最近的一顆）
+      F.food = null; let best = 0.5;
+      for (const f of food) if (f.ph > 0) { const d = f.p.distanceTo(F.pos); if (d < best) { best = d; F.food = f; } }
+      let want = 0.035 * P.speed;
+      if (F.panic > 0) { want = 0.16 * P.speed; }
+      else if (F.food) { F.target.copy(F.food.p); want = 0.07 * P.speed; F.mode = 'food'; }
+      else {
+        if (F.mT < 0) {   // 換個心情：閒晃／停住／去找配對的那一隻
+          const r = F.rnd(); F.mode = r < 0.25 ? 'pause' : r < 0.55 ? 'pair' : 'wander'; F.mT = F.mode === 'pause' ? 1.5 + F.rnd() * 2 : 3 + F.rnd() * 5; if (F.mode === 'wander') pickT(F);
+        }
+        if (F.mode === 'food') { F.mode = 'wander'; pickT(F); }
+        if (F.mode === 'pause') want = 0.004;
+        else if (F.mode === 'pair') { const mate = fish[F.i ^ 1]; if (mate) { tmp.set(0, 0, 0.014 * sz * (F.i % 2 ? 1 : -1)).applyAxisAngle(up, mate.g.rotation.y); F.target.copy(mate.pos).add(tmp); want = 0.05 * P.speed; } }
+        else if (F.tT < 0 || F.pos.distanceTo(F.target) < 0.03) pickT(F);
+      }
+      // 方向：朝目標＋避開彼此＋避開玻璃、沙、水面
+      const des = tmp.subVectors(F.target, F.pos);
+      if (des.lengthSq() > 1e-8) des.normalize(); else des.copy(F.dir);
+      for (const o of fish) if (o !== F) { tmp2.subVectors(F.pos, o.pos); const d = tmp2.length(); if (d < 0.025 * sz && d > 1e-5) des.addScaledVector(tmp2.normalize(), (0.025 * sz - d) * 40); }
+      const ny = sandY(F.pos.x, F.pos.z);
+      if (F.pos.x > BOUND.x - 0.02) des.x -= (F.pos.x - BOUND.x + 0.02) * 60; if (F.pos.x < -BOUND.x + 0.02) des.x += (-BOUND.x + 0.02 - F.pos.x) * 60;
+      if (F.pos.z > BOUND.z - 0.02) des.z -= (F.pos.z - BOUND.z + 0.02) * 60; if (F.pos.z < -BOUND.z + 0.02) des.z += (-BOUND.z + 0.02 - F.pos.z) * 60;
+      if (F.pos.y < ny + 0.03) des.y += (ny + 0.03 - F.pos.y) * 60; if (F.pos.y > BOUND.top) des.y -= (F.pos.y - BOUND.top) * 60;
+      des.y *= 0.6; if (des.lengthSq() > 1e-8) des.normalize();
+      const turn = (F.panic > 0 ? 7 : 2.6) * dt;
+      const yaw0 = Math.atan2(-F.dir.z, F.dir.x);
+      F.dir.lerp(des, Math.min(1, turn)).normalize();
+      if (want > 0.01 && Math.abs(F.dir.y) > 0.6) { F.dir.y *= 0.9; F.dir.normalize(); }
+      F.sp += (want - F.sp) * Math.min(1, dt * (F.panic > 0 ? 6 : 1.5));
+      F.pos.addScaledVector(F.dir, F.sp * dt);
+      F.pos.x = THREE.MathUtils.clamp(F.pos.x, -BOUND.x, BOUND.x); F.pos.z = THREE.MathUtils.clamp(F.pos.z, -BOUND.z, BOUND.z); F.pos.y = THREE.MathUtils.clamp(F.pos.y, ny + 0.015, BOUND.top);
+      // 吃
+      if (F.food) { tmp2.set(L * 0.35 * sz, 0, 0).applyEuler(F.g.rotation).add(F.pos); if (tmp2.distanceTo(F.food.p) < 0.008 * sz) { F.food.life = 0; F.u.uPh.value += 2; } }
+      // 擺尾與姿勢
+      F.u.uPh.value += dt * (7 + F.sp * 160); F.u.uAmp.value = Math.min(0.0035, 0.0007 + F.sp * 0.024);
+      const yaw = Math.atan2(-F.dir.z, F.dir.x); let dy = yaw - yaw0; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      F.roll += (THREE.MathUtils.clamp(-dy / Math.max(dt, 1e-3) * 0.08, -0.5, 0.5) - F.roll) * Math.min(1, dt * 5);
+      F.g.position.copy(F.pos); F.g.rotation.set(F.roll, yaw, Math.asin(THREE.MathUtils.clamp(F.dir.y, -1, 1)) * 0.8); F.g.scale.setScalar(sz);
+    }
+  }
+  function updateSpecks(dt, T) {
+    const a = specks.geometry.attributes.position.array;
+    sp.forEach((s, i) => {
+      if (s.s === 0) {   // 飄著
+        s.p.x += Math.sin(T * 0.21 + i) * 0.0009 * dt; s.p.z += Math.cos(T * 0.17 + i * 1.7) * 0.0009 * dt; s.p.y += Math.sin(T * 0.13 + i * 2.3) * 0.0006 * dt;
+        for (const F of fish) { tmp.set(L * 0.3 * P.size, 0, 0).applyEuler(F.g.rotation).add(F.pos); if (tmp.distanceToSquared(s.p) < (0.0045 * P.size) ** 2) { s.s = 1; s.f = F; s.off.subVectors(s.p, F.pos); s.t = 0; break; } }
+      } else if (s.s === 1) {   // 黏在黑鐵的頭上，魚停下來就掉
+        s.p.copy(s.f.pos).add(s.off); s.t += dt; if (s.f.sp < 0.012 || s.t > 6) { s.s = 2; s.t = 0; }
+      } else if (s.s === 2) {   // 緩緩掉到底部
+        s.p.y -= dt * 0.012; s.p.x += Math.sin(T + i) * 0.001 * dt; const fl = sandY(s.p.x, s.p.z) + 0.001; if (s.p.y <= fl) { s.p.y = fl; s.s = 3; s.t = 8 + Math.random() * 10; }
+      } else { s.t -= dt; if (s.t < 0) { s.p.set((Math.random() - 0.5) * (TW - 0.02), 0, (Math.random() - 0.5) * (TD - 0.02)); s.p.y = sandY(s.p.x, s.p.z) + 0.03 + Math.random() * (WY - 0.08); s.s = 0; } }
+      a[i * 3] = s.p.x; a[i * 3 + 1] = s.p.y; a[i * 3 + 2] = s.p.z;
+    });
+    specks.geometry.attributes.position.needsUpdate = true;
+  }
+  function updateFood(dt, T) {
+    for (let i = food.length - 1; i >= 0; i--) {
+      const f = food[i];
+      if (f.ph === 0) { f.v.y -= 9.8 * dt * 0.3; f.p.addScaledVector(f.v, dt); if (f.p.y < WY) { f.ph = 1; f.v.set((Math.random() - 0.5) * 0.05, -0.004, (Math.random() - 0.5) * 0.05); } }
+      else if (f.ph === 1) { f.v.x *= 1 - dt * 0.8; f.v.z *= 1 - dt * 0.8; f.v.y += (-0.006 - f.v.y) * dt * 2; f.p.addScaledVector(f.v, dt); f.p.x += Math.sin(T * 1.3 + i) * 0.002 * dt; f.p.x = THREE.MathUtils.clamp(f.p.x, -TW / 2 + 0.004, TW / 2 - 0.004); f.p.z = THREE.MathUtils.clamp(f.p.z, -TD / 2 + 0.004, TD / 2 - 0.004); const fl = sandY(f.p.x, f.p.z) + 0.0015; if (f.p.y < fl) { f.p.y = fl; f.ph = 2; } }
+      f.life -= dt; if (f.life <= 0) food.splice(i, 1);
+    }
+    food.forEach((f, i) => foodPos.set([f.p.x, f.p.y, f.p.z], i * 3));
+    foodPts.geometry.setDrawRange(0, food.length); foodPts.geometry.attributes.position.needsUpdate = true;
+  }
+
+  // ── 介面 ──
+  const ui = mountUI({
+    P: 'gp', id: 'guppy', num: '0017', title: '莫斯科藍孔雀魚(Moscow Blue Guppy)', stanzas: STANZAS, song: SONG,
+    hint: '點魚缸：魚會散開。按「撒飼料」再點魚缸：飼料從上面撒下去，魚會過去吃。',
+    origUrl: 'https://1etbe.com/writing/2026-02-17-0017-writing/',
+    bar: '<button class="b-feed" aria-pressed="false">撒飼料</button><button class="b-view">近看魚</button><button class="b-top">俯看</button><button class="b-spin" aria-pressed="false">自動環繞</button>',
+    camera, controls,
+    tune: {
+      params: P, defaults: DEFAULTS,
+      items: [
+        { k: 'count', label: '魚的數量', min: 5, max: 6, step: 1, heavy: true },
+        { k: 'size', label: '魚的大小', min: 0.5, max: 2, step: 0.05 },
+        { k: 'speed', label: '游速', min: 0.2, max: 3, step: 0.05 },
+        { k: 'fan', label: '尾鰭開角（度）', min: 20, max: 120, step: 1, heavy: true },
+        { k: 'irid', label: '虹彩（淬火的虹藍）', min: 0, max: 1, step: 0.05 },
+        { k: 'body', label: '身體顏色', type: 'color' },
+        { k: 'tail', label: '尾鰭顏色', type: 'color' },
+        { k: 'specks', label: '水中小點數量', min: 0, max: 1200, step: 20, heavy: true },
+        { k: 'food', label: '一次撒的飼料量', min: 0.3, max: 4, step: 0.1 },
+        { k: 'sway', label: '水草擺動', min: 0, max: 4, step: 0.05 },
+        { k: 'plants', label: '水草密度', min: 0.3, max: 2, step: 0.05, heavy: true },
+        { k: 'tint', label: '水的顏色深淺', min: 0, max: 0.4, step: 0.01 },
+        { k: 'lamp', label: '燈的亮度', min: 0.3, max: 5, step: 0.05 },
+      ],
+      onChange(k, v, batch) {
+        if (k === 'count') { if (!batch) buildFish(); }
+        else if (k === 'fan') { TAIL.dispose(); TAIL = tailGeo(); fish.forEach((F) => (F.tail.geometry = TAIL)); }
+        else if (k === 'irid') fish.forEach((F) => { F.bodyMat.iridescence = v; F.finMat.iridescence = v * 0.6; });
+        else if (k === 'body') fish.forEach((F) => F.bodyMat.color.set(v));
+        else if (k === 'tail') fish.forEach((F) => F.finMat.color.set(v));
+        else if (k === 'specks') { if (!batch) buildSpecks(); }
+        else if (k === 'sway') swayU.uSway.value = 0.012 * v;
+        else if (k === 'plants') { if (!batch) buildPlants(); }
+        else if (k === 'tint') { tintBack.material.opacity = v * 1.6; tintFront.material.opacity = v * 0.6; }
+        else if (k === 'lamp') lamp.intensity = v;
+      },
+      onReset() { buildFish(); buildSpecks(); buildPlants(); },
+    },
+  });
+
+  // ── 鏡頭：看全缸（正面）→ 近看魚（跟著一條）→ 俯看（從水面上往下看，魚像一隻隻耳環）──
+  const portrait = () => innerWidth / innerHeight < 0.9;
+  let view = 'all', tw = null, spin = false, followI = 0;
+  const VIEWS = {
+    all: () => ({ t: new V3(0, 0.19, 0), p: portrait() ? new V3(0.12, 0.3, 1.9) : new V3(0.16, 0.3, 1.02) }),
+    fish: () => { const F = fish[followI % fish.length]; const t = F.pos.clone(); return { t, p: t.clone().add(new V3(0.03, 0.025, portrait() ? 0.16 : 0.12)) }; },
+    top: () => ({ t: new V3(0, 0.12, 0), p: portrait() ? new V3(0.001, 1.25, 0.12) : new V3(0.001, 0.82, 0.1) }),
+  };
+  function go(name, instant) { view = name; const v = VIEWS[name](); if (instant || reduce) { controls.target.copy(v.t); camera.position.copy(v.p); controls.update(); return; } tw = { k: 0, ft: controls.target.clone(), fp: camera.position.clone(), t: v.t, p: v.p }; }
+  const vb = ui.q('.b-view'), tb = ui.q('.b-top');
+  const label = () => { vb.textContent = view === 'fish' ? '看全缸' : '近看魚'; tb.textContent = view === 'top' ? '看全缸' : '俯看'; };
+  vb.onclick = () => { if (view === 'fish') go('all'); else { followI = (followI + 1) % fish.length; go('fish'); } label(); };
+  tb.onclick = () => { go(view === 'top' ? 'all' : 'top'); label(); };
+  const spb = ui.q('.b-spin'); spb.onclick = () => { spin = !spin; spb.setAttribute('aria-pressed', spin); };
+  let feed = false; const fb = ui.q('.b-feed'); fb.onclick = () => { feed = !feed; fb.setAttribute('aria-pressed', feed); ui.status(feed ? '撒飼料：點魚缸' : ''); };
+  controls.autoRotateSpeed = 0.8;
+  go('all', true);
+
+  // 點魚缸：散開／撒飼料
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), tankBox = new THREE.Box3(new V3(-TW / 2, 0, -TD / 2), new V3(TW / 2, TH, TD / 2)); let down = null;
+  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || performance.now() - down.t > 600) { down = null; return; }
+    down = null; const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera);
+    const hit = ray.ray.intersectBox(tankBox, new V3()); if (!hit) return;
+    if (feed) { sprinkle(THREE.MathUtils.clamp(hit.x, -TW / 2 + 0.02, TW / 2 - 0.02), THREE.MathUtils.clamp(hit.z, -TD / 2 + 0.02, TD / 2 - 0.02)); ui.status('飼料散在水中'); }
+    else {   // 沿著視線找最靠近魚的那一點，魚從那裡往外逃
+      const c = new V3(); for (const F of fish) { ray.ray.closestPointToPoint(F.pos, c); tmp.subVectors(F.pos, c); const d = tmp.length(); if (d < 0.18) { F.panic = 1.0 + Math.random() * 0.6; F.dir.copy(tmp.normalize()).add(new V3((Math.random() - 0.5) * 0.6, 0, (Math.random() - 0.5) * 0.6)).normalize(); F.mode = 'wander'; pickT(F); } }
+      ui.status('散開');
+      clearTimeout(window.__st); window.__st = setTimeout(() => ui.status(feed ? '撒飼料：點魚缸' : ''), 1600);
+    }
+  });
+
+  function resize() { renderer.setSize(innerWidth, innerHeight, false); ui.resize(); }
+  resize(); addEventListener('resize', resize);
+
+  const clock = new THREE.Clock(); let first = true, T = 0;
+  window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, fish: fish.length, food: food.length, stuck: sp.filter((s) => s.s === 1).length, falling: sp.filter((s) => s.s >= 2).length, view });
+  window.__tankScreen = (x, y, z) => { const v = new V3(x, y, z).project(camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }; };
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.05); T += dt; U.uT.value = reduce ? 0 : T;
+    updateFish(dt); updateSpecks(dt, T); updateFood(dt, T);
+    if (tw) { tw.k = Math.min(1, tw.k + dt / 1.4); const k = tw.k, e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; if (view === 'fish') { const v = VIEWS.fish(); tw.t.copy(v.t); } controls.target.lerpVectors(tw.ft, tw.t, e); camera.position.lerpVectors(tw.fp, tw.p, e); if (k >= 1) tw = null; }
+    else if (view === 'fish') { const F = fish[followI % fish.length], d = F.pos.clone().sub(controls.target).multiplyScalar(Math.min(1, dt * 3)); controls.target.add(d); camera.position.add(d); }
+    controls.autoRotate = spin && !tw;
+    ui.update(dt); controls.update(); renderer.render(scene, camera);
+    if (first) { first = false; window.__ok = true; msg.style.display = 'none'; }
+  });
+} catch (err) { window.__ok = true; msg.textContent = '這個瀏覽器無法顯示 3D 場景（WebGL）：' + (err && err.message ? err.message : err); console.error(err); }
+</script>
+</body>
+</html>
