@@ -53,6 +53,7 @@ export const MISC = { id: 'misc', name: '散篇', pos: [0, 100], size: 1.15, str
 //           scale 縮放、angle 方向（度）、clear 這個半寬內不放石碑（例如路）、
 //           spot [沿長軸, 橫過長軸] 在島上的位置（不寫就放在島中心）
 //           lawn 作品周圍這個半徑內的草剪掉（世界單位，選填）
+//   page    寫 false＝這件作品沒有獨立頁（works/<id>/index.html），卡片上不顯示「單獨開啟」
 //   preview 不寫 at 的小作品：放在島中央的小模型（works/<id>/preview.js），
 //           點進去會開作品自己的頁面；兩個都沒有就顯示一座發光的塔
 export const WORKS = [
@@ -111,6 +112,7 @@ export const WORKS = [
     angle: 20,        // 方向（度）：魚缸正面朝南，和路平行
     spot: [-19.5, 4.5], // 在島上的位置：[沿著島的長軸, 橫過長軸]（負的往左端；正的是路的南側）
     lawn: 0.7,        // 木櫃周圍這個半徑（世界單位）內的草剪掉
+    page: false,      // 沒有獨立頁，只能在世界裡進入
   },
   {
     id: 'sundial',
