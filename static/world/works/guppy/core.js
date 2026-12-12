@@ -1,11 +1,11 @@
-// 莫斯科藍孔雀魚 · 本體（不碰 DOM 介面）：魚缸、底沙、粒子水草、流木（低解析度像素）、三公三母的孔雀魚、水中的小點、飼料
+// 莫斯科藍孔雀魚 · 本體（不碰 DOM 介面）：魚缸、底沙、粒子水草（有莖水草、細長的草）、三公三母的孔雀魚、水中的小點、飼料
 //   const g = createGuppy(THREE, { scale, stand })（只在世界裡用，這件沒有獨立頁）
 //   g.group：放進場景；每幀 g.update(dt, camera, pointScale)；世界裡 g.setLight(0–1) 跟著天色
 //   作品座標是公尺：魚缸內寬 60 × 深 30 × 高 36 公分，水位 33；stand＝魚缸放在一個木櫃上（世界裡用）
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // 網站主人在測試頁調好的數值（2026-12）
-export const DEF = { count: 6, size: 0.55, speed: 1.1, sway: 1, fan: 60, irid: 0.8, body: '#0b1228', tail: '#2c43d6', fbody: '#59606b', ftail: '#24306e', specks: 300, food: 0.7, plants: 0.9, tint: 0.01, pfloat: 1, psize: 1, woodmm: 3.5, woodgrid: 0.2 };
+export const DEF = { count: 6, size: 0.55, speed: 1.1, sway: 1, fan: 60, irid: 0.8, body: '#0b1228', tail: '#2c43d6', fbody: '#59606b', ftail: '#24306e', specks: 300, food: 0.7, plants: 0.9, tint: 0.01, pfloat: 1, psize: 1 };
 export const TW = 0.6, TD = 0.3, TH = 0.36, WY = 0.33, STAND_H = 0.62;
 export const sandY = (x, z) => 0.022 + ((0.15 - z) / 0.3) * 0.035 + 0.004 * Math.sin(x * 23 + z * 7) * Math.cos(z * 19) + 0.012 * Math.exp(-((x + 0.04) ** 2 + (z + 0.05) ** 2) / 0.006);
 const mulberry = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -20,7 +20,7 @@ export function createGuppy(THREE, opts = {}) {
   const P = { ...DEF }, V3 = THREE.Vector3, scale = opts.scale ?? 1;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const U = { uT: { value: 0 } };
-  const ENVK = 0.3, envMats = [], woodGeos = [];   // 世界沒有環境反射：第一次畫的時候自己做一張（玻璃、水面、魚的反光）
+  const ENVK = 0.3, envMats = [];   // 世界沒有環境反射：第一次畫的時候自己做一張（玻璃、水面、魚的反光）
   const group = new THREE.Group(); group.scale.setScalar(scale);
   const tank = new THREE.Group(); tank.position.y = opts.stand ? STAND_H : 0; group.add(tank);
 
@@ -111,7 +111,7 @@ float grain(vec2 p){return fract(sin(dot(floor(p*900.),vec2(12.9898,78.233)))*43
     floor.position.y = 0.0006; tank.add(floor);
   }
 
-  // ── 水草造景：有莖水草（三叢）、細長的草、前景的苔（都是飄動的粒子）、流木、三顆石頭 ──
+  // ── 水草造景：有莖水草（三叢）、細長的草，全部是飄動的粒子（流木、石頭、沙上的苔網站主人 2026-12 拿掉了）──
   const swayU = { uSway: { value: 0.012 * P.sway } };
   const swayPatch = (m) => { m.onBeforeCompile = (sh) => {
     sh.uniforms.uT = U.uT; sh.uniforms.uSway = swayU.uSway;
@@ -126,69 +126,11 @@ mvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`)
   const PU = { uFloat: { value: P.pfloat }, uSize: { value: P.psize }, uGain: { value: 1.1 }, uPx: { value: 400 } };   // uPx＝pointScale × 縮放（每幀更新）
   let plants = null;
   function buildPlants() {
-    plants = new THREE.Group(); tank.add(plants);   // 流木和石頭的網格也在這裡
+    plants = new THREE.Group(); tank.add(plants);
     const rnd = mulberry(31), k = P.plants, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new V3(), p = new V3(), col = new THREE.Color();
-    buildWood();
-    // 石頭
-    const rockMat = new THREE.MeshStandardMaterial({ color: 0x6e7174, roughness: 0.85, flatShading: true });
-    for (const [x, z, s] of [[-0.05, -0.04, 0.045], [0.1, 0.02, 0.03], [-0.17, 0.04, 0.022]]) {
-      const g = new THREE.IcosahedronGeometry(s, 1), pp = g.attributes.position;
-      for (let i = 0; i < pp.count; i++) { const v = new V3(pp.getX(i), pp.getY(i), pp.getZ(i)), n = 0.75 + 0.35 * Math.sin(v.x * 90 + v.z * 40) * Math.cos(v.y * 70); v.multiplyScalar(n); v.y *= 0.8; pp.setXYZ(i, v.x, v.y, v.z); }
-      g.computeVertexNormals(); const r = new THREE.Mesh(g, rockMat); r.position.set(x, sandY(x, z) + s * 0.25, z); r.rotation.y = rnd() * 6; r.castShadow = r.receiveShadow = true; plants.add(r);
-    }
     buildPlantDots(rnd, k);
   }
-  // ── 流木：一根扭轉的主幹＋從不同高度分出來的枝＋鑽進沙裡的根；表面是順著纖維旋轉的深溝（網格只收集起來，畫法見下方「流木低解析度」）──
-  function buildWood() {
-    const rnd = mulberry(91), NC = 28;
-    const dark = new THREE.Color(0x1a0d06), light = new THREE.Color(0x9a5c33), bleach = new THREE.Color(0xa98260), c = new THREE.Color();
-    const tint = (f, n, tip) => { c.copy(dark).lerp(light, Math.pow(THREE.MathUtils.smoothstep(f, -0.55, 0.9), 1.4)); c.multiplyScalar(0.7 + n * 0.5); if (tip > 0) c.lerp(bleach, tip * 0.45 * THREE.MathUtils.smoothstep(f, -0.2, 1)); return c; };
-    const rel = ([x, h, z]) => new V3(x, sandY(x, z) + h, z);
-    // 一根枝：from＝起點（絕對座標，可以是母枝上的一點），pts＝其餘的點 [x, 離沙高度, z]
-    function branch(from, pts, r0, tw, seed, flare) {
-      const ap = [from.clone(), ...pts.map(rel)];
-      for (let q = 2; q < ap.length; q++) ap[q].add(new V3((rnd() - 0.5) * 0.008, (rnd() - 0.5) * 0.006, (rnd() - 0.5) * 0.008));
-      const curve = new THREE.CatmullRomCurve3(ap, false, 'centripetal'), len = curve.getLength();
-      const NS = THREE.MathUtils.clamp(Math.round(len / 0.0036), 12, 90), fr = curve.computeFrenetFrames(NS, false);
-      const knots = [0, 1, 2].map(() => [0.15 + rnd() * 0.7, rnd() * 6.283, 0.1 + rnd() * 0.25]);
-      const streak = Array.from({ length: NC }, () => rnd()), flat = 0.15 + rnd() * 0.2;
-      const rAt = (t) => r0 * (Math.pow(1 - t, 0.55) * (1 + flare * Math.pow(1 - t, 5))) + 0.0006;
-      const pos = [], col = [], idx = [], P0 = new V3(), d = new V3();
-      for (let i = 0; i <= NS; i++) {
-        const t = i / NS, base = rAt(t); curve.getPointAt(t, P0);
-        for (let j = 0; j < NC; j++) {
-          const a = (j / NC) * 6.2832;
-          const f = 0.6 * Math.sin(a * 7 + t * tw + seed) + 0.4 * Math.sin(a * 4 - t * tw * 1.3 + seed * 2);
-          let k = 1 + 0.18 * f + flat * Math.cos(2 * a + seed + t * 2);
-          for (const [tk, ak, amp] of knots) k += amp * Math.exp(-(((t - tk) / 0.05) ** 2)) * Math.max(0, Math.cos(a - ak));
-          d.copy(fr.normals[i]).multiplyScalar(Math.cos(a)).addScaledVector(fr.binormals[i], Math.sin(a));
-          pos.push(P0.x + d.x * base * k, P0.y + d.y * base * k, P0.z + d.z * base * k);
-          const sj = streak[(j + Math.round(t * tw * NC / 6.283)) % NC]; tint(f, sj * 0.75 + rnd() * 0.25, Math.max(0, t - 0.55) / 0.45); col.push(c.r, c.g, c.b);
-        }
-      }
-      for (let i = 0; i < NS; i++) for (let j = 0; j < NC; j++) { const a = i * NC + j, b = a + NC, a1 = i * NC + ((j + 1) % NC), b1 = a1 + NC; idx.push(a, b, a1, b, b1, a1); }
-      const v0 = pos.length / 3; curve.getPointAt(0, P0); pos.push(P0.x, P0.y, P0.z); tint(-0.2, 0.4, 0); col.push(c.r, c.g, c.b);   // 起點封口（斷面）
-      for (let j = 0; j < NC; j++) idx.push(j, (j + 1) % NC, v0);
-      const v1 = v0 + 1; curve.getPointAt(1, P0); pos.push(P0.x, P0.y, P0.z); tint(0.6, 0.5, 1); col.push(c.r, c.g, c.b);              // 尖端
-      for (let j = 0; j < NC; j++) idx.push(NS * NC + j, v1, NS * NC + ((j + 1) % NC));
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-      woodGeos.push(g);
-      return { at: (t) => curve.getPointAt(t), r: (t) => rAt(t) };
-    }
-    // 主幹：根部在左前、貼著沙，一路扭著斜斜往右後方長上去，頂端收成一根尖刺
-    const T = branch(rel([-0.15, 0.006, -0.02]), [[-0.1, 0.02, -0.05], [-0.045, 0.05, -0.075], [0.005, 0.1, -0.09], [0.03, 0.16, -0.098], [0.025, 0.215, -0.1], [0.045, 0.255, -0.1]], 0.022, 7, 0.4, 0.7);
-    // 從主幹不同高度分出來的枝（起點埋在主幹裡）
-    const A = branch(T.at(0.46), [[0.08, 0.12, -0.08], [0.14, 0.14, -0.07], [0.2, 0.14, -0.08], [0.245, 0.165, -0.09]], T.r(0.46) * 0.75, 6, 1.6, 0.2);   // 往右的長臂
-    branch(T.at(0.68), [[-0.02, 0.2, -0.085], [-0.06, 0.225, -0.08], [-0.085, 0.265, -0.085]], T.r(0.68) * 0.7, 4, 2.8, 0.2);                              // 往左上的枝
-    branch(T.at(0.3), [[0.0, 0.1, -0.05], [0.018, 0.125, -0.032]], T.r(0.3) * 0.5, 3, 3.9, 0.15);                                                        // 往前的短刺
-    branch(A.at(0.55), [[0.16, 0.185, -0.068], [0.168, 0.215, -0.074]], A.r(0.55) * 0.6, 3, 4.7, 0.15);                                                  // 長臂上翹起的小刺
-    branch(T.at(0.24), [[0.03, 0.028, -0.055], [0.085, 0.022, -0.035], [0.13, 0.03, -0.025]], T.r(0.24) * 0.6, 4, 5.5, 0.2);                            // 貼著沙往右前伸的低臂
-    // 根：從主幹底部散開，尾端鑽進沙裡
-    branch(T.at(0.04), [[-0.19, 0.006, -0.05], [-0.22, -0.006, -0.07]], T.r(0.04) * 0.55, 3, 0.9, 0.1);
-    branch(T.at(0.06), [[-0.16, 0.004, 0.02], [-0.18, -0.006, 0.045]], T.r(0.06) * 0.5, 3, 2.2, 0.1);
-    branch(T.at(0.12), [[-0.09, 0.004, -0.0], [-0.075, -0.006, 0.02]], T.r(0.12) * 0.45, 3, 3.3, 0.1);
-  }
-  // ── 粒子水草：同樣的三叢有莖水草、細長的草、前景的苔，全部拆成一顆顆小點 ──
+  // ── 粒子水草：三叢有莖水草、細長的草，全部拆成一顆顆小點 ──
   //   每顆點：跟著水流擺（和實體水草同一個波）＋各自小幅漂動；少數葉尖的點會脫離，慢慢往上漂、變小、消失，再從原處長回來
   const dotMat = () => new THREE.ShaderMaterial({
     uniforms: { uT: U.uT, uSway: swayU.uSway, ...PU },
@@ -200,9 +142,10 @@ void main(){
  p.x+=sin(uT*1.3+b.x*20.+b.z*13.)*uSway*hh*hh;
  p.z+=cos(uT*1.05+b.x*17.)*uSway*.7*hh*hh;
  float h=clamp((b.y-.03)/.25,0.,1.),sp=.6+fract(aPh*3.7)*.8;
- p+=vec3(sin(uT*.7*sp+aPh),.6*sin(uT*.5*sp+aPh*1.3),cos(uT*.6*sp+aPh*.7))*.0012*uFloat*(.15+h);
+ float moss=step(1.5,aFree);
+ p+=vec3(sin(uT*.7*sp+aPh),.6*sin(uT*.5*sp+aPh*1.3),cos(uT*.6*sp+aPh*.7))*.0012*uFloat*(.15+h+moss*.45);
  float s=aSize*uSize;
- if(aFree>.5){
+ if(mod(aFree,2.)>.5){
   float life=fract(uT*.045*sp+aPh*.159);
   p.y=min(p.y+life*.07,${(WY - 0.006).toFixed(3)});
   p.x+=sin(life*9.+aPh)*.006*life*uFloat;p.z+=cos(life*7.+aPh)*.004*life*uFloat;
@@ -212,7 +155,7 @@ void main(){
  gl_Position=projectionMatrix*mv;
  gl_PointSize=clamp(s*uPx/-mv.z,0.,48.);
  if(s<.00015)gl_Position=vec4(2.,2.,2.,1.);
- vC=aCol*uGain*(.55+.75*h)*(1.+.22*h*sin(uT*1.7+aPh*3.));
+ vC=aCol*uGain*(.55+.75*h+moss*.15)*(1.+.22*(h+moss*.5)*sin(uT*1.7+aPh*3.));
 }`,
     fragmentShader: `varying vec3 vC;
 void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d);if(r>.25)discard;gl_FragColor=vec4(vC*(1.05-r*1.4),1.);
@@ -222,7 +165,7 @@ void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d);if(r>.25)discard;gl_FragCol
   });
   function buildPlantDots(rnd, k) {
     const pos = [], col = [], siz = [], ph = [], fr = [], q = new THREE.Quaternion(), e = new THREE.Euler(), d = new V3(), c = new THREE.Color();
-    const add = (x, y, z, cc, s, free) => { pos.push(x, y, z); col.push(cc.r, cc.g, cc.b); siz.push(s); ph.push(rnd() * 6.283); fr.push(free ? 1 : 0); };
+    const add = (x, y, z, cc, s, free) => { pos.push(x, y, z); col.push(cc.r, cc.g, cc.b); siz.push(s); ph.push(rnd() * 6.283); fr.push(typeof free === 'number' ? free : free ? 1 : 0); };
     const stemC = new THREE.Color(0x5a7a2c);
     // 有莖水草：每一節一顆莖的點，兩片對生的葉各三顆點（葉基到葉尖），頂端偏紅
     for (const [cx, cz, n, hMax] of [[-0.2, -0.1, 16, 0.26], [0.18, -0.105, 18, 0.27], [-0.1, -0.075, 10, 0.18], [0.23, 0.0, 7, 0.14]]) {
@@ -250,12 +193,6 @@ void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d);if(r>.25)discard;gl_FragCol
       c.setRGB(0.05 + rnd() * 0.04, 0.2 + rnd() * 0.1, 0.03 + rnd() * 0.02);
       const M = Math.max(4, Math.round(h / 0.012));
       for (let j = 1; j <= M; j++) { const v = j / M; d.set(0, v * h, v * v * 0.18 * h).applyQuaternion(q); add(x + d.x, y0 + d.y, z + d.z, c, 0.0022 * (1 - v * 0.55), j === M && rnd() < 0.06); }
-    }
-    // 前景的苔：貼著沙的一層點
-    for (let i = 0, NC = Math.round(3200 * k); i < NC; i++) {
-      let x, z; do { x = (rnd() - 0.5) * (TW - 0.02); z = -0.02 + rnd() * 0.16; } while (z < 0.03 && Math.abs(x + 0.05) < 0.08);
-      const s = 0.0012 + rnd() * 0.0016; c.setRGB(0.05 + rnd() * 0.05, 0.2 + rnd() * 0.12, 0.03);
-      add(x, sandY(x, z) + s * 0.5, z, c, s * 2.2, false);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(col, 3));
@@ -435,104 +372,22 @@ void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d);if(r>.25)discard;gl_FragCol
     foodPts.geometry.setDrawRange(0, food.length); foodPts.geometry.attributes.position.needsUpdate = true;
   }
 
-  // ── 流木低解析度：流木單獨畫成一張小圖（每格固定約 woodmm 公釐、跟著木頭，不隨鏡頭遠近改變），再放大貼回來 ──
-  //   作品群組裡留一份同樣的流木網格：近看時只投影、能被點到（不畫顏色）；遠到一格小於 2 個像素時直接畫它，不做像素
-  //   小圖在一片面的 onBeforeRender 裡畫（和 three 的 Reflector 同一種做法），流木的燈照「抄」場景裡的燈，所以世界和獨立頁都能用
-  const woodMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
-  const ghostMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-  const woodMain = woodGeos.map((g) => { const m = new THREE.Mesh(g, woodMat);   // 一開始直接畫（和 woodQ.visible = false 一致）
-    m.castShadow = m.receiveShadow = true; plants.add(m); return m; });
-  const woodScene = new THREE.Scene(), woodRoot = new THREE.Group(); woodRoot.matrixAutoUpdate = false; woodScene.add(woodRoot);
-  for (const g of woodGeos) woodRoot.add(new THREE.Mesh(g, woodMat));
-  const woodBox = new THREE.Box3(); for (const g of woodGeos) { g.computeBoundingBox(); woodBox.union(g.boundingBox); }
-  const WOOD_C = woodBox.getCenter(new V3()), WOOD_MINPX = 2;
-  const woodRT = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, generateMipmaps: false });
-  woodRT.depthTexture = new THREE.DepthTexture(2, 2);
-  const QU = { tC: { value: woodRT.texture }, tD: { value: woodRT.depthTexture }, uRes: { value: new THREE.Vector2(1, 1) }, uLow: { value: new THREE.Vector2(1, 1) }, uTex: { value: new THREE.Vector2(1, 1) }, uGrid: { value: P.woodgrid }, uRect: { value: new THREE.Vector4(-1, -1, 1, 1) } };
-  const woodQ = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: QU,
-    // 只畫流木在螢幕上的那一塊（uRect），不用整個畫面都跑一次
-    vertexShader: 'uniform vec4 uRect;void main(){gl_Position=vec4(mix(uRect.xy,uRect.zw,position.xy*.5+.5),0.,1.);}',
-    fragmentShader: `uniform sampler2D tC,tD;uniform vec2 uRes,uLow,uTex;uniform float uGrid;
-void main(){
- vec2 q=gl_FragCoord.xy/uRes*uLow,tx=1./uTex,uv=(floor(q)+.5)*tx;
- vec4 c=texture2D(tC,uv);if(c.a<.5)discard;
- vec2 cell=fract(q),e=fwidth(q);float edge=1.-min(step(e.x,cell.x),step(e.y,cell.y));
- gl_FragColor=vec4(c.rgb/max(c.a,.001)*(1.-uGrid*edge),1.);
- gl_FragDepth=texture2D(tD,uv).x;
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
-}`,
-  }));
-  woodQ.frustumCulled = false; woodQ.renderOrder = -1; woodQ.raycast = () => {}; woodQ.visible = false; group.add(woodQ);
-  let woodPx = 0, proxies = null, envTex = null;
-  const dbs = new THREE.Vector2(), cc = new THREE.Color(), corner = new V3(), m4 = new THREE.Matrix4();
-  function setWoodPx(px) {   // px < 2：直接畫網格
-    const pix = px >= WOOD_MINPX;
-    if (pix !== woodQ.visible) { woodQ.visible = pix; for (const m of woodMain) m.material = pix ? ghostMat : woodMat; }
-    woodPx = px;
-  }
-  function syncLights(scene) {
-    if (!proxies) {
-      proxies = [];
-      scene.traverse((o) => {
-        if (!o.isLight) return;
-        for (let p = o; p; p = p.parent) if (p === group) return;
-        const c = o.isDirectionalLight ? new THREE.DirectionalLight() : o.isHemisphereLight ? new THREE.HemisphereLight() : o.isAmbientLight ? new THREE.AmbientLight() : null;
-        if (!c) return;
-        woodScene.add(c); if (c.target) woodScene.add(c.target); proxies.push([o, c]);
-      });
-    }
-    for (const [o, c] of proxies) {
-      c.visible = o.visible; c.intensity = o.intensity; c.color.copy(o.color); if (c.groundColor) c.groundColor.copy(o.groundColor);
-      c.position.setFromMatrixPosition(o.matrixWorld); if (c.target) { c.target.position.setFromMatrixPosition(o.target.matrixWorld); c.target.updateMatrixWorld(); }
-    }
-    woodScene.environment = scene.environment; woodScene.environmentIntensity = scene.environmentIntensity ?? 1;
-  }
-  woodQ.onBeforeRender = (renderer, scene, camera) => {
-    const rt0 = renderer.getRenderTarget(), ca = renderer.getClearAlpha(), xr = renderer.xr.enabled, sa = renderer.shadowMap.autoUpdate;
-    renderer.getClearColor(cc); renderer.xr.enabled = false; renderer.shadowMap.autoUpdate = false;
-    // 世界沒有環境反射：做一張小房間的反射給玻璃、水面、魚（只做一次）
-    if (!scene.environment && !envTex) {
-      const pm = new THREE.PMREMGenerator(renderer); envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
-      for (const m of envMats) { m.envMap = envTex; m.needsUpdate = true; }
-    }
-    syncLights(scene);
-    woodRoot.matrix.copy(plants.matrixWorld); woodRoot.matrixWorldNeedsUpdate = true;
-    renderer.getDrawingBufferSize(dbs);
-    const w0 = Math.ceil(dbs.x / WOOD_MINPX), h0 = Math.ceil(dbs.y / WOOD_MINPX);
-    if (woodRT.width !== w0 || woodRT.height !== h0) { woodRT.setSize(w0, h0); QU.uTex.value.set(w0, h0); }
-    const w = Math.ceil(dbs.x / woodPx), h = Math.ceil(dbs.y / woodPx);
-    woodRT.viewport.set(0, 0, w, h); woodRT.scissor.set(0, 0, w, h); QU.uLow.value.set(w, h); QU.uRes.value.copy(dbs);
-    // 流木在螢幕上的範圍（多留一格）；有角落跑到鏡頭後面就整個畫面
-    m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(plants.matrixWorld);
-    let x0 = 1, y0 = 1, x1 = -1, y1 = -1, behind = false;
-    for (let k = 0; k < 8; k++) {
-      corner.set(k & 1 ? woodBox.max.x : woodBox.min.x, k & 2 ? woodBox.max.y : woodBox.min.y, k & 4 ? woodBox.max.z : woodBox.min.z);
-      const e = m4.elements, cw = e[3] * corner.x + e[7] * corner.y + e[11] * corner.z + e[15];
-      if (cw <= 0.0001) { behind = true; break; }
-      corner.applyMatrix4(m4); x0 = Math.min(x0, corner.x); y0 = Math.min(y0, corner.y); x1 = Math.max(x1, corner.x); y1 = Math.max(y1, corner.y);
-    }
-    const mx = (4 * woodPx) / dbs.x, my = (4 * woodPx) / dbs.y;
-    if (behind) QU.uRect.value.set(-1, -1, 1, 1);
-    else QU.uRect.value.set(Math.max(-1, x0 - mx), Math.max(-1, y0 - my), Math.min(1, x1 + mx), Math.min(1, y1 + my));
-    renderer.setRenderTarget(woodRT); renderer.setClearColor(0x000000, 0); renderer.clear(true, true, false);
-    renderer.render(woodScene, camera);
-    renderer.setRenderTarget(rt0); renderer.setClearColor(cc, ca); renderer.xr.enabled = xr; renderer.shadowMap.autoUpdate = sa;
+  // 世界沒有環境反射：水面第一次畫的時候用 RoomEnvironment 做一張，給玻璃、水面、魚（只做一次；獨立的場景有自己的就不做）
+  let envTex = null;
+  surf.onBeforeRender = (renderer, scene) => {
+    if (envTex || scene.environment) return;
+    const pm = new THREE.PMREMGenerator(renderer); envTex = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
+    for (const m of envMats) { m.envMap = envTex; m.needsUpdate = true; }
   };
 
   // ── 每幀 ──
   let T = 0;
-  const wc = new V3();
   function update(dt, camera, pointScale) {
     T += dt; U.uT.value = reduce ? 0 : T;
     PU.uPx.value = pointScale * scale;
     const ps = scale / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));   // PointsMaterial 的 size 換成世界大小
     specks.material.size = 0.0011 * ps; foodPts.material.size = 0.0024 * ps;
     updateFish(dt); updateSpecks(dt, T); updateFood(dt, T);
-    // 一格木頭在螢幕上是幾個像素
-    const d = camera.position.distanceTo(plants.localToWorld(wc.copy(WOOD_C)));
-    setWoodPx(THREE.MathUtils.clamp(Math.round((P.woodmm / 1000) * scale * pointScale / Math.max(d, 1e-4)), 0, 96));
   }
   // 天色（世界裡）：粒子水草、小點、飼料不受燈照，跟著亮暗
   const speckCol = new THREE.Color(0xe8efe8), foodCol = new THREE.Color(0xc8742e);
@@ -545,11 +400,11 @@ void main(){
   const tankBox = new THREE.Box3(new V3(-TW / 2, 0, -TD / 2), new V3(TW / 2, TH, TD / 2));
   function dispose() {
     group.traverse((o) => { if (o.geometry) o.geometry.dispose(); const ms = o.material ? [].concat(o.material) : []; for (const m of ms) { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose(); } });
-    woodMat.dispose(); woodRT.dispose(); woodRT.depthTexture.dispose(); if (envTex) envTex.dispose();
+    if (envTex) envTex.dispose();
   }
   return {
     group, tank, U, P, fish, scale, reduce, tankBox, HANDMAX, update, setLight, sprinkle, scatter, handsInWater, dispose,
     toWorld: (a) => tank.localToWorld(new V3(...a)),
-    info: () => ({ woodPx, fish: fish.length, female: fish.filter((F) => F.fem).length, food: food.length, hands: handsInWater() }),
+    info: () => ({ fish: fish.length, female: fish.filter((F) => F.fem).length, food: food.length, hands: handsInWater() }),
   };
 }

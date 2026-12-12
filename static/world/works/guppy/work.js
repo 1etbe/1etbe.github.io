@@ -10,7 +10,7 @@ export function mount(THREE, world) {
   const g = createGuppy(THREE, { scale: s, stand: true });
   if (isl) g.group.position.y = isl.top + 0.004;
   let ui = null;
-  // LOD：看得到、而且不太遠才動魚和小點；流木的像素自己依距離決定（太遠就直接畫網格）
+  // LOD：看得到、而且不太遠才動魚和小點
   const NEAR = 60;
   const rel = (a) => { g.group.updateMatrixWorld(true); return g.toWorld(a).sub(g.group.position).toArray(); };
   return {
