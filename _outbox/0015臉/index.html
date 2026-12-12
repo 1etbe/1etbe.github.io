@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>臉 3D 初稿</title>
+<style>
+:root{color-scheme:dark}
+html,body{margin:0;height:100%;background:#1b2226;color:#eef1f6;font:15px/1.5 "Noto Sans TC",system-ui,sans-serif;overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#msg{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:#b8c2d6;pointer-events:none}
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@400;600&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script>setTimeout(function(){if(!window.__ok){var m=document.getElementById('msg');if(m)m.textContent='場景沒有載入成功。可能是網路擋住了 Three.js，或這個瀏覽器不支援 WebGL。'}},12000)</script>
+</head>
+<body>
+<canvas id="c" aria-label="臉：一面直立的木牆上掛著五張表情各異的面具，漫畫線條的風格"></canvas>
+<div id="msg">正在捏臉⋯</div>
+<script type="module">
+// 0015 臉 · 第一版測試頁（單一檔案；定稿時再拆成 core.js／ui.js／work.js）
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+// ═════════════ 共用介面（照「作品介面標準」：左上標題卡、右側文字面板、曲名在開頭、底部控制列）═════════════
+// 測試頁是單一檔案，所以把世界的 player.js、panel-kit.js 縮成一份內嵌在這裡；定稿進世界時換回共用模組。
+const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.4L9 8.9z"/></svg>';
+const KIT_CSS = `
+.§{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
+.§ *{box-sizing:border-box;min-width:0}
+.§ .§-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(315px,calc(100vw - 28px));padding:10px 12px;background:var(--plate);backdrop-filter:blur(6px);border-radius:10px;z-index:4}
+.§ h1{font:600 clamp(17px,2.3vw,23px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
+.§ .§-plate p{margin:0;color:var(--mute);font-size:12px}
+.§ .§-plate .§-status{color:var(--acc);font-size:13px;margin-top:3px}
+.§ .§-plate .§-status:empty{display:none}
+.§ .§-back{display:inline-flex;align-items:center;min-height:30px;margin-top:4px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;text-decoration:none;cursor:pointer}
+.§ .§-back:hover{color:var(--ink)}
+.§ .§-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
+.§ .§-share:hover{color:var(--ink)}
+.§ .§-bar{position:fixed;left:calc((100% - var(--pw,0px))/2);transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;width:max-content;max-width:calc(100vw - 20px - var(--pw,0px));z-index:4}
+.§ button,.§ .rng{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
+.§ button[aria-pressed=true]{background:var(--acc);color:#241a05;border-color:transparent}
+.§ button:focus-visible,.§ a:focus-visible,.§ input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.§ .rng{display:flex;gap:8px;align-items:center;cursor:default}
+.§ input[type=range]{width:100px;accent-color:var(--acc)}
+.§ .§-story{position:fixed;top:0;right:0;bottom:0;width:min(340px,86vw);display:flex;flex-direction:column;background:var(--plate);backdrop-filter:blur(8px);transform:translateX(100%);transition:transform .35s ease;z-index:5}
+.§ .§-story.open{transform:none}
+.§ .§-inner{flex:1;min-height:0;overflow:auto;padding:22px 22px 26px}
+.§ .§-tag{color:var(--acc);font-size:13px}
+.§ h2{font:600 20px/1.3 "Noto Serif TC",serif;margin:4px 0 14px}
+.§ .st{margin:0 0 18px;white-space:pre-line;font:16px/1.9 "Noto Serif TC",serif;color:var(--ink)}
+.§ a.orig{display:inline-block;margin:4px 0 0;color:var(--acc);font-size:13px}
+.§ .§-tab{position:absolute;left:-44px;top:50%;transform:translateY(-50%);width:44px;min-height:120px;padding:14px 0;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);writing-mode:vertical-rl;letter-spacing:.25em;display:flex;align-items:center;justify-content:center}
+.§ .§-tab[aria-expanded=true]{color:var(--acc)}
+.§ .§-mic{position:absolute;left:-44px;top:calc(50% + 68px);width:44px;height:48px;min-height:48px;display:grid;place-items:center;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);color:var(--acc);padding:0}
+.§ .§-mic[aria-pressed=true]{background:var(--acc);color:#241a05}
+.§ .§-mic svg{width:20px;height:20px}
+.§ .§-chev{position:absolute;left:-44px;top:calc(50% - 112px);width:44px;height:44px;min-height:44px;padding:0;display:grid;place-items:center;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);color:var(--mute)}
+.§ .§-chev:hover{color:var(--ink)}
+.§ .§-chev svg{transition:transform .35s ease}
+.§ .§-chev[aria-expanded=true] svg{transform:rotate(180deg)}
+.§ .§-pcard{flex:none;margin:16px 16px 0;padding:0;background:none;border:0}
+.§ .§-pcard[hidden]{display:none}
+.§ .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
+.§ .song svg{width:14px;height:14px;flex:none}
+/* 臨時調整面板（測試頁專用，定稿時拿掉） */
+.§ .§-tune{position:fixed;left:max(14px,3vw);top:calc(max(14px,3vh) + 132px);width:min(300px,calc(100vw - 28px));max-height:calc(100vh - max(14px,3vh) - 132px - 96px);overflow:auto;padding:10px 12px 12px;background:rgba(8,10,14,.78);backdrop-filter:blur(8px);border:1px solid rgba(242,193,78,.35);border-radius:10px;z-index:4;font-size:13px}
+.§ .§-tune[hidden]{display:none}
+.§ .§-tune h3{margin:0 0 6px;font:500 13px/1.4 "Noto Sans TC",sans-serif;color:var(--acc)}
+.§ .§-tune label{display:grid;grid-template-columns:1fr auto;gap:0 8px;align-items:center;margin:6px 0 0;color:var(--mute)}
+.§ .§-tune label output{color:var(--ink);font-variant-numeric:tabular-nums}
+.§ .§-tune label input[type=range]{grid-column:1/3;width:100%;margin:2px 0 0}
+.§ .§-tune label input[type=color]{width:44px;height:26px;padding:0;border:0;background:none}
+.§ .§-tune .row{display:flex;gap:6px;margin-top:10px}
+.§ .§-tune .row button{min-height:36px;padding:0 10px;font-size:13px}
+@media(max-width:600px){.§ .§-plate p{display:none}.§ .§-bar{gap:6px;padding:6px}.§ button,.§ .rng{padding:0 10px;font-size:14px}.§ input[type=range]{width:64px}.§ .§-tune{top:auto;bottom:calc(max(12px,2.5vh) + 120px);max-height:46vh}}
+@media(max-width:759px){
+.§ .§-bar{transition:opacity .25s ease,transform .3s ease,visibility 0s}
+.§.§-nobar .§-bar,.§.§-nobar .§-tune{opacity:0;visibility:hidden;pointer-events:none;transform:translate(-50%,24px);transition:opacity .2s ease,transform .3s ease,visibility 0s linear .3s}
+.§.§-nobar .§-tune{transform:none}
+}
+@media(prefers-reduced-motion:reduce){.§ .§-story,.§ .§-bar,.§ .§-chev svg{transition:none!important}}
+.wp{--ink:#eef1f6;--mute:#b8c2d6;--acc:#f2c14e;position:fixed;z-index:6;padding:10px 12px;border-radius:12px;color:var(--ink);font:13px/1.5 "Noto Sans TC",system-ui,sans-serif;box-sizing:border-box;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.wp[hidden]{display:none!important}
+.wp *{box-sizing:border-box}
+.wp .wp-row{display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--mute);margin-bottom:6px}
+.wp .wp-cap{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wp button{min-height:36px;padding:0 10px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
+.wp iframe{display:block;width:100%;aspect-ratio:16/9;min-height:200px;border:0;border-radius:10px}
+.wp .wp-alt{display:block;margin:6px 0 0;font-size:12px;color:var(--mute)}
+`;
+
+// 配樂播放器（世界的 player.js 縮小版：只做停靠在文字面板最上方那一格）
+const player = (() => {
+  let el = null, nm, cap, frame = null, alt, song = null, slot = null, raf = 0;
+  const subs = new Set();
+  function build() {
+    if (el) return;
+    el = document.createElement('div'); el.className = 'wp'; el.hidden = true;
+    el.setAttribute('role', 'region'); el.setAttribute('aria-label', '配樂');
+    const row = document.createElement('div'); row.className = 'wp-row';
+    cap = document.createElement('span'); cap.className = 'wp-cap'; cap.append('正在播放：'); nm = document.createElement('span'); cap.append(nm);
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '關閉'; x.onclick = stop;
+    row.append(cap, x);
+    alt = document.createElement('a'); alt.className = 'wp-alt'; alt.target = '_blank'; alt.rel = 'noopener'; alt.textContent = '播放器沒出現？在 YouTube Music 開啟';
+    el.append(row, alt); document.body.append(el);
+  }
+  const emit = () => { for (const f of subs) f(song); };
+  function play(s) {
+    build(); if (song && song.id === s.id) return;
+    song = { ...s };
+    const f = document.createElement('iframe'); f.title = s.name; f.allowFullscreen = true;
+    f.allow = 'autoplay; encrypted-media; picture-in-picture';
+    f.src = `https://www.youtube-nocookie.com/embed/${s.id}?autoplay=1&rel=0`;
+    if (frame) frame.replaceWith(f); else alt.before(f);
+    frame = f; nm.textContent = s.name; cap.title = s.name; alt.href = s.url;
+    el.hidden = false; place(); emit();
+  }
+  function stop() { if (!song) return; song = null; if (frame) { frame.remove(); frame = null; } el.hidden = true; place(); emit(); }
+  function place() {
+    cancelAnimationFrame(raf); raf = 0; if (!slot) return;
+    slot.hidden = !song; if (!song) return;
+    const tick = () => {
+      slot.style.height = el.offsetHeight + 'px';
+      const r = slot.getBoundingClientRect();
+      el.style.left = r.left + 'px'; el.style.top = r.top + 'px'; el.style.width = r.width + 'px';
+      el.inert = r.left >= innerWidth - 1;
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+  function dock(s) { build(); slot = s; place(); }
+  return { play, stop, dock, current: () => song, onChange: (f) => (subs.add(f), () => subs.delete(f)) };
+})();
+
+// mountUI：P＝CSS 前綴；bar＝控制列（作品自己的按鈕 HTML）；tune＝調整面板 { items, params, defaults, onChange }
+function mountUI({ P, id, num, title, hint, stanzas, song, origUrl, bar, camera, controls, tune }) {
+  const st = document.createElement('style'); st.textContent = KIT_CSS.replace(/§/g, P); document.head.append(st);
+  const root = document.createElement('div'); root.className = P;
+  root.innerHTML = `
+<div class="${P}-plate"><h1></h1><p>${num} · writing<br><span class="${P}-hint"></span></p><div class="${P}-status" role="status"></div><a class="${P}-back" href="https://1etbe.com/world/">← 回到世界</a><button class="${P}-share" type="button">分享</button></div>
+<aside class="${P}-story" aria-label="原文"><button class="${P}-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="${P}-tab" aria-expanded="false">文字</button><button class="${P}-mic" aria-pressed="false"></button><div class="${P}-pcard" hidden></div><div class="${P}-inner"><div class="${P}-tag">${num} · writing</div><h2></h2><button class="song" type="button"></button><div class="${P}-body"></div></div></aside>
+<div class="${P}-tune" hidden aria-label="調整面板"><h3>調整（測試用，定稿時拿掉）</h3><div class="${P}-sl"></div><div class="row"><button type="button" class="t-copy">複製數值</button><button type="button" class="t-reset">重設</button></div></div>
+<div class="${P}-bar" role="toolbar" aria-label="場景控制">${bar}<button class="b-tune" aria-pressed="false">調整</button></div>`;
+  document.body.append(root);
+  const q = (s) => root.querySelector(s);
+  q('h1').textContent = title; q('h2').textContent = title; q(`.${P}-hint`).textContent = hint;
+  const story = q(`.${P}-story`), inner = q(`.${P}-inner`), tab = q(`.${P}-tab`), body = q(`.${P}-body`), mic = q(`.${P}-mic`), songBtn = q('.song');
+  // 原文照搬（一字不改），整篇照常顯示
+  body.append(...stanzas.map((t) => { const p = document.createElement('p'); p.className = 'st'; p.textContent = t; return p; }));
+  const orig = document.createElement('a'); orig.className = 'orig'; orig.textContent = `閱讀原文 ${num} →`; orig.href = origUrl; orig.target = '_blank'; orig.rel = 'noopener'; body.append(orig);
+  // 曲名（開頭、黃色、音符）＋音符分頁
+  mic.innerHTML = NOTE; mic.title = song.name; mic.setAttribute('aria-label', '播放 ' + song.name);
+  songBtn.innerHTML = NOTE; songBtn.append(`《${song.name}》`);
+  player.dock(q(`.${P}-pcard`));
+  const mine = () => player.current()?.id === song.id;
+  const syncMic = () => mic.setAttribute('aria-pressed', String(mine()));
+  player.onChange(syncMic);
+  const play = () => { player.play(song); if (!open) setOpen(true); };
+  mic.onclick = () => (mine() ? player.stop() : play());
+  songBtn.onclick = () => (mine() ? null : play());
+  // 分享：作品還沒進世界，先分享這個測試頁的網址
+  const sh = q(`.${P}-share`);
+  sh.onclick = async () => {
+    const url = location.href;
+    if (matchMedia('(pointer: coarse)').matches && navigator.share) { try { await navigator.share({ title: title + ' · 1etbe', url }); } catch (e) {} return; }
+    try { await navigator.clipboard.writeText(url); sh.textContent = '已複製連結'; setTimeout(() => (sh.textContent = '分享'), 2000); } catch (e) { window.prompt('複製這個連結：', url); }
+  };
+
+  // ── 文字面板（打開時把畫面中心往左挪）──
+  let open = false, offT = 0, offC = 0;
+  function layoutOffset() {
+    offT = open && innerWidth >= 760 ? story.offsetWidth : 0;
+    const hide = open && innerWidth < 760;
+    root.classList.toggle(`${P}-nobar`, hide); q(`.${P}-bar`).inert = hide;
+    root.style.setProperty('--pw', offT + 'px');
+  }
+  function applyView() {
+    const W = innerWidth, H = innerHeight, Pw = offC;
+    if (Pw < 0.5) { camera.clearViewOffset(); camera.aspect = W / H; }
+    else { camera.aspect = (W + Pw) / H; camera.setViewOffset(W + Pw, H, Pw, 0, W, H); }
+    camera.updateProjectionMatrix();
+  }
+  function setOpen(o) {
+    open = o; const ch = q(`.${P}-chev`);
+    ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開';
+    story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset();
+  }
+  tab.onclick = () => setOpen(!open);
+  q(`.${P}-chev`).onclick = () => setOpen(!open);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); } });
+  let swX = 0, swY = 0, swN = 0;
+  story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
+  story.addEventListener('touchend', (e) => { const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY; if (open && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false); }, { passive: true });
+
+  // ── 臨時調整面板 ──
+  const tp = q(`.${P}-tune`), sl = q(`.${P}-sl`), tb = q('.b-tune');
+  const fmt = (it, v) => (it.type === 'color' ? v : (+v).toFixed(it.step < 0.01 ? 3 : it.step < 0.1 ? 2 : it.step < 1 ? 1 : 0));
+  const inputs = {};
+  for (const it of tune.items) {
+    const lab = document.createElement('label'), sp = document.createElement('span'), out = document.createElement('output'), inp = document.createElement('input');
+    sp.textContent = it.label;
+    if (it.type === 'color') { inp.type = 'color'; inp.value = tune.params[it.k]; }
+    else { inp.type = 'range'; inp.min = it.min; inp.max = it.max; inp.step = it.step; inp.value = tune.params[it.k]; }
+    out.textContent = fmt(it, tune.params[it.k]);
+    const set = () => { const v = it.type === 'color' ? inp.value : +inp.value; tune.params[it.k] = v; out.textContent = fmt(it, v); tune.onChange(it.k, v); };
+    inp.addEventListener(it.heavy ? 'change' : 'input', set);
+    if (it.heavy) inp.addEventListener('input', () => (out.textContent = fmt(it, inp.value)));
+    lab.append(sp, out, inp); sl.append(lab); inputs[it.k] = { inp, out, it };
+  }
+  tb.onclick = () => { tp.hidden = !tp.hidden; tb.setAttribute('aria-pressed', String(!tp.hidden)); };
+  q('.t-copy').onclick = async (e) => {
+    const s = JSON.stringify(tune.params, null, 1);
+    try { await navigator.clipboard.writeText(s); e.target.textContent = '已複製'; setTimeout(() => (e.target.textContent = '複製數值'), 2000); } catch (er) { window.prompt('複製這些數值：', s); }
+  };
+  q('.t-reset').onclick = () => {
+    for (const k in inputs) { const { inp, out, it } = inputs[k]; const v = tune.defaults[k]; tune.params[k] = v; inp.value = v; out.textContent = fmt(it, v); tune.onChange(k, v, true); }
+    tune.onReset && tune.onReset();
+  };
+
+  setOpen(innerWidth >= 1000);
+  offC = offT; applyView();
+  return {
+    root, q,
+    status(s) { q(`.${P}-status`).textContent = s || ''; },
+    get open() { return open; },
+    update(dt) { if (offC !== offT) { offC = Math.abs(offT - offC) < 0.5 ? offT : offC + (offT - offC) * Math.min(1, dt * 8); applyView(); } },
+    resize() { layoutOffset(); offC = offT; applyView(); },
+  };
+}
+// ═════════════ 共用介面結束 ═════════════
+
+
+// 原文照搬（0015），不可改寫
+const STANZAS = [
+  '人人皆有 百面百相\n臉是有一定微量標準的\n基底變形蟲',
+  '賦於我們的肌理凡生窗上\n協作出我們的表像',
+  '鈣化黏土般的觸摸質地\n能被喜怒哀樂\n腦內的風暴支配\n時而降雨\n時而春風拂面\n偶有驚雷\n抑或 慘霧斑白',
+  '奇特的點在於\n蟲本無相\n然觀者念動',
+  '使少數有特定排列 編號的個體\n與其寄主被列為特席上賓\n劣階下囚\n無數億萬寄主 在漫長歲月中',
+  '僅因蟲體相佳 相差\n便定立其往後宿命\n燃香聲 火燭聲 鮮花露雨\n永生烈日 輕風吹拂\n魚肆 人之竊耳\n紅點 嗚咽 鳥鳴 樹火',
+  '皆在其從今爾後的無限輪迴中\n如輕吻又或重拳\n祝福與詛咒於他的族群',
+];
+const SONG = { id: 'ztxsa6Hdels', url: 'https://music.youtube.com/watch?v=ztxsa6Hdels&list=PLp29oCzJXeh5kpLJOjuFlymiLuPQJHzKp', name: 'Svperior Dwells - Lead in Ur Eyes' };
+
+const DEFAULTS = { count: 5, faceSize: 1, morph: 1, line: 1, tone: 3, dots: 0.5, sway: 1, weather: 1, wood: '#9a6a42', light: -35, lightI: 2.4 };
+const P = { ...DEFAULTS };
+const V3 = THREE.Vector3;
+const mulberry = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const coarse = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
+const msg = document.getElementById('msg');
+
+// 表情（喜怒哀樂，加一張「無」：蟲本無相）。bi/bo 眉頭／眉尾高低、eo 眼睛張開、ek 眼形（−1 下垂、+1 笑成彎月）、es 眼尾上挑、
+// mc 嘴角（−1 下垂、+1 上揚）、mo 張嘴、mw 嘴寬、ch 臉頰、fu 眉間皺、ho 角、teeth 牙、pale 斑白（慘霧）
+const KEYS = ['bi', 'bo', 'eo', 'ek', 'es', 'mc', 'mo', 'mw', 'ch', 'fu', 'ho', 'teeth', 'pale'];
+const EXPR = {
+  喜: { bi: 0.06, bo: 0, eo: 0.35, ek: 0.85, es: 0, mc: 0.9, mo: 0.18, mw: 0.42, ch: 0.9, fu: 0, ho: 0, teeth: 0, pale: 0 },
+  怒: { bi: -0.16, bo: 0.12, eo: 1, ek: 0, es: 0.9, mc: -0.5, mo: 0.75, mw: 0.5, ch: 0.35, fu: 1, ho: 1, teeth: 1, pale: 0 },
+  哀: { bi: 0.17, bo: -0.12, eo: 0.5, ek: -0.7, es: -0.2, mc: -0.9, mo: 0.06, mw: 0.32, ch: 0, fu: 0.35, ho: 0, teeth: 0, pale: 0 },
+  樂: { bi: 0.12, bo: 0.06, eo: 0, ek: 1, es: 0, mc: 1, mo: 0.95, mw: 0.56, ch: 1, fu: 0, ho: 0, teeth: 0.6, pale: 0 },
+  無: { bi: 0, bo: 0, eo: 0.55, ek: 0.05, es: 0, mc: 0.12, mo: 0.14, mw: 0.25, ch: 0.25, fu: 0, ho: 0, teeth: 0.3, pale: 0 },
+};
+// 材質（「換材質」從這裡抽）：白漆、朱漆、金、木、鈣化黏土、古褐、青
+const MATS = [
+  { n: '白漆', base: '#efe6d4', line: '#141110', lip: '#b8262a', hair: true, blush: true },
+  { n: '朱漆', base: '#c4321f', line: '#1a0a06', lip: '#5a0c08' },
+  { n: '金', base: '#d6a53c', line: '#2a1a04', lip: '#8a2a10', shine: true },
+  { n: '木', base: '#b88758', line: '#2a170a', lip: '#7a3a20', grain: true },
+  { n: '鈣化黏土', base: '#d8d0bf', line: '#2a2622', lip: '#9a6a5a', clay: true },
+  { n: '古褐', base: '#6e4b33', line: '#120a05', lip: '#3a1a10', grain: true },
+  { n: '青', base: '#5670aa', line: '#0a0f1e', lip: '#7a1020' },
+];
+// 腦內的天氣：點一張臉就換下一種（原文的四種）
+const WEATHER = [
+  { k: 'rain', say: '時而降雨', ex: '哀' },
+  { k: 'breeze', say: '時而春風拂面', ex: '喜' },
+  { k: 'thunder', say: '偶有驚雷', ex: '怒' },
+  { k: 'fog', say: '抑或 慘霧斑白', ex: '無' },
+];
+
+try {
+  const canvas = document.getElementById('c');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, coarse ? 1.5 : 1.75));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 120);
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.5; controls.minDistance = 0.5; controls.maxDistance = 9;
+  controls.minAzimuthAngle = -1.15; controls.maxAzimuthAngle = 1.15;
+
+  // 天空：平塗的漫畫底色（上青灰、下紙黃）
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(60, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec3 vP;void main(){vec3 v=normalize(vP);float y=v.y;
+ vec3 c=mix(vec3(.93,.86,.72),vec3(.55,.68,.74),smoothstep(-.02,.45,y));c=mix(c,vec3(.48,.45,.36),smoothstep(0.,-.15,y));
+ gl_FragColor=vec4(c,1.);}`,
+  })));
+
+  // ── 漫畫的三件事：色階（toon）、黑色描邊（往外推的背面）、暗處的網點 ──
+  const toonMats = [];
+  let grad = null;
+  function gradTex(n) { const d = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const v = Math.round(255 * (0.38 + 0.62 * (n > 1 ? i / (n - 1) : 1))); d.set([v, v, v, 255], i * 4); } const t = new THREE.DataTexture(d, n, 1); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; }
+  grad = gradTex(P.tone);
+  const dotU = { uDots: { value: P.dots }, uDotPx: { value: 6 } };
+  function toon(opts) {
+    const m = new THREE.MeshToonMaterial({ gradientMap: grad, ...opts });
+    m.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, dotU);
+      sh.fragmentShader = 'uniform float uDots,uDotPx;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `{
+ float l=dot(gl_FragColor.rgb,vec3(.299,.587,.114));
+ vec2 q=mat2(.7071,-.7071,.7071,.7071)*(gl_FragCoord.xy/uDotPx);vec2 f=fract(q)-.5;
+ float rad=clamp((.5-l)*1.5,0.,.62)*uDots;
+ gl_FragColor.rgb*=1.-.5*(1.-smoothstep(rad-.07,rad,length(f)))*step(.001,rad);}
+#include <dithering_fragment>`);
+    };
+    toonMats.push(m); return m;
+  }
+  const lineU = { uT: { value: 0.004 }, uC: { value: new THREE.Color(0x0e0b0a) } };
+  const hullMat = new THREE.ShaderMaterial({
+    uniforms: lineU, side: THREE.BackSide,
+    vertexShader: 'uniform float uT;void main(){vec4 c=projectionMatrix*modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);vec2 o=(projectionMatrix*vec4(n,0.)).xy;float l=length(o);if(l>1e-5)c.xy+=o/l*uT*c.w;gl_Position=c;}',
+    fragmentShader: 'uniform vec3 uC;void main(){gl_FragColor=vec4(uC,1.);}',
+  });
+  // 方塊的法線是每一面分開的，描邊會在角落斷開；改用「從中心往外」的法線
+  const smoothHullGeo = (g) => { const h = g.clone(), p = h.attributes.position, n = h.attributes.normal, v = new V3(); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new V3()), s = g.boundingBox.getSize(new V3()); for (let i = 0; i < p.count; i++) { v.set((p.getX(i) - c.x) / s.x, (p.getY(i) - c.y) / s.y, (p.getZ(i) - c.z) / s.z).normalize(); n.setXYZ(i, v.x, v.y, v.z); } return h; };
+  const outlined = (geo, mat, smooth) => { const g = new THREE.Group(), m = new THREE.Mesh(geo, mat), h = new THREE.Mesh(smooth ? smoothHullGeo(geo) : geo, hullMat); m.castShadow = m.receiveShadow = true; g.add(m, h); g.userData.mesh = m; return g; };
+
+  // ── 光 ──
+  const key = new THREE.DirectionalLight(0xfff0dc, P.lightI);
+  key.castShadow = true; key.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
+  Object.assign(key.shadow.camera, { left: -1.8, right: 1.8, top: 2.4, bottom: -0.4, near: 0.5, far: 12 });
+  key.shadow.bias = -0.0006; key.shadow.normalBias = 0.01; key.target.position.set(0, 1.1, 0);
+  const hemi = new THREE.HemisphereLight(0xdfe8ff, 0x7a6a50, 1.1);
+  scene.add(key, key.target, hemi);
+  const placeKey = () => { const a = THREE.MathUtils.degToRad(P.light), e = 0.72; key.position.set(Math.sin(a) * Math.cos(e) * 6, 1.1 + Math.sin(e) * 6, Math.cos(a) * Math.cos(e) * 6); key.intensity = P.lightI; };
+  placeKey();
+
+  // ── 木牆：七片直立木板、頂上一根橫木、後面兩根柱子；地上一塊土 ──
+  const woodCanvas = (seed) => {
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 1024; const c = cv.getContext('2d'), rnd = mulberry(seed);
+    c.fillStyle = '#f2f2f2'; c.fillRect(0, 0, 256, 1024);
+    for (let i = 0; i < 26; i++) { const x0 = rnd() * 256, w = 1 + rnd() * 2.5; c.strokeStyle = `rgba(60,40,25,${0.15 + rnd() * 0.3})`; c.lineWidth = w; c.beginPath(); for (let y = 0; y <= 1024; y += 16) c.lineTo(x0 + Math.sin(y * 0.01 + i) * 6 + Math.sin(y * 0.043 + i * 2) * 2, y); c.stroke(); }
+    for (let k = 0; k < 2; k++) { const x = 40 + rnd() * 176, y = 100 + rnd() * 820; c.strokeStyle = 'rgba(40,25,15,.55)'; c.lineWidth = 2.5; for (let r = 4; r < 22; r += 5) { c.beginPath(); c.ellipse(x, y, r * 0.7, r * 1.6, 0, 0, 6.283); c.stroke(); } }
+    c.strokeStyle = 'rgba(20,12,6,.5)'; c.lineWidth = 2; for (let i = 0; i < 18; i++) { const y = rnd() * 1024, s = rnd() < 0.5 ? 6 : 250; c.beginPath(); c.moveTo(s, y); c.lineTo(s + (s < 100 ? 14 : -14), y + 10); c.stroke(); }   // 板邊的漫畫排線
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  };
+  const woodTex = [woodCanvas(3), woodCanvas(8)];
+  const woodMats = woodTex.map((map) => toon({ map, color: new THREE.Color(P.wood) }));
+  const wall = new THREE.Group(); scene.add(wall);
+  {
+    const rnd = mulberry(4), N = 7, W = 2.5, pw = W / N;
+    for (let i = 0; i < N; i++) {
+      const h = 1.7 + (rnd() - 0.5) * 0.06, g = new THREE.BoxGeometry(pw - 0.012, h, 0.045);
+      const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setX(k, uv.getX(k) * 0.9 + rnd() * 0);
+      const b = outlined(g, woodMats[i % 2], true); b.position.set(-W / 2 + pw * (i + 0.5), 0.3 + h / 2, -0.0225); b.rotation.z = (rnd() - 0.5) * 0.008; wall.add(b);
+    }
+    const top = outlined(new THREE.BoxGeometry(W + 0.14, 0.07, 0.08), woodMats[1], true); top.position.set(0, 2.03, -0.01); wall.add(top);
+    for (const x of [-1.05, 1.05]) { const p = outlined(new THREE.BoxGeometry(0.08, 2.1, 0.08), woodMats[0], true); p.position.set(x, 1.05, -0.09); wall.add(p); const f = outlined(new THREE.BoxGeometry(0.1, 0.06, 0.5), woodMats[0], true); f.position.set(x, 0.03, -0.09); wall.add(f); }
+    const back = outlined(new THREE.BoxGeometry(W, 0.06, 0.03), woodMats[0], true); back.position.set(0, 0.7, -0.06); wall.add(back);
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(3.2, 64).rotateX(-Math.PI / 2), toon({ color: 0x8d8463 })); ground.receiveShadow = true; scene.add(ground);
+  }
+
+  // ═══ 面具：極座標網格（中心→外緣），臉的起伏全部是位移；眼洞、嘴洞用貼圖的透明挖空 ═══
+  const NR = 36, NA = 88, BND = [];
+  for (let j = 0; j < NA; j++) { const t = (j / NA) * Math.PI * 2, s = Math.sin(t), c = Math.cos(t); BND.push([c * (1 - 0.13 * Math.max(0, -s)), 1.3 * s]); }
+  const TOPO = (() => {
+    const idx = [];
+    for (let j = 0; j < NA; j++) idx.push(0, 1 + j, 1 + ((j + 1) % NA));
+    for (let i = 1; i < NR; i++) for (let j = 0; j < NA; j++) { const a = 1 + (i - 1) * NA + j, b = 1 + (i - 1) * NA + ((j + 1) % NA), c = 1 + i * NA + j, d = 1 + i * NA + ((j + 1) % NA); idx.push(a, c, d, a, d, b); }
+    const rim = 1 + (NR - 1) * NA, sk = 1 + NR * NA;
+    for (let j = 0; j < NA; j++) { const a = rim + j, b = rim + ((j + 1) % NA), c = sk + j, d = sk + ((j + 1) % NA); idx.push(a, c, d, a, d, b); }
+    return idx;
+  })();
+  const g2 = (dx, dy, sx, sy) => Math.exp(-(dx * dx) / (sx * sx) - (dy * dy) / (sy * sy));
+  const segD = (x, y, a, b) => { const vx = b[0] - a[0], vy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (y - a[1]) * vy) / (vx * vx + vy * vy))); return Math.hypot(x - a[0] - vx * t, y - a[1] - vy * t); };
+  const mouthAt = (E, ax) => { const w = E.mw, c = E.mc * 0.16, q = Math.min(1, ax / w), ly = -0.66 + c * (q * q - 0.4), bump = Math.pow(Math.max(0, 1 - q * q), 0.8), oh = E.mo * 0.2; return { ly, U: ly + oh * 0.25 * bump, L: ly - oh * bump, bump, q }; };
+  function depth(X, Y, r, E) {
+    const ax = Math.abs(X), m = P.morph, f = (v) => v * m;
+    let z = 0.52 * Math.pow(Math.max(0, 1 - r * r), 0.5);
+    z += f(0.05 * g2(X, Y - 0.8, 0.7, 0.35));
+    const d = segD(ax, Y, [0.13, 0.43 + E.bi], [0.66, 0.44 + E.bo]); z += f(0.06 * Math.exp((-d * d) / 0.005) * (1 + 0.6 * E.fu));
+    z -= f(0.03 * E.fu * Math.exp(-((ax - 0.045) ** 2) / 0.0006) * g2(0, Y - 0.42, 1, 0.12));
+    z -= f(0.08 * g2(ax - 0.37, Y - 0.19, 0.2, 0.12));
+    z += f(0.03 * E.eo * g2(ax - 0.37, Y - 0.19, 0.12, 0.06));
+    z += f((0.03 + 0.07 * E.ch) * g2(ax - 0.42, Y + 0.2 - 0.05 * E.ch, 0.2, 0.17));
+    if (Y > -0.32 && Y < 0.34) { const t = (0.34 - Y) / 0.66; z += f((0.04 + 0.1 * t) * Math.exp((-X * X) / (0.01 + 0.012 * t))); }
+    z += f(0.11 * g2(X, Y + 0.3, 0.1, 0.085));
+    z += f((0.045 + 0.03 * E.fu) * g2(ax - 0.105 - 0.02 * E.fu, Y + 0.33, 0.07, 0.05));
+    z -= f(0.025 * E.ch * Math.exp(-((segD(ax, Y, [0.16, -0.36], [E.mw + 0.03, -0.66 + E.mc * 0.1]) ** 2) / 0.0015)));
+    if (ax < E.mw * 1.15) { const M = mouthAt(E, ax); z += f(0.045 * M.bump * (Math.exp(-((Y - M.U - 0.02) ** 2) / 0.0015) + Math.exp(-((Y - M.L + 0.025) ** 2) / 0.0018))); if (Y < M.U && Y > M.L) z -= f(0.07 * M.bump); }
+    z += f(0.06 * g2(X, Y + 1.0, 0.33, 0.18));
+    return z;
+  }
+  function shapeMask(F) {
+    const a = F.geo.attributes.position.array, E = F.E;
+    a[0] = 0; a[1] = 0; a[2] = depth(0, 0, 0, E);
+    for (let i = 1; i <= NR; i++) { const r = i / NR; for (let j = 0; j < NA; j++) { const k = (1 + (i - 1) * NA + j) * 3, X = r * BND[j][0], Y = r * BND[j][1]; a[k] = X; a[k + 1] = Y; a[k + 2] = depth(X, Y, r, E); } }
+    for (let j = 0; j < NA; j++) { const k = (1 + NR * NA + j) * 3; a[k] = BND[j][0] * 1.015; a[k + 1] = BND[j][1] * 1.015; a[k + 2] = -0.04; }
+    F.geo.attributes.position.needsUpdate = true; F.geo.computeVertexNormals(); F.geo.computeBoundingSphere();
+  }
+  function newMaskGeo() {
+    const n = 1 + NR * NA + NA, g = new THREE.BufferGeometry(), uv = new Float32Array(n * 2);
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    uv.set([0.5, 0.5], 0);
+    for (let i = 1; i <= NR; i++) for (let j = 0; j < NA; j++) { const r = i / NR, k = 1 + (i - 1) * NA + j; uv.set([(r * BND[j][0] + 1) / 2, (r * BND[j][1] + 1.3) / 2.6], k * 2); }
+    for (let j = 0; j < NA; j++) uv.set([(BND[j][0] + 1) / 2, (BND[j][1] + 1.3) / 2.6], (1 + NR * NA + j) * 2);
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(TOPO); return g;
+  }
+  // 貼圖：底色＋材質紋理＋漫畫線條（眉、眼線、鼻孔、嘴、皺紋）；眼睛、張開的嘴挖空
+  const CW = 512, CH = 666, PX = (X) => ((X + 1) / 2) * CW, PY = (Y) => ((1.3 - Y) / 2.6) * CH, U = CW / 2;
+  function paintFace(F) {
+    const c = F.ctx, E = F.E, M = F.mat, rnd = mulberry(F.seed);
+    c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, CW, CH); c.fillStyle = M.base; c.fillRect(0, 0, CW, CH);
+    if (M.grain) { for (let i = 0; i < 30; i++) { const y0 = rnd() * CH; c.strokeStyle = `rgba(40,20,5,${0.12 + rnd() * 0.2})`; c.lineWidth = 1 + rnd() * 2; c.beginPath(); for (let x = 0; x <= CW; x += 16) c.lineTo(x, y0 + Math.sin(x * 0.015 + i) * 8); c.stroke(); } }
+    if (M.clay) { for (let i = 0; i < 700; i++) { c.fillStyle = rnd() < 0.5 ? 'rgba(110,100,85,.28)' : 'rgba(255,255,250,.35)'; c.fillRect(rnd() * CW, rnd() * CH, 2 + rnd() * 3, 2 + rnd() * 3); } c.strokeStyle = 'rgba(70,60,50,.5)'; c.lineWidth = 1.4; for (let i = 0; i < 9; i++) { let x = rnd() * CW, y = rnd() * CH; c.beginPath(); c.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (rnd() - 0.5) * 40; y += (rnd() - 0.3) * 30; c.lineTo(x, y); } c.stroke(); } }
+    if (M.shine) { const g = c.createRadialGradient(PX(-0.25), PY(0.55), 10, PX(-0.25), PY(0.55), 280); g.addColorStop(0, 'rgba(255,245,200,.55)'); g.addColorStop(1, 'rgba(255,245,200,0)'); c.fillStyle = g; c.fillRect(0, 0, CW, CH); }
+    if (M.hair) { c.fillStyle = '#151312'; c.beginPath(); c.moveTo(0, 0); c.lineTo(CW, 0); c.lineTo(CW, PY(0.6)); c.quadraticCurveTo(PX(0.55), PY(1.05), PX(0.03), PY(1.0)); c.lineTo(PX(0), PY(0.9)); c.lineTo(PX(-0.03), PY(1.0)); c.quadraticCurveTo(PX(-0.55), PY(1.05), 0, PY(0.6)); c.closePath(); c.fill(); c.strokeStyle = 'rgba(20,18,16,.6)'; c.lineWidth = 1.2; for (let i = 0; i < 6; i++) { c.beginPath(); c.moveTo(PX(0.05 + i * 0.07), PY(1.0)); c.quadraticCurveTo(PX(0.45 + i * 0.05), PY(0.95 - i * 0.02), PX(0.8 + i * 0.02), PY(0.45 - i * 0.05)); c.stroke(); c.beginPath(); c.moveTo(PX(-0.05 - i * 0.07), PY(1.0)); c.quadraticCurveTo(PX(-0.45 - i * 0.05), PY(0.95 - i * 0.02), PX(-0.8 - i * 0.02), PY(0.45 - i * 0.05)); c.stroke(); } }
+    if (M.blush && E.ch > 0.1) for (const s of [-1, 1]) { const g = c.createRadialGradient(PX(s * 0.45), PY(-0.2), 4, PX(s * 0.45), PY(-0.2), 70); g.addColorStop(0, `rgba(235,120,120,${0.45 * E.ch})`); g.addColorStop(1, 'rgba(235,120,120,0)'); c.fillStyle = g; c.fillRect(0, 0, CW, CH); }
+    c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = M.line; c.fillStyle = M.line;
+    const curve = (a, ctl, b, w) => { c.lineWidth = w; c.beginPath(); c.moveTo(PX(a[0]), PY(a[1])); c.quadraticCurveTo(PX(ctl[0]), PY(ctl[1]), PX(b[0]), PY(b[1])); c.stroke(); };
+    // 眉（白漆、黏土「無」的表情時是淡淡的高眉點）
+    for (const s of [-1, 1]) {
+      const a = [s * 0.13, 0.43 + E.bi], b = [s * 0.66, 0.44 + E.bo], m = [s * 0.4, 0.5 + (E.bi + E.bo) / 2 + 0.03];
+      if (M.hair && E.fu < 0.2 && Math.abs(E.bi) < 0.05) { c.fillStyle = 'rgba(30,25,22,.55)'; c.beginPath(); c.ellipse(PX(s * 0.3), PY(0.74), 22, 13, 0, 0, 6.283); c.fill(); c.fillStyle = M.line; }
+      else { curve(a, m, b, 10 + 8 * E.fu); curve([a[0] + s * 0.02, a[1] + 0.005], [m[0], m[1] - 0.012], [b[0] - s * 0.06, b[1] - 0.01], 5); }
+    }
+    // 皺紋（漫畫的排線）
+    c.globalAlpha = 0.85;
+    if (E.fu > 0.15) { for (const x of [-0.05, 0, 0.05]) curve([x, 0.5], [x * 1.3, 0.42], [x * 0.6, 0.33], 2 + 3 * E.fu); for (let i = 0; i < 2; i++) curve([-0.1, 0.18 - i * 0.05], [0, 0.2 - i * 0.05], [0.1, 0.18 - i * 0.05], 2 * E.fu); }
+    if (E.bi > 0.08) for (let i = 0; i < 3; i++) curve([-0.35, 0.68 + i * 0.07], [0, 0.78 + i * 0.07 + E.bi * 0.3], [0.35, 0.68 + i * 0.07], 2.5 * Math.min(1, E.bi * 6));
+    if (E.ch > 0.6) for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) curve([s * 0.58, 0.18 + (i - 1) * 0.04], [s * 0.64, 0.18 + (i - 1) * 0.05], [s * 0.7, 0.18 + (i - 1) * 0.07], 2); curve([s * 0.16, -0.36], [s * (E.mw + 0.06), -0.42], [s * (E.mw + 0.04), -0.66 + E.mc * 0.1], 3 * E.ch); }
+    c.globalAlpha = 1;
+    // 鼻孔
+    for (const s of [-1, 1]) curve([s * 0.04, -0.37], [s * 0.1, -0.42], [s * 0.15, -0.35], 3 + 2 * E.fu);
+    // 嘴唇
+    const mw = E.mw;
+    c.fillStyle = M.lip; c.beginPath();
+    for (let i = 0; i <= 24; i++) { const x = -mw + (2 * mw * i) / 24, Mo = mouthAt(E, Math.abs(x)); c.lineTo(PX(x), PY(Mo.U + 0.035 * Mo.bump)); }
+    for (let i = 24; i >= 0; i--) { const x = -mw + (2 * mw * i) / 24, Mo = mouthAt(E, Math.abs(x)); c.lineTo(PX(x), PY(Mo.L - 0.04 * Mo.bump)); }
+    c.closePath(); c.fill();
+    // 慘霧斑白：一塊一塊的白斑蓋上去
+    if (E.pale > 0.02) { const r2 = mulberry(F.seed + 99); for (let i = 0; i < 46; i++) { c.fillStyle = `rgba(250,250,247,${(0.35 + r2() * 0.5) * E.pale})`; c.beginPath(); c.ellipse(r2() * CW, r2() * CH, 10 + r2() * 46, 8 + r2() * 30, r2() * 3, 0, 6.283); c.fill(); } }
+    // 挖洞：眼睛、張開的嘴
+    const eye = (s) => { const inn = [s * 0.19, 0.18], out = [s * 0.55, 0.18 + E.es * 0.07 - Math.max(0, -E.ek) * 0.06], k = Math.max(0, E.ek); return { inn, out, up: 0.21 + 0.12 * E.eo + k * 0.04, lo: 0.18 - 0.07 * E.eo * (1 - k) + k * 0.05 }; };
+    const eyePath = (e, sh = 1) => { const mx = (e.inn[0] + e.out[0]) / 2, my = (e.inn[1] + e.out[1]) / 2; c.beginPath(); c.moveTo(PX(e.inn[0]), PY(e.inn[1])); c.quadraticCurveTo(PX(mx), PY(my + (e.up - 0.18) * sh), PX(e.out[0]), PY(e.out[1])); c.quadraticCurveTo(PX(mx), PY(my + (e.lo - 0.18) * sh), PX(e.inn[0]), PY(e.inn[1])); };
+    c.globalCompositeOperation = 'destination-out';
+    for (const s of [-1, 1]) { const e = eye(s); if (e.up - e.lo > 0.05) { eyePath(e, 0.82); c.fill(); } }
+    if (E.mo > 0.08) { c.beginPath(); for (let i = 0; i <= 24; i++) { const x = -mw * 0.95 + (1.9 * mw * i) / 24, Mo = mouthAt(E, Math.abs(x)); c.lineTo(PX(x), PY(Mo.U)); } for (let i = 24; i >= 0; i--) { const x = -mw * 0.95 + (1.9 * mw * i) / 24, Mo = mouthAt(E, Math.abs(x)); c.lineTo(PX(x), PY(Mo.L)); } c.closePath(); c.fill(); }
+    c.globalCompositeOperation = 'source-over';
+    // 牙（怒、樂）
+    if (E.mo > 0.08 && E.teeth > 0.1) { c.fillStyle = '#f4efe2'; c.beginPath(); for (let i = 0; i <= 20; i++) { const x = -mw * 0.8 + (1.6 * mw * i) / 20, Mo = mouthAt(E, Math.abs(x)); c.lineTo(PX(x), PY(Mo.U + 0.004)); } for (let i = 20; i >= 0; i--) { const x = -mw * 0.8 + (1.6 * mw * i) / 20, Mo = mouthAt(E, Math.abs(x)); c.lineTo(PX(x), PY(Mo.U - 0.05 * E.teeth * Mo.bump)); } c.closePath(); c.fill();
+      if (E.fu > 0.5) for (const s of [-1, 1]) { const x = s * mw * 0.55, Mo = mouthAt(E, Math.abs(x)); c.beginPath(); c.moveTo(PX(x - 0.03), PY(Mo.L)); c.lineTo(PX(x), PY(Mo.L + 0.09 * E.fu)); c.lineTo(PX(x + 0.03), PY(Mo.L)); c.closePath(); c.fill(); } }
+    // 眼線、嘴線（最後描，蓋在洞邊）
+    c.strokeStyle = M.line;
+    for (const s of [-1, 1]) { const e = eye(s); eyePath(e); c.lineWidth = 5; c.stroke(); const mx = (e.inn[0] + e.out[0]) / 2, my = (e.inn[1] + e.out[1]) / 2; curve(e.inn, [mx, my + (e.up - 0.18)], e.out, 9); }
+    c.lineWidth = 4; c.beginPath(); for (let i = 0; i <= 24; i++) { const x = -mw + (2 * mw * i) / 24, Mo = mouthAt(E, Math.abs(x)); c.lineTo(PX(x), PY(E.mo > 0.08 ? Mo.U : Mo.ly)); } c.stroke();
+    if (E.mo > 0.08) { c.beginPath(); for (let i = 0; i <= 24; i++) { const x = -mw * 0.95 + (1.9 * mw * i) / 24, Mo = mouthAt(E, Math.abs(x)); c.lineTo(PX(x), PY(Mo.L)); } c.stroke(); }
+    F.tex.needsUpdate = true;
+  }
+
+  // 角（怒的時候長出來）
+  const hornGeo = new THREE.ConeGeometry(0.07, 0.36, 14, 4, true).translate(0, 0.18, 0);
+  { const p = hornGeo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) + y * y * 0.6); } hornGeo.computeVertexNormals(); }
+  const hornMat = toon({ color: 0xe9dcae });
+  const stringMat = new THREE.LineBasicMaterial({ color: 0x1a1410 });
+  const pegGeo = new THREE.CylinderGeometry(0.012, 0.014, 0.05, 10).rotateX(Math.PI / 2);
+  const pegMat = toon({ color: 0x3a2a1e });
+
+  const faces = [];
+  function makeFace(i, name, matIdx) {
+    const F = { i, name, seed: 11 + i * 17, E: { ...EXPR[name] }, E0: { ...EXPR[name] }, Et: null, mat: MATS[matIdx], wi: -1, w: null, s: 1, tilt: 0, ph: Math.random() * 6.28, from: null, to: null, mv: 1, kick: 0 };
+    const cv = document.createElement('canvas'); cv.width = CW; cv.height = CH; F.ctx = cv.getContext('2d');
+    F.tex = new THREE.CanvasTexture(cv); F.tex.colorSpace = THREE.SRGBColorSpace; F.tex.anisotropy = 4;
+    F.geo = newMaskGeo(); shapeMask(F); paintFace(F);
+    F.pivot = new THREE.Group(); F.holder = new THREE.Group(); F.pivot.add(F.holder);
+    F.matl = toon({ map: F.tex, alphaTest: 0.5 });
+    F.mesh = new THREE.Mesh(F.geo, F.matl); F.mesh.castShadow = F.mesh.receiveShadow = true; F.mesh.userData.face = F;
+    F.holder.add(F.mesh, new THREE.Mesh(F.geo, hullMat));
+    F.horns = new THREE.Group();
+    for (const s of [-1, 1]) { const h = outlined(hornGeo, hornMat); h.position.set(s * 0.5, 1.02, 0.18); h.rotation.set(-0.35, 0, -s * 0.55); h.scale.x = s; F.horns.add(h); }
+    F.holder.add(F.horns);
+    const peg = outlined(pegGeo, pegMat); peg.position.z = 0.025; F.pivot.add(peg);
+    F.str = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3)), stringMat); F.pivot.add(F.str);
+    wall.add(F.pivot); faces.push(F); return F;
+  }
+  function fitFace(F) {
+    const S = 0.19 * P.faceSize * F.s;
+    F.holder.scale.setScalar(S); F.holder.position.set(0, -0.05 - 1.3 * S, 0.012);
+    const a = F.str.geometry.attributes.position.array, ty = -0.05 - 1.3 * S + 1.0 * S;
+    a.set([0, 0, 0.03, -0.62 * S, ty, 0.03 + 0.3 * S, 0, 0, 0.03, 0.62 * S, ty, 0.03 + 0.3 * S]); F.str.geometry.attributes.position.needsUpdate = true;
+    F.horns.visible = F.E.ho > 0.03; F.horns.scale.setScalar(Math.max(0.001, F.E.ho));
+  }
+  const NAMES = ['喜', '怒', '哀', '樂', '無'], MAT0 = [0, 1, 5, 2, 4];
+  const SLOTS = [[-0.72, 1.86, 0.06, 1.05], [0.02, 1.9, -0.03, 1.1], [0.74, 1.84, -0.07, 1.0], [-0.36, 1.2, -0.05, 0.95], [0.4, 1.17, 0.08, 1.05]];
+  function setSlots(slots, instant) {
+    faces.forEach((F, k) => { const s = slots[k]; F.s = s[3]; F.tilt = s[2]; F.to = new V3(s[0], s[1], 0); if (instant || !F.from) { F.pivot.position.copy(F.to); F.mv = 1; F.from = F.to.clone(); } else { F.from = F.pivot.position.clone(); F.mv = 0; } fitFace(F); });
+  }
+  function randomSlots(n, rnd) {
+    for (let tries = 0; tries < 400; tries++) {
+      const out = [];
+      for (let k = 0; k < n; k++) {
+        let ok = false;
+        for (let t = 0; t < 200 && !ok; t++) { const s = 0.85 + rnd() * 0.3, x = -0.9 + rnd() * 1.8, y = 1.1 + rnd() * 0.8, w = 0.24 * P.faceSize * s + 0.04, h = 0.6 * P.faceSize * s; ok = Math.abs(x) + w < 1.2 && y - h > 0.42 && out.every((o) => Math.abs(o[0] - x) > w + o[4] || Math.abs(o[1] - y) > Math.max(h, o[5]) + 0.06); if (ok) out.push([x, y, (rnd() - 0.5) * 0.3, s, w, h]); }
+        if (!ok) break;
+      }
+      if (out.length === n) return out;
+    }
+    return SLOTS.slice(0, n);
+  }
+  function buildFaces() {
+    while (faces.length) { const F = faces.pop(); endWeather(F); wall.remove(F.pivot); F.geo.dispose(); F.tex.dispose(); F.matl.dispose(); F.str.geometry.dispose(); }
+    for (let i = 0; i < P.count; i++) makeFace(i, NAMES[i], MAT0[i]);
+    setSlots(SLOTS.slice(0, P.count), true);
+  }
+
+  // ═══ 腦內的天氣：一朵小雲（雨、雷）、閃電、花瓣、霧 ═══
+  const cloudGeo = new THREE.SphereGeometry(1, 16, 12), cloudMats = [toon({ color: 0x9aa3b0 }), toon({ color: 0x4c5160 })];
+  const softTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
+  const petalTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 32; const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.beginPath(); c.ellipse(16, 16, 14, 7, 0.6, 0, 6.283); c.fill(); return new THREE.CanvasTexture(cv); })();
+  const boltShape = new THREE.Shape([[0, 0], [0.07, -0.16], [0.015, -0.15], [0.09, -0.34], [-0.05, -0.12], [0.01, -0.13], [-0.04, 0]].map((p) => new THREE.Vector2(p[0], p[1])));
+  const boltGeo = new THREE.ShapeGeometry(boltShape), boltMat = new THREE.MeshBasicMaterial({ color: 0xffd640 }), boltBack = new THREE.MeshBasicMaterial({ color: 0x0e0b0a });
+  let flash = 0;
+  function startWeather(F, W) {
+    endWeather(F);
+    const S = 0.19 * P.faceSize * F.s, g = new THREE.Group(), k = P.weather, top = -0.05 + 0.06, mid = -0.05 - 1.3 * S;
+    g.position.copy(F.pivot.position); wall.add(g);
+    const w = { W, t: 0, g, life: 7.5, parts: {} };
+    if (W.k === 'rain' || W.k === 'thunder') {
+      const cl = new THREE.Group(), m = W.k === 'rain' ? cloudMats[0] : cloudMats[1];
+      for (const [x, y, r] of [[-0.12, 0, 0.07], [-0.04, 0.03, 0.09], [0.06, 0.02, 0.08], [0.13, -0.005, 0.06], [0.0, -0.02, 0.07]]) { const b = outlined(cloudGeo, m); b.position.set(x, y, 0); b.scale.setScalar(r); cl.add(b); }
+      cl.position.set(0, top + 0.08, 0.2); cl.scale.setScalar(P.faceSize * F.s); g.add(cl); w.parts.cloud = cl;
+    }
+    if (W.k === 'rain' || W.k === 'thunder') {
+      const n = Math.round(60 * k), pos = new Float32Array(n * 6), seeds = [];
+      for (let i = 0; i < n; i++) seeds.push([(Math.random() - 0.5) * 0.36 * F.s * P.faceSize, Math.random(), 0.12 + Math.random() * 0.16]);
+      const ln = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.LineBasicMaterial({ color: 0x2c4c84 }));
+      ln.frustumCulled = false; g.add(ln); w.parts.rain = { ln, seeds, y0: top + 0.04, y1: mid - 1.4 * S };
+    }
+    if (W.k === 'thunder') {
+      const b = new THREE.Group(), f = new THREE.Mesh(boltGeo, boltMat), bk = new THREE.Mesh(boltGeo, boltBack);
+      bk.scale.setScalar(1.18); bk.position.set(-0.006, 0.01, -0.003); b.add(bk, f); b.position.set(0.12 * F.s, top + 0.03, 0.22); b.scale.setScalar(P.faceSize * F.s); g.add(b); w.parts.bolt = b;
+    }
+    if (W.k === 'breeze') {
+      const n = Math.round(36 * k), pos = new Float32Array(n * 3), col = new Float32Array(n * 3), seeds = [];
+      for (let i = 0; i < n; i++) { seeds.push([Math.random(), Math.random(), Math.random()]); const c = Math.random() < 0.6 ? [1, 0.72, 0.78] : [1, 1, 0.96]; col.set(c, i * 3); }
+      const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)).setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const pts = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.035, map: petalTex, alphaTest: 0.5, vertexColors: true }));
+      pts.frustumCulled = false; g.add(pts); w.parts.petals = { pts, seeds, mid };
+    }
+    if (W.k === 'fog') {
+      const n = Math.round(16 * k), pos = new Float32Array(n * 3), seeds = [];
+      for (let i = 0; i < n; i++) seeds.push([Math.random(), Math.random(), Math.random()]);
+      const pts = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), new THREE.PointsMaterial({ size: 0.42 * P.faceSize, map: softTex, transparent: true, opacity: 0.55, depthWrite: false, color: 0xf4f4f0 }));
+      pts.frustumCulled = false; g.add(pts); w.parts.fog = { pts, seeds, mid };
+    }
+    F.w = w; F.Et = { ...EXPR[W.ex], pale: W.k === 'fog' ? 1 : 0 }; F.kick = W.k === 'breeze' ? 1 : W.k === 'thunder' ? 0.6 : 0.2;
+    if (W.k === 'fog') Object.assign(F.Et, { eo: 0.5, mo: 0.1 });
+    ui.status(W.say);
+  }
+  function endWeather(F) {
+    if (!F.w) return;
+    F.w.g.traverse((o) => { if (o.geometry && o.geometry !== cloudGeo && o.geometry !== boltGeo) o.geometry.dispose(); if (o.material && o.material.isPointsMaterial) o.material.dispose(); });
+    wall.remove(F.w.g); F.w = null;
+  }
+  function updateWeather(F, dt, T) {
+    const w = F.w; if (!w) return;
+    w.t += dt; const fade = Math.min(1, w.t / 0.6, (w.life - w.t) / 0.8);
+    if (w.t > w.life) { endWeather(F); F.Et = { ...F.E0 }; if (!faces.some((o) => o.w)) ui.status(''); return; }
+    const p = w.parts;
+    if (p.cloud) { p.cloud.position.x = Math.sin(T * 0.7 + F.i) * 0.02; p.cloud.scale.setScalar(P.faceSize * F.s * Math.max(0.01, fade)); }
+    if (p.rain) { const a = p.rain.ln.geometry.attributes.position.array; p.rain.seeds.forEach((s, i) => { s[1] = (s[1] + dt * 1.6) % 1; const y = p.rain.y0 + (p.rain.y1 - p.rain.y0) * s[1], x = s[0] - s[1] * 0.04; a.set([x, y, s[2], x + 0.008, y - 0.05 * fade, s[2]], i * 6); }); p.rain.ln.geometry.attributes.position.needsUpdate = true; }
+    if (p.bolt) { const on = fade > 0.3 && (Math.sin(T * 23) > 0.6 || Math.sin(T * 7.3 + 1) > 0.94); p.bolt.visible = on; if (on && Math.random() < dt * 3) flash = 1; }
+    if (p.petals) { const a = p.petals.pts.geometry.attributes.position.array; p.petals.seeds.forEach((s, i) => { const u = (s[0] + w.t * (0.18 + s[2] * 0.12)) % 1; a.set([-0.5 + u * 1.0, p.petals.mid + (s[1] - 0.5) * 0.5 + Math.sin(u * 9 + s[2] * 6) * 0.05, 0.12 + s[2] * 0.15], i * 3); }); p.petals.pts.geometry.attributes.position.needsUpdate = true; p.petals.pts.material.size = 0.035 * fade; }
+    if (p.fog) { const a = p.fog.pts.geometry.attributes.position.array; p.fog.seeds.forEach((s, i) => { a.set([Math.sin(T * 0.3 * (0.5 + s[0]) + s[1] * 6) * 0.25, p.fog.mid + (s[2] - 0.5) * 0.45, 0.1 + s[0] * 0.15], i * 3); }); p.fog.pts.geometry.attributes.position.needsUpdate = true; p.fog.pts.material.opacity = 0.55 * fade; }
+  }
+
+  // ── 介面 ──
+  const ui = mountUI({
+    P: 'fc', id: 'faces', num: '0015', title: '臉', stanzas: STANZAS, song: SONG,
+    hint: '點一張臉：腦內的天氣會變（降雨、春風、驚雷、慘霧）。拖曳旋轉，滾輪或雙指縮放。',
+    origUrl: 'https://1etbe.com/writing/2026-02-15-0015-writing/',
+    bar: '<button class="b-mat">換材質</button><button class="b-pos">換位置</button><button class="b-new">重新生成</button><button class="b-spin" aria-pressed="false">自動環繞</button>',
+    camera, controls,
+    tune: {
+      params: P, defaults: DEFAULTS,
+      items: [
+        { k: 'count', label: '臉的數量', min: 4, max: 5, step: 1, heavy: true },
+        { k: 'faceSize', label: '臉的大小', min: 0.6, max: 1.5, step: 0.05 },
+        { k: 'morph', label: '變形程度（五官起伏）', min: 0, max: 2.5, step: 0.05 },
+        { k: 'line', label: '線條粗細', min: 0, max: 3, step: 0.05 },
+        { k: 'tone', label: '色階（幾段明暗）', min: 2, max: 6, step: 1 },
+        { k: 'dots', label: '暗處網點', min: 0, max: 1.5, step: 0.05 },
+        { k: 'sway', label: '擺動', min: 0, max: 3, step: 0.05 },
+        { k: 'weather', label: '天氣強度', min: 0.3, max: 2.5, step: 0.05 },
+        { k: 'wood', label: '木牆顏色', type: 'color' },
+        { k: 'light', label: '光的方向（度）', min: -90, max: 90, step: 1 },
+        { k: 'lightI', label: '光的強度', min: 0.5, max: 4, step: 0.05 },
+      ],
+      onChange(k, v, batch) {
+        if (k === 'count') { if (!batch) buildFaces(); }
+        else if (k === 'faceSize') faces.forEach(fitFace);
+        else if (k === 'morph') faces.forEach((F) => shapeMask(F));
+        else if (k === 'line') lineU.uT.value = 0.004 * v;
+        else if (k === 'tone') { grad = gradTex(v); toonMats.forEach((m) => (m.gradientMap = grad)); }
+        else if (k === 'dots') dotU.uDots.value = v;
+        else if (k === 'wood') woodMats.forEach((m) => m.color.set(v));
+        else if (k === 'light' || k === 'lightI') placeKey();
+      },
+      onReset() { buildFaces(); faces.forEach(fitFace); },
+    },
+  });
+  buildFaces();
+
+  const sp = ui.q('.b-spin'); let spin = false; sp.onclick = () => { spin = !spin; sp.setAttribute('aria-pressed', spin); };
+  ui.q('.b-mat').onclick = () => { const pool = MATS.map((_, i) => i).sort(() => Math.random() - 0.5); faces.forEach((F, k) => { F.mat = MATS[pool[k % pool.length]]; F.seed += 7; paintFace(F); }); };
+  ui.q('.b-pos').onclick = () => { setSlots(randomSlots(faces.length, mulberry((Math.random() * 1e9) | 0))); faces.forEach((F) => (F.kick = 0.8)); };
+  ui.q('.b-new').onclick = () => {   // 百面百相：每張臉換成兩種表情之間的隨機混合
+    faces.forEach((F) => {
+      const a = EXPR[NAMES[(Math.random() * 5) | 0]], b = EXPR[NAMES[(Math.random() * 5) | 0]], t = Math.random(), E = {};
+      for (const key of KEYS) E[key] = a[key] * (1 - t) + b[key] * t + (key === 'pale' ? 0 : (Math.random() - 0.5) * 0.12);
+      E.mw = Math.max(0.22, E.mw); E.eo = Math.max(0, Math.min(1, E.eo));
+      F.E0 = E; if (!F.w) F.Et = { ...E }; F.mat = MATS[(Math.random() * MATS.length) | 0]; F.seed += 3;
+    });
+  };
+
+  // 鏡頭
+  const portrait = () => innerWidth / innerHeight < 0.9;
+  function home() { controls.target.set(0, 1.25, 0); if (portrait()) camera.position.set(0.55, 1.4, 5.2); else camera.position.set(0.8, 1.42, 3.3); controls.update(); }
+  home();
+
+  // 點臉
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
+  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || performance.now() - down.t > 600) { down = null; return; }
+    down = null; const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(faces.map((F) => F.mesh), false)[0];
+    if (hit) { const F = hit.object.userData.face; F.wi = (F.wi + 1) % WEATHER.length; startWeather(F, WEATHER[F.wi]); autoT = 14; }
+  });
+
+  function resize() {
+    renderer.setSize(innerWidth, innerHeight, false); ui.resize();
+    const h = renderer.getDrawingBufferSize(new THREE.Vector2()).y; dotU.uDotPx.value = Math.max(4, h / 160);
+  }
+  resize(); addEventListener('resize', resize);
+
+  // 沒人點的時候，腦內的風暴也會自己來
+  let autoT = 2.2, T = 0, first = true, painting = 0;
+  const clock = new THREE.Clock();
+  window.__info = () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, faces: faces.length, weather: faces.filter((F) => F.w).map((F) => F.name + ':' + F.w.W.k) });
+  window.__faceScreen = (i) => { const v = faces[i].mesh.getWorldPosition(new V3()).project(camera); return { x: ((v.x + 1) / 2) * innerWidth, y: ((1 - v.y) / 2) * innerHeight }; };
+  renderer.setAnimationLoop(() => {
+    const dt = Math.min(clock.getDelta(), 0.05); T += dt;
+    autoT -= dt; if (autoT < 0 && !reduce) { const F = faces[(Math.random() * faces.length) | 0]; if (!F.w) { F.wi = (F.wi + 1) % WEATHER.length; startWeather(F, WEATHER[F.wi]); } autoT = 9 + Math.random() * 6; }
+    painting++;
+    for (const F of faces) {
+      // 表情慢慢變過去（變的時候才重算網格、重畫貼圖）
+      if (F.Et) { let moving = false; for (const key of KEYS) { const d = F.Et[key] - F.E[key]; if (Math.abs(d) > 0.004) { F.E[key] += d * Math.min(1, dt * 2.6); moving = true; } else F.E[key] = F.Et[key]; } if (moving) { shapeMask(F); if (painting % 2 === 0) paintFace(F); fitFace(F); } else { paintFace(F); fitFace(F); F.Et = null; } }
+      if (F.mv < 1) { F.mv = Math.min(1, F.mv + dt / 1.1); const e = F.mv < 0.5 ? 2 * F.mv * F.mv : 1 - Math.pow(-2 * F.mv + 2, 2) / 2; F.pivot.position.lerpVectors(F.from, F.to, e); }
+      F.kick = Math.max(0, F.kick - dt * 0.35);
+      const amp = (0.012 + F.kick * 0.09) * P.sway;
+      F.pivot.rotation.z = F.tilt + (reduce ? 0 : Math.sin(T * (1.1 + F.i * 0.13) + F.ph) * amp);
+      updateWeather(F, dt, T);
+    }
+    if (controls.autoRotate) { const az = controls.getAzimuthalAngle(); if (az > 1.05) controls.autoRotateSpeed = 0.8; else if (az < -1.05) controls.autoRotateSpeed = -0.8; }
+    controls.autoRotate = spin;
+    flash = Math.max(0, flash - dt * 4); hemi.intensity = 1.1 + flash * 2.2;
+    ui.update(dt); controls.update(); renderer.render(scene, camera);
+    if (first) { first = false; window.__ok = true; msg.style.display = 'none'; }
+  });
+} catch (err) { window.__ok = true; msg.textContent = '這個瀏覽器無法顯示 3D 場景（WebGL）：' + (err && err.message ? err.message : err); console.error(err); }
+</script>
+</body>
+</html>
