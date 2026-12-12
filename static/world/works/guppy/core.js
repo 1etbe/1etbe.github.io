@@ -1,4 +1,4 @@
-// 莫斯科藍孔雀魚 · 本體（不碰 DOM 介面）：魚缸、底沙、粒子水草（有莖水草、細長的草、沙上的苔）、三公三母的孔雀魚、水中的小點、飼料
+// 莫斯科藍孔雀魚 · 本體（不碰 DOM 介面）：魚缸、底沙、粒子水草（有莖水草、細長的草）、三公三母的孔雀魚、水中的小點、飼料
 //   const g = createGuppy(THREE, { scale, stand })（只在世界裡用，這件沒有獨立頁）
 //   g.group：放進場景；每幀 g.update(dt, camera, pointScale)；世界裡 g.setLight(0–1) 跟著天色
 //   作品座標是公尺：魚缸內寬 60 × 深 30 × 高 36 公分，水位 33；stand＝魚缸放在一個木櫃上（世界裡用）
@@ -111,7 +111,7 @@ float grain(vec2 p){return fract(sin(dot(floor(p*900.),vec2(12.9898,78.233)))*43
     floor.position.y = 0.0006; tank.add(floor);
   }
 
-  // ── 水草造景：有莖水草（三叢）、細長的草、沙上的苔，全部是飄動的粒子（流木和石頭網站主人 2026-12 拿掉了）──
+  // ── 水草造景：有莖水草（三叢）、細長的草，全部是飄動的粒子（流木、石頭、沙上的苔網站主人 2026-12 拿掉了）──
   const swayU = { uSway: { value: 0.012 * P.sway } };
   const swayPatch = (m) => { m.onBeforeCompile = (sh) => {
     sh.uniforms.uT = U.uT; sh.uniforms.uSway = swayU.uSway;
@@ -130,7 +130,7 @@ mvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`)
     const rnd = mulberry(31), k = P.plants, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new V3(), p = new V3(), col = new THREE.Color();
     buildPlantDots(rnd, k);
   }
-  // ── 粒子水草：同樣的三叢有莖水草、細長的草、前景的苔，全部拆成一顆顆小點 ──
+  // ── 粒子水草：三叢有莖水草、細長的草，全部拆成一顆顆小點 ──
   //   每顆點：跟著水流擺（和實體水草同一個波）＋各自小幅漂動；少數葉尖的點會脫離，慢慢往上漂、變小、消失，再從原處長回來
   const dotMat = () => new THREE.ShaderMaterial({
     uniforms: { uT: U.uT, uSway: swayU.uSway, ...PU },
@@ -193,12 +193,6 @@ void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d);if(r>.25)discard;gl_FragCol
       c.setRGB(0.05 + rnd() * 0.04, 0.2 + rnd() * 0.1, 0.03 + rnd() * 0.02);
       const M = Math.max(4, Math.round(h / 0.012));
       for (let j = 1; j <= M; j++) { const v = j / M; d.set(0, v * h, v * v * 0.18 * h).applyQuaternion(q); add(x + d.x, y0 + d.y, z + d.z, c, 0.0022 * (1 - v * 0.55), j === M && rnd() < 0.06); }
-    }
-    // 沙上的苔：細細的一層點，有一點厚度（越上層越亮綠），也會漂；少數會從苔上脫離、往上漂
-    for (let i = 0, NC = Math.round(9000 * k); i < NC; i++) {
-      const x = (rnd() - 0.5) * (TW - 0.02), z = -0.04 + rnd() * 0.18, hh = rnd() * rnd() * 0.012;
-      c.setRGB(0.05 + rnd() * 0.05, 0.19 + rnd() * 0.1 + hh * 7, 0.03 + rnd() * 0.015);
-      add(x, sandY(x, z) + 0.0012 + hh, z, c, 0.0016 + rnd() * 0.0013, rnd() < 0.02 ? 3 : 2);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aCol', new THREE.Float32BufferAttribute(col, 3));
