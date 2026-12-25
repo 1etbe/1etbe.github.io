@@ -1,17 +1,21 @@
-// 臉 · 本體（不碰 DOM 介面）：一面直立的木牆，掛著五張表情各異的面具；漫畫的質感（色階、黑色描邊、暗處的網點）、腦內的天氣
+// 臉 · 本體（不碰 DOM 介面）：五張表情各異的面具飄在草地上空；漫畫的質感（色階、黑色描邊、暗處的抖色點）、腦內的天氣
 //   const f = createFaces(THREE, { scale })（只在世界裡用，這件沒有獨立頁）
-//   f.group：放進場景（作品座標是公尺：牆寬 2.5、高約 2，面具正面朝 +z）
+//   f.group：放進場景（作品座標是公尺：地面 y = 0，面具飄在 0.9–2.3 高，正面朝 +z）
 //   每幀 f.update(dt, auto)（auto＝沒人點的時候腦內的天氣也會自己來）；f.setDetail(0–2) 遠近分級；f.setLight(day, bufferHeight)
 //   點臉：f.pick(raycaster) → 臉；f.tap(臉) 換下一種天氣。換材質 f.shuffleMats()、換位置 f.shuffleSlots()、重新生成 f.regenerate()
 // 第一版是 draft/0015 分支上的測試頁（自己的天空、地面、燈與陰影、調整面板）；進世界時那些都拿掉，用世界的天空、太陽與光。
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+// 2026-12-25 網站主人要的：不要木牆（架子），面具飄在空中，套一些風格——用了技能裡的兩個風格詞：
+//   Dither（面具的顏色用 Bayer 4×4 有序抖色量化成 6 階，暗處再加墨點；地上的影子也是抖色點）
+//   TECHNOLOGICAL GEOMETRY（每張臉背後一圈慢慢轉的細刻度環、地上一個量測用的圓、從臉往下的虛線高度標）
 
-// 測試頁的預設值（臉的數量、大小、五官起伏、線條、色階、網點、擺動、天氣強度、木頭顏色）
-export const DEF = { count: 5, faceSize: 1, morph: 1, line: 1, tone: 3, dots: 0.5, sway: 1, weather: 1, wood: '#9a6a42' };
-// 鏡頭（牆的座標）：看整面（直式螢幕退後一點）
+// 預設值（臉的數量、大小、五官起伏、線條、色階、抖色濃度、漂浮擺動、天氣強度）
+export const DEF = { count: 5, faceSize: 1, morph: 1, line: 1, tone: 3, dots: 0.55, sway: 1, weather: 1 };
+// 鏡頭（作品座標）：看整群（直式螢幕退後一點）
 export const VIEWS = {
-  all: (portrait) => ({ t: [0, 1.25, 0], p: portrait ? [0.42, 1.42, 4.8] : [0.72, 1.4, 3.0] }),
+  all: (portrait) => ({ t: [0, 1.45, 0], p: portrait ? [0.42, 1.65, 4.6] : [0.62, 1.62, 2.75] }),
 };
+// 細線（刻度環、地上的圓、高度虛線）的顏色
+const GEO_COL = 0xeae2cc;
 
 const mulberry = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
@@ -44,8 +48,9 @@ export const WEATHER = [
   { k: 'thunder', say: '偶有驚雷', ex: '怒' },
   { k: 'fog', say: '抑或 慘霧斑白', ex: '無' },
 ];
-// 掛的位置（牆的座標：x、釘子高度、傾斜、大小）
-const SLOTS = [[-0.72, 1.86, 0.06, 1.05], [0.02, 1.9, -0.03, 1.1], [0.74, 1.84, -0.07, 1.0], [-0.36, 1.2, -0.05, 0.95], [0.4, 1.17, 0.08, 1.05]];
+// 飄的位置（作品座標：x、錨點高度（面具頂上一點）、傾斜、大小、前後 z）
+const SLOTS = [[-0.74, 2.14, 0.06, 1.05, -0.18], [0.02, 2.3, -0.03, 1.1, 0.06], [0.76, 2.06, -0.07, 1.0, -0.3], [-0.38, 1.5, -0.05, 0.95, 0.28], [0.42, 1.42, 0.08, 1.05, 0.12]];
+const bayerGLSL = 'float bayer4(vec2 a){vec2 a1=floor(a),a2=floor(a*.5);return fract(a2.x*.5+a2.y*a2.y*.75)*.25+fract(a1.x*.5+a1.y*a1.y*.75);}\n';
 
 export function createFaces(THREE, opts = {}) {
   const P = { ...DEF }, V3 = THREE.Vector3, scale = opts.scale ?? 1;
@@ -53,26 +58,29 @@ export function createFaces(THREE, opts = {}) {
   // 手機（和草一樣的判斷）：網格與貼圖都小一點、表情變換時少畫幾次貼圖
   const phone = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
   const group = new THREE.Group(); group.scale.setScalar(scale);
-  const wall = new THREE.Group(); group.add(wall);
+  const rig = new THREE.Group(); group.add(rig);   // 面具、天氣、地上的圓都掛在這裡（作品座標）
   let lod = 2;
 
-  // ── 漫畫的三件事：色階（toon）、黑色描邊（往外推的背面）、暗處的網點；打雷時整面閃一下（uFlash）──
+  // ── 漫畫的三件事：色階（toon）、黑色描邊（往外推的背面）、抖色（Bayer 4×4：顏色量化成 6 階＋暗處的墨點，Dither 風格）；打雷時整面閃一下（uFlash）──
+  // back：面具雙面畫，從背後看是墨色的背殼（木牆拿掉後從路那邊會看到面具的背面）
   const gradTex = (n) => { const d = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const v = Math.round(255 * (0.38 + 0.62 * (n > 1 ? i / (n - 1) : 1))); d.set([v, v, v, 255], i * 4); } const t = new THREE.DataTexture(d, n, 1); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; };
   const grad = gradTex(P.tone);
-  const U = { uDots: { value: P.dots }, uDotPx: { value: 6 }, uFlash: { value: 0 } };
-  function toon(o) {
+  const U = { uDots: { value: P.dots }, uDotPx: { value: 2 }, uFlash: { value: 0 } };
+  function toon(o, back) {
     const m = new THREE.MeshToonMaterial({ gradientMap: grad, ...o });
+    if (back) m.side = THREE.DoubleSide;
     m.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, U);
-      sh.fragmentShader = 'uniform float uDots,uDotPx,uFlash;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `{
- float l=dot(gl_FragColor.rgb,vec3(.299,.587,.114));
- vec2 q=mat2(.7071,-.7071,.7071,.7071)*(gl_FragCoord.xy/uDotPx);vec2 f=fract(q)-.5;
- float rad=clamp((.5-l)*1.5,0.,.62)*uDots;
- gl_FragColor.rgb*=1.-.5*(1.-smoothstep(rad-.07,rad,length(f)))*step(.001,rad);
+      sh.fragmentShader = 'uniform float uDots,uDotPx,uFlash;\n' + bayerGLSL + sh.fragmentShader.replace('#include <dithering_fragment>', `{
+ float th=bayer4(gl_FragCoord.xy/uDotPx),l=dot(gl_FragColor.rgb,vec3(.299,.587,.114));
+ vec3 q=gl_FragColor.rgb*6.;gl_FragColor.rgb=(floor(q)+step(th,fract(q)))/6.;
+ float k=clamp((.42-l)*2.2,0.,1.)*uDots;
+ gl_FragColor.rgb*=1.-.55*step(th+.001,k);
+ ${back ? 'if(!gl_FrontFacing)gl_FragColor.rgb=vec3(.075,.062,.055)+gl_FragColor.rgb*.1;' : ''}
  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(1.,.97,.85),uFlash);}
 #include <dithering_fragment>`);
     };
-    m.customProgramCacheKey = () => 'faces-toon';
+    m.customProgramCacheKey = () => (back ? 'faces-dither-back' : 'faces-dither');
     return m;
   }
   const lineU = { uT: { value: 0.004 * P.line }, uC: { value: new THREE.Color(0x0e0b0a) } };
@@ -81,41 +89,44 @@ export function createFaces(THREE, opts = {}) {
     vertexShader: 'uniform float uT;void main(){vec4 c=projectionMatrix*modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);vec2 o=(projectionMatrix*vec4(n,0.)).xy;float l=length(o);if(l>1e-5)c.xy+=o/l*uT*c.w;gl_Position=c;}',
     fragmentShader: 'uniform vec3 uC;void main(){gl_FragColor=vec4(uC,1.);}',
   });
-  // 方塊的法線是每一面分開的，描邊會在角落斷開；改用「從中心往外」的法線
-  const smoothHullGeo = (g) => { const h = g.clone(), p = h.attributes.position, n = h.attributes.normal, v = new V3(); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new V3()), s = g.boundingBox.getSize(new V3()); for (let i = 0; i < p.count; i++) { v.set((p.getX(i) - c.x) / s.x, (p.getY(i) - c.y) / s.y, (p.getZ(i) - c.z) / s.z).normalize(); n.setXYZ(i, v.x, v.y, v.z); } return h; };
-  const outlined = (geo, mat, smooth) => { const g = new THREE.Group(), m = new THREE.Mesh(geo, mat), h = new THREE.Mesh(smooth ? smoothHullGeo(geo) : geo, hullMat); g.add(m, h); g.userData.mesh = m; g.userData.hull = h; return g; };
+  const outlined = (geo, mat) => { const g = new THREE.Group(), m = new THREE.Mesh(geo, mat), h = new THREE.Mesh(geo, hullMat); g.add(m, h); g.userData.mesh = m; g.userData.hull = h; return g; };
 
-  // ── 木牆：七片直立木板、頂上一根橫木、後面兩根柱子與一根橫檔；全部合成一個網格（描邊也合成一個）──
-  // 木紋貼圖左右兩半是兩種紋路，木板輪流用
-  const woodTex = (() => {
-    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 1024; const c = cv.getContext('2d');
-    c.fillStyle = '#f2f2f2'; c.fillRect(0, 0, 512, 1024);
-    for (const [ox, seed] of [[0, 3], [256, 8]]) {
-      const rnd = mulberry(seed);
-      for (let i = 0; i < 26; i++) { const x0 = ox + rnd() * 256, w = 1 + rnd() * 2.5; c.strokeStyle = `rgba(60,40,25,${0.15 + rnd() * 0.3})`; c.lineWidth = w; c.beginPath(); for (let y = 0; y <= 1024; y += 16) c.lineTo(x0 + Math.sin(y * 0.01 + i) * 6 + Math.sin(y * 0.043 + i * 2) * 2, y); c.stroke(); }
-      for (let k = 0; k < 2; k++) { const x = ox + 40 + rnd() * 176, y = 100 + rnd() * 820; c.strokeStyle = 'rgba(40,25,15,.55)'; c.lineWidth = 2.5; for (let r = 4; r < 22; r += 5) { c.beginPath(); c.ellipse(x, y, r * 0.7, r * 1.6, 0, 0, 6.283); c.stroke(); } }
-      c.strokeStyle = 'rgba(20,12,6,.5)'; c.lineWidth = 2; for (let i = 0; i < 18; i++) { const y = rnd() * 1024, s = ox + (rnd() < 0.5 ? 6 : 250); c.beginPath(); c.moveTo(s, y); c.lineTo(s + (s - ox < 100 ? 14 : -14), y + 10); c.stroke(); }   // 板邊的漫畫排線
-    }
-    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  // ── 地上量測用的圓（TECHNOLOGICAL GEOMETRY）＋面具正下方的抖色影子（Dither）：一片圓盤、一次繪製 ──
+  // 線和影子以外的地方 discard，但圓盤整片都能被點（世界點島上的作品是比對作品自己的網格）
+  const discU = { uM: { value: Array.from({ length: P.count }, () => new THREE.Vector4()) }, uCol: { value: new THREE.Color(GEO_COL) }, uInk: { value: new THREE.Color(0x15110d) }, uDay: { value: 1 }, uPx: { value: 2 } };
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.3, 72).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: discU, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    vertexShader: 'varying vec2 vP;void main(){vP=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `uniform vec4 uM[${P.count}];uniform vec3 uCol,uInk;uniform float uDay,uPx;varying vec2 vP;
+${bayerGLSL}float ln(float d,float w){return 1.-smoothstep(0.,w,abs(d));}
+void main(){
+ vec2 p=vP;float r=length(p),w=fwidth(r)*1.15,a=atan(p.y,p.x)/6.28318+.5,L=0.;
+ L=max(L,ln(r-1.2,w));
+ L=max(L,ln(r-.92,w)*step(.5,fract(a*48.)));
+ L=max(L,ln(abs(fract(a*36.+.5)-.5)*6.28318*r/36.,w*1.3)*step(1.11,r)*step(r,1.2));
+ L=max(L,ln(abs(fract(a*4.+.5)-.5)*6.28318*r/4.,w*1.3)*step(.98,r)*step(r,1.2));
+ L=max(L,ln(p.x,w)*step(abs(p.y),.07));L=max(L,ln(p.y,w)*step(abs(p.x),.07));
+ float sh=0.;for(int i=0;i<${P.count};i++){vec4 m=uM[i];sh=max(sh,(1.-smoothstep(.2,1.,length(p-m.xy)/m.z))*m.w);}
+ if(L>.5)gl_FragColor=vec4(uCol*(.55+.45*uDay),1.);
+ else if(sh>bayer4(gl_FragCoord.xy/uPx)+.02)gl_FragColor=vec4(uInk,1.);
+ else discard;
+ #include <colorspace_fragment>
+}`,
+  }));
+  disc.position.y = 0.004; rig.add(disc);
+  // 從每張臉往下到地面的虛線（高度標），一次繪製
+  const geoLineMat = new THREE.LineBasicMaterial({ color: GEO_COL });
+  const DASH = 26;
+  const drops = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(P.count * DASH * 6), 3)), geoLineMat);
+  drops.frustumCulled = false; rig.add(drops);
+  // 每張臉背後一圈細刻度環（面具的座標：臉寬 ±1、高 ±1.3）：外圈＋36 個刻度（每 90° 長一點）＋兩段內弧
+  const haloGeo = (() => {
+    const v = [], ring = (r, a0, a1, n) => { for (let i = 0; i < n; i++) { const t0 = a0 + ((a1 - a0) * i) / n, t1 = a0 + ((a1 - a0) * (i + 1)) / n; v.push(Math.cos(t0) * r, Math.sin(t0) * r, 0, Math.cos(t1) * r, Math.sin(t1) * r, 0); } };
+    ring(1.72, 0, Math.PI * 2, 96);
+    for (let i = 0; i < 36; i++) { const t = (i / 36) * Math.PI * 2, r1 = i % 9 === 0 ? 2.0 : 1.82; v.push(Math.cos(t) * 1.72, Math.sin(t) * 1.72, 0, Math.cos(t) * r1, Math.sin(t) * r1, 0); }
+    ring(1.55, Math.PI * 0.58, Math.PI * 0.92, 18); ring(1.55, Math.PI * 1.58, Math.PI * 1.92, 18);
+    return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
   })();
-  const woodMat = toon({ map: woodTex, color: new THREE.Color(P.wood) });
-  let wallMesh, wallHull;
-  {
-    const parts = [], hulls = [], rnd = mulberry(4), N = 7, W = 2.5, pw = W / N;
-    const piece = (w, h, d, x, y, z, rz, half, horiz) => {
-      const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv;
-      for (let k = 0; k < uv.count; k++) { let u = uv.getX(k), v = uv.getY(k); if (horiz) [u, v] = [v, u]; uv.setXY(k, u * 0.5 + half * 0.5, v); }
-      const hg = smoothHullGeo(g), m = new THREE.Matrix4().compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, rz)), new V3(1, 1, 1));
-      g.applyMatrix4(m); hg.applyMatrix4(m); parts.push(g); hulls.push(hg);
-    };
-    for (let i = 0; i < N; i++) { const h = 1.7 + (rnd() - 0.5) * 0.06; piece(pw - 0.012, h, 0.045, -W / 2 + pw * (i + 0.5), 0.3 + h / 2, -0.0225, (rnd() - 0.5) * 0.008, i % 2); }
-    piece(W + 0.14, 0.07, 0.08, 0, 2.03, -0.01, 0, 1, true);
-    for (const x of [-1.05, 1.05]) { piece(0.08, 2.1, 0.08, x, 1.05, -0.09, 0, 0); piece(0.1, 0.06, 0.5, x, 0.03, -0.09, 0, 0, true); }
-    piece(W, 0.06, 0.03, 0, 0.7, -0.06, 0, 0, true);
-    wallMesh = new THREE.Mesh(mergeGeometries(parts), woodMat); wallHull = new THREE.Mesh(mergeGeometries(hulls), hullMat);
-    for (const g of [...parts, ...hulls]) g.dispose();
-    wall.add(wallMesh, wallHull);
-  }
 
   // ═══ 面具：極座標網格（中心→外緣），臉的起伏全部是位移；眼洞、嘴洞用貼圖的透明挖空 ═══
   const NR = phone ? 26 : 36, NA = phone ? 64 : 88, BND = [];
@@ -222,14 +233,12 @@ export function createFaces(THREE, opts = {}) {
     F.tex.needsUpdate = true;
   }
 
-  // 角（怒的時候長出來）、釘子、掛繩
+  // 角（怒的時候長出來）
   const hornGeo = new THREE.ConeGeometry(0.07, 0.36, 14, 4, true).translate(0, 0.18, 0);
   { const p = hornGeo.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) + y * y * 0.6); } hornGeo.computeVertexNormals(); }
   const hornMat = toon({ color: 0xe9dcae });
-  const stringMat = new THREE.LineBasicMaterial({ color: 0x1a1410 });
-  const pegGeo = new THREE.CylinderGeometry(0.012, 0.014, 0.05, 10).rotateX(Math.PI / 2);
-  const pegMat = toon({ color: 0x3a2a1e });
 
+  // 每張臉：pivot＝錨點（面具頂上一點，飄的位置），holder＝面具中心（在錨點下面，繞著臉的中心轉）
   const faces = [];
   function makeFace(i, name, matIdx) {
     const F = { i, name, seed: 11 + i * 17, E: { ...EXPR[name] }, E0: { ...EXPR[name] }, Et: null, mat: MATS[matIdx], wi: -1, w: null, s: 1, tilt: 0, ph: Math.random() * 6.28, from: null, to: null, mv: 1, kick: 0 };
@@ -237,42 +246,41 @@ export function createFaces(THREE, opts = {}) {
     F.tex = new THREE.CanvasTexture(cv); F.tex.colorSpace = THREE.SRGBColorSpace; F.tex.anisotropy = 4;
     F.geo = newMaskGeo(); shapeMask(F); paintFace(F);
     F.pivot = new THREE.Group(); F.holder = new THREE.Group(); F.pivot.add(F.holder);
-    F.matl = toon({ map: F.tex, alphaTest: 0.5 });
+    F.matl = toon({ map: F.tex, alphaTest: 0.5 }, true);
     F.mesh = new THREE.Mesh(F.geo, F.matl); F.mesh.userData.face = F;
     F.hull = new THREE.Mesh(F.geo, hullMat);
     F.holder.add(F.mesh, F.hull);
     F.horns = new THREE.Group();
     for (const s of [-1, 1]) { const h = outlined(hornGeo, hornMat); h.position.set(s * 0.5, 1.02, 0.18); h.rotation.set(-0.35, 0, -s * 0.55); h.scale.x = s; F.horns.add(h); }
     F.holder.add(F.horns);
-    F.peg = outlined(pegGeo, pegMat); F.peg.position.z = 0.025; F.pivot.add(F.peg);
-    F.str = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3)), stringMat); F.pivot.add(F.str);
-    wall.add(F.pivot); faces.push(F); return F;
+    F.halo = new THREE.LineSegments(haloGeo, geoLineMat); F.halo.position.z = -0.16; F.halo.rotation.z = i * 0.7; F.holder.add(F.halo);
+    rig.add(F.pivot); faces.push(F); return F;
   }
   function fitFace(F) {
     const S = 0.19 * P.faceSize * F.s;
-    F.holder.scale.setScalar(S); F.holder.position.set(0, -0.05 - 1.3 * S, 0.012);
-    const a = F.str.geometry.attributes.position.array, ty = -0.05 - 1.3 * S + 1.0 * S;
-    a.set([0, 0, 0.03, -0.62 * S, ty, 0.03 + 0.3 * S, 0, 0, 0.03, 0.62 * S, ty, 0.03 + 0.3 * S]); F.str.geometry.attributes.position.needsUpdate = true; F.str.geometry.computeBoundingSphere();
+    F.holder.scale.setScalar(S); F.holder.position.set(0, -0.05 - 1.3 * S, 0);
     F.horns.scale.setScalar(Math.max(0.001, F.E.ho));
     detailOf(F);
   }
-  // 遠近分級：2 全部；1 拿掉面具的描邊、釘子、掛繩、角、天氣（牆的描邊還在）；0 只剩牆和五張面具（6 次繪製）
+  // 遠近分級：2 全部；1 拿掉面具的描邊、角、天氣、高度虛線（刻度環、地上的圓還在）；0 只剩五張面具（5 次繪製）
   function detailOf(F) {
     const hi = lod >= 2;
-    F.hull.visible = F.peg.visible = F.str.visible = hi;
+    F.hull.visible = hi;
     F.horns.visible = hi && F.E.ho > 0.03;
+    F.halo.visible = lod >= 1;
     if (F.w) F.w.g.visible = hi;
   }
-  function setDetail(l) { if (l === lod) return; lod = l; wallHull.visible = l >= 1; faces.forEach(detailOf); }
+  function setDetail(l) { if (l === lod) return; lod = l; disc.visible = l >= 1; drops.visible = l >= 2; faces.forEach(detailOf); }
   function setSlots(slots, instant) {
-    faces.forEach((F, k) => { const s = slots[k]; F.s = s[3]; F.tilt = s[2]; F.to = new V3(s[0], s[1], 0); if (instant || !F.from) { F.pivot.position.copy(F.to); F.mv = 1; F.from = F.to.clone(); } else { F.from = F.pivot.position.clone(); F.mv = 0; } fitFace(F); });
+    faces.forEach((F, k) => { const s = slots[k]; F.s = s[3]; F.tilt = s[2]; F.to = new V3(s[0], s[1], s[4] || 0); if (instant || !F.from) { F.pivot.position.copy(F.to); F.mv = 1; F.from = F.to.clone(); } else { F.from = F.pivot.position.clone(); F.mv = 0; } fitFace(F); });
   }
+  // 換位置：在地上的圓裡面隨機找不重疊的位置（正面看不互相蓋住；前後 z 也隨機）
   function randomSlots(n, rnd) {
     for (let tries = 0; tries < 400; tries++) {
       const out = [];
       for (let k = 0; k < n; k++) {
         let ok = false;
-        for (let t = 0; t < 200 && !ok; t++) { const s = 0.85 + rnd() * 0.3, x = -0.9 + rnd() * 1.8, y = 1.1 + rnd() * 0.8, w = 0.24 * P.faceSize * s + 0.04, h = 0.6 * P.faceSize * s; ok = Math.abs(x) + w < 1.2 && y - h > 0.42 && out.every((o) => Math.abs(o[0] - x) > w + o[4] || Math.abs(o[1] - y) > Math.max(h, o[5]) + 0.06); if (ok) out.push([x, y, (rnd() - 0.5) * 0.3, s, w, h]); }
+        for (let t = 0; t < 200 && !ok; t++) { const s = 0.85 + rnd() * 0.3, x = -0.85 + rnd() * 1.7, y = 1.35 + rnd() * 0.95, z = (rnd() - 0.5) * 0.7, w = 0.24 * P.faceSize * s + 0.04, h = 0.6 * P.faceSize * s; ok = Math.hypot(x, z) + w < 1.15 && y - h > 0.75 && out.every((o) => Math.abs(o[0] - x) > w + o[5] || Math.abs(o[1] - y) > Math.max(h, o[6]) + 0.06); if (ok) out.push([x, y, (rnd() - 0.5) * 0.3, s, z, w, h]); }
         if (!ok) break;
       }
       if (out.length === n) return out;
@@ -289,12 +297,12 @@ export function createFaces(THREE, opts = {}) {
   const boltShape = new THREE.Shape([[0, 0], [0.07, -0.16], [0.015, -0.15], [0.09, -0.34], [-0.05, -0.12], [0.01, -0.13], [-0.04, 0]].map((p) => new THREE.Vector2(p[0], p[1])));
   const boltGeo = new THREE.ShapeGeometry(boltShape), boltMat = new THREE.MeshBasicMaterial({ color: 0xffd640 }), boltBack = new THREE.MeshBasicMaterial({ color: 0x0e0b0a });
   const rainMat = new THREE.LineBasicMaterial({ color: 0x2c4c84 });
-  const shared = new Set([cloudGeo, boltGeo, hornGeo, pegGeo]);
+  const shared = new Set([cloudGeo, boltGeo, hornGeo, haloGeo]);
   let flash = 0, say = '';
   function startWeather(F, W) {
     endWeather(F);
     const S = 0.19 * P.faceSize * F.s, g = new THREE.Group(), k = P.weather, top = -0.05 + 0.06, mid = -0.05 - 1.3 * S;
-    g.position.copy(F.to); wall.add(g);
+    g.position.copy(F.pivot.position); rig.add(g);
     const w = { W, t: 0, g, life: 7.5, parts: {} };
     if (W.k === 'rain' || W.k === 'thunder') {
       const cl = new THREE.Group(), m = W.k === 'rain' ? cloudMats[0] : cloudMats[1];
@@ -330,7 +338,7 @@ export function createFaces(THREE, opts = {}) {
   function endWeather(F) {
     if (!F.w) return;
     F.w.g.traverse((o) => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); if (o.material && o.material.isPointsMaterial) o.material.dispose(); });
-    wall.remove(F.w.g); F.w = null;
+    rig.remove(F.w.g); F.w = null;
   }
   function updateWeather(F, dt, T) {
     const w = F.w; if (!w) return;
@@ -372,16 +380,37 @@ export function createFaces(THREE, opts = {}) {
         for (const key of KEYS) { const d = F.Et[key] - F.E[key]; if (Math.abs(d) > 0.004) { F.E[key] += d * Math.min(1, dt * 2.6); moving = true; } else F.E[key] = F.Et[key]; }
         if (moving) { shapeMask(F); if (painting % (phone ? 3 : 2) === 0) paintFace(F); fitFace(F); } else { paintFace(F); fitFace(F); F.Et = null; }
       }
-      if (F.mv < 1) { F.mv = Math.min(1, F.mv + dt / 1.1); const e = F.mv < 0.5 ? 2 * F.mv * F.mv : 1 - Math.pow(-2 * F.mv + 2, 2) / 2; F.pivot.position.lerpVectors(F.from, F.to, e); if (F.w) F.w.g.position.copy(F.pivot.position); }
+      // 飄：上下浮動、繞著臉的中心輕輕擺頭（換位置時從原處滑過去）
+      if (F.mv < 1) F.mv = Math.min(1, F.mv + dt / 1.1);
+      const e = F.mv < 0.5 ? 2 * F.mv * F.mv : 1 - Math.pow(-2 * F.mv + 2, 2) / 2;
+      F.pivot.position.lerpVectors(F.from, F.to, e);
       F.kick = Math.max(0, F.kick - dt * 0.35);
-      const amp = (0.012 + F.kick * 0.09) * P.sway;
-      F.pivot.rotation.z = F.tilt + (reduce ? 0 : Math.sin(T * (1.1 + F.i * 0.13) + F.ph) * amp);
+      const amp = (0.02 + F.kick * 0.09) * P.sway, m = reduce ? 0 : 1;
+      F.pivot.position.y += m * Math.sin(T * (0.62 + F.i * 0.07) + F.ph) * 0.04 * P.sway;
+      F.pivot.position.x += m * Math.sin(T * 0.41 + F.ph * 2) * 0.012 * P.sway;
+      F.holder.rotation.z = F.tilt + m * Math.sin(T * (0.9 + F.i * 0.13) + F.ph) * amp;
+      F.holder.rotation.y = m * Math.sin(T * 0.33 + F.ph * 1.7) * (0.14 + F.kick * 0.3) * P.sway;
+      F.holder.rotation.x = m * Math.sin(T * 0.27 + F.ph) * 0.05 * P.sway;
+      F.halo.rotation.z += m * dt * (F.i % 2 ? 0.09 : -0.07);
+      if (F.w) F.w.g.position.copy(F.pivot.position);
       updateWeather(F, dt, T);
     }
     flash = Math.max(0, flash - dt * 4); U.uFlash.value = flash * 0.3;
+    // 地上的抖色影子、高度虛線跟著臉
+    if (lod >= 1) {
+      const da = drops.geometry.attributes.position.array;
+      faces.forEach((F, k) => {
+        const S = 0.19 * P.faceSize * F.s, x = F.pivot.position.x, z = F.pivot.position.z, hb = F.pivot.position.y - 0.05 - 2.6 * S;
+        discU.uM.value[k].set(x, z, 0.3 * F.s * P.faceSize * (1 + 0.25 * hb), Math.min(0.75, Math.max(0.25, 0.95 - 0.3 * hb)));
+        if (lod < 2) return;
+        const top = hb - 0.04, len = Math.max(0, top - 0.02), step = len / DASH;
+        for (let j = 0; j < DASH; j++) { const y0 = top - j * step; da.set([x, y0, z, x, y0 - step * 0.55, z], (k * DASH + j) * 6); }
+      });
+      if (lod >= 2) drops.geometry.attributes.position.needsUpdate = true;
+    }
   }
-  // 世界的天色：網點跟著天色（夜裡整面都暗，網點收淡一點，不會糊成一片）；網點大小跟著畫面高度
-  function setLight(day, bufH) { U.uDots.value = P.dots * (0.35 + 0.65 * day); if (bufH) U.uDotPx.value = Math.max(4, bufH / 160); }
+  // 世界的天色：抖色點跟著天色（夜裡整面都暗，點收淡一點，不會糊成一片）；點的大小跟著畫面高度
+  function setLight(day, bufH) { U.uDots.value = P.dots * (0.35 + 0.65 * day); discU.uDay.value = day; if (bufH) U.uDotPx.value = discU.uPx.value = Math.max(2, bufH / 380); }
   // 點臉
   const meshes = () => faces.map((F) => F.mesh);
   function pick(raycaster) { const h = raycaster.intersectObjects(meshes(), false)[0]; return h ? h.object.userData.face : null; }
@@ -390,18 +419,20 @@ export function createFaces(THREE, opts = {}) {
     const F = faces[((i % faces.length) + faces.length) % faces.length], S = 0.19 * P.faceSize * F.s;
     const t = F.to.clone().add(new V3(0, -0.05 - 1.3 * S, 0.12)), p = t.clone().add(new V3(0.14, 0.05, portrait ? 1.3 : 0.88));
     group.updateMatrixWorld(true);
-    return { t: wall.localToWorld(t), p: wall.localToWorld(p) };
+    return { t: rig.localToWorld(t), p: rig.localToWorld(p) };
   }
   function dispose() {
     for (const F of faces) endWeather(F);
     group.traverse((o) => { if (o.geometry) o.geometry.dispose(); const ms = o.material ? [].concat(o.material) : []; for (const m of ms) { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose(); } });
-    for (const x of [cloudGeo, boltGeo, softTex, petalTex, rainMat, boltMat, boltBack, ...cloudMats, grad]) x.dispose();
+    for (const x of [cloudGeo, boltGeo, haloGeo, geoLineMat, softTex, petalTex, rainMat, boltMat, boltBack, ...cloudMats, grad]) x.dispose();
   }
 
+  update(0, false);   // 地上的影子、高度虛線先對到初始位置
+
   return {
-    group, wall, faces, U, P, scale, reduce, phone,
+    group, rig, faces, U, P, scale, reduce, phone,
     get say() { return say; },
     update, setDetail, setLight, pick, tap, shuffleMats, shuffleSlots, regenerate, faceView, dispose,
-    toWorld: (a) => { group.updateMatrixWorld(true); return wall.localToWorld(new V3(...a)); },
+    toWorld: (a) => { group.updateMatrixWorld(true); return rig.localToWorld(new V3(...a)); },
   };
 }
