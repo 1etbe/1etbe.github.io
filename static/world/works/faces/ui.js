@@ -146,7 +146,7 @@ export function mountUI({ core, THREE, camera, controls, onExit }) {
     tw = { k: 0, ft: controls.target.clone(), fp: camera.position.clone(), t: v.t, p: v.p };
   }
   const vb = q('.b-view');
-  const label = () => { vb.textContent = view === 'all' ? '近看' : faceI < core.faces.length - 1 ? '下一張' : '看整面'; };
+  const label = () => { vb.textContent = view === 'all' ? '近看' : faceI < core.faces.length - 1 ? '下一張' : '看整群'; };
   vb.onclick = () => { if (view === 'face' && faceI >= core.faces.length - 1) { faceI = -1; go('all'); } else { faceI++; go('face'); } label(); };
   const spb = q('.b-spin'); spb.onclick = () => { spin = !spin; spb.setAttribute('aria-pressed', spin); };
   q('.b-mat').onclick = () => core.shuffleMats();

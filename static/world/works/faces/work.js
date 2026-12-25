@@ -1,5 +1,5 @@
 // 臉 · 放進世界的版本（格式見 typhoon/work.js 與技能說明）
-// 住在散篇島上（config：onIsland）：路南側草地上空飄著五張表情各異的面具，正面朝南；地上一個量測用的圓。
+// 住在散篇島上（config：onIsland）：路南側草地上空飄著九張各不相同的面具，正面朝南；地上一個量測用的圓。
 // world.island = { R, top, scale, angle, stretch }；沒有 island 時就當成海上的作品。
 import { createFaces, VIEWS } from './core.js?v=__BUILD__';
 import { mountUI } from './ui.js?v=__BUILD__';
@@ -10,17 +10,18 @@ export function mount(THREE, world) {
   const f = createFaces(THREE, { scale: s });
   if (isl) f.group.position.y = isl.top;
   let ui = null;
-  // LOD（ctx.dist 是到作品上方 8 單位那一點的距離）：<35 全部；<140 拿掉面具的描邊、角、天氣、高度虛線；更遠只剩五張面具
+  // LOD（ctx.dist 是到作品上方 8 單位那一點的距離）：<35 全部；<140 拿掉描邊、角、天氣、高度虛線；更遠只剩九張面具
   const detailAt = (d) => (d < 35 ? 2 : d < 140 ? 1 : 0);
   const rel = (a) => f.toWorld(a).sub(f.group.position).toArray();
   return {
     object: f.group,
-    hitRadius: 1.4 * s,
-    hitHeight: 2.6 * s,
+    hitRadius: 1.7 * s,
+    hitHeight: 3.2 * s,
     seaHole: 0,
     labelY: 4,
     focusDistance: isl ? 9 : 12,
-    boundRadius: 2.2 * s + 0.5,
+    // 世界判斷「在不在畫面裡」的球心在 y = 8；面具飄在島頂上方 0.7–3 公尺，球要大到往下包住它們
+    boundRadius: 6.6,
     // 進入時才算：看整群（作品的縮放與方向換成世界座標；直式螢幕退後一點）
     get view() {
       const v = VIEWS.all(innerWidth / innerHeight < 0.9);
