@@ -134,7 +134,7 @@ export function mountUI({ core, THREE, camera, controls, onExit }) {
   // ── 鏡頭：看整面 → 近看（一張一張看過去）→ 看整面 ──
   const near0 = camera.near, far0 = camera.far, spd0 = controls.autoRotateSpeed;
   const az0 = [controls.minAzimuthAngle, controls.maxAzimuthAngle];
-  // 只在牆的正面這一側轉（牆的正面朝向，換成 OrbitControls 的方位角）
+  // 只在面具的正面這一側轉（面具的正面朝向，換成 OrbitControls 的方位角）
   const nrm = core.toWorld([0, 0, 1]).sub(core.toWorld([0, 0, 0])), azC = Math.atan2(nrm.x, nrm.z), AZ = 1.2;
   const limits = () => { controls.minDistance = 0.3 * s; controls.maxDistance = 7 * s; controls.minAzimuthAngle = azC - AZ; controls.maxAzimuthAngle = azC + AZ; };
   const portrait = () => camera.aspect < 0.9;
@@ -146,7 +146,7 @@ export function mountUI({ core, THREE, camera, controls, onExit }) {
     tw = { k: 0, ft: controls.target.clone(), fp: camera.position.clone(), t: v.t, p: v.p };
   }
   const vb = q('.b-view');
-  const label = () => { vb.textContent = view === 'all' ? '近看' : faceI < core.faces.length - 1 ? '下一張' : '看整面'; };
+  const label = () => { vb.textContent = view === 'all' ? '近看' : faceI < core.faces.length - 1 ? '下一張' : '看整群'; };
   vb.onclick = () => { if (view === 'face' && faceI >= core.faces.length - 1) { faceI = -1; go('all'); } else { faceI++; go('face'); } label(); };
   const spb = q('.b-spin'); spb.onclick = () => { spin = !spin; spb.setAttribute('aria-pressed', spin); };
   q('.b-mat').onclick = () => core.shuffleMats();
@@ -183,9 +183,9 @@ export function mountUI({ core, THREE, camera, controls, onExit }) {
         controls.target.lerpVectors(tw.ft, tw.t, e); camera.position.lerpVectors(tw.fp, tw.p, e);
         if (k >= 1) tw = null;
       }
-      // 自動環繞：在牆的正面來回轉（轉到邊就折回來）
+      // 自動環繞：在面具的正面來回轉（轉到邊就折回來）
       if (spin && !tw && settle <= 0) {
-        const a = controls.getAzimuthalAngle() - azC, da = Math.atan2(Math.sin(a), Math.cos(a));   // 離牆正面幾度
+        const a = controls.getAzimuthalAngle() - azC, da = Math.atan2(Math.sin(a), Math.cos(a));   // 離正面幾度
         if (da > AZ - 0.08) spinDir = 1; else if (da < -AZ + 0.08) spinDir = -1;   // 速度為正時方位角變小
         controls.autoRotate = true; controls.autoRotateSpeed = 0.8 * spinDir;
       } else controls.autoRotate = false;
