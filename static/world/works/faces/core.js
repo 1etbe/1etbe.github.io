@@ -1,4 +1,4 @@
-// 臉 · 本體（不碰 DOM 介面）：九張各不相同的面具飄在草地上空；漫畫的質感（色階、黑色描邊、抖色）、腦內的天氣
+// 臉 · 本體（不碰 DOM 介面）：九張各不相同的面具排成菱形，飄在草地上空；漫畫的質感（色階、黑色描邊、抖色）、腦內的天氣
 //   const f = createFaces(THREE, { scale })（只在世界裡用，這件沒有獨立頁）
 //   f.group：放進場景（作品座標是公尺：地面 y = 0，面具飄在約 0.7–2.9 高，正面朝 +z）
 //   每幀 f.update(dt, auto)（auto＝沒人點的時候腦內的天氣也會自己來）；f.setDetail(0–2) 遠近分級；f.setLight(day, bufferHeight)
@@ -15,7 +15,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export const DEF = { count: 9, faceSize: 1, morph: 1, line: 1, tone: 3, dots: 0.55, sway: 1, weather: 1 };
 // 鏡頭（作品座標）：看整群（直式螢幕退後一點）
 export const VIEWS = {
-  all: (portrait) => ({ t: [0.08, 1.9, 0], p: portrait ? [0.25, 2.1, 7.2] : [0.7, 2.0, 4.1] }),
+  all: (portrait) => ({ t: [0.04, 1.85, 0], p: portrait ? [0.2, 1.95, 7.6] : [0.62, 1.92, 4.3] }),
 };
 // 細線（刻度環、地上的圓、高度虛線）的顏色；地上的圓半徑（作品座標）
 const GEO_COL = 0xeae2cc, DISC_R = 1.55;
@@ -69,13 +69,12 @@ export const WEATHER = [
   { k: 'thunder', say: '偶有驚雷', ex: '怒' },
   { k: 'fog', say: '抑或 慘霧斑白', ex: '無' },
 ];
-// 飄的位置（作品座標：x、錨點高度（面具頂上一點）、傾斜、大小、前後 z），和 TYPES 同一個順序
-const SLOTS = [
-  [-0.56, 2.84, 0.05, 0.95, -0.26], [0.54, 2.9, -0.06, 1.0, -0.12],
-  [-1.08, 2.3, 0.07, 0.92, 0.02], [0.0, 2.4, -0.02, 1.1, 0.22], [1.06, 2.28, -0.07, 0.92, -0.22],
-  [-0.6, 1.74, -0.05, 1.0, 0.38], [0.58, 1.7, 0.06, 1.0, 0.42],
-  [-1.1, 1.24, 0.05, 0.9, -0.12], [1.1, 1.2, -0.05, 0.95, 0.06],
-];
+// 飄的位置：菱形（網站主人 2026-12-25 要的）。從正面看是 1-2-3-2-1 五排；[a, b] 是轉 45° 的 3×3 格，
+// x = (a − b) × 0.5、臉的中心高 = 1.85 + (a + b) × 0.5；越外圈越往後（z）。和 TYPES 同一個順序：朱鬼在頂、日輪在中心、木雕在底
+const DIAMOND = [[0, 1], [1, 1], [-1, 1], [0, 0], [0, -1], [1, -1], [1, 0], [-1, 0], [-1, -1]];
+const SIZES = [1.0, 0.98, 0.95, 1.12, 0.95, 0.98, 1.0, 0.95, 1.0];
+// [x, 錨點高度（面具頂上一點）, 傾斜, 大小, z]
+const SLOTS = DIAMOND.map(([a, b], i) => { const s = SIZES[i]; return [(a - b) * 0.5, 1.85 + (a + b) * 0.5 + 0.05 + 1.3 * 0.19 * s, (a - b) * -0.04, s, [0.3, 0.12, -0.08][Math.abs(a) + Math.abs(b)]]; });
 const bayerGLSL = 'float bayer4(vec2 a){vec2 a1=floor(a),a2=floor(a*.5);return fract(a2.x*.5+a2.y*a2.y*.75)*.25+fract(a1.x*.5+a1.y*a1.y*.75);}\n';
 // 像素蕾絲的花樣（一排 8 格，左右對稱鋪開；1 塗色、2 鏤空）
 const LACE = ['10200201', '01022010', '00122100', '00011000'];
@@ -442,19 +441,6 @@ void main(){
   function setSlots(slots, instant) {
     faces.forEach((F, k) => { const s = slots[k]; F.s = s[3]; F.tilt = s[2]; F.to = new V3(s[0], s[1], s[4] || 0); if (instant || !F.from) { F.pivot.position.copy(F.to); F.mv = 1; F.from = F.to.clone(); } else { F.from = F.pivot.position.clone(); F.mv = 0; } fitFace(F); });
   }
-  // 換位置：在地上的圓裡面隨機找位置（正面看不互相蓋住，或前後離得夠遠）
-  function randomSlots(n, rnd) {
-    for (let tries = 0; tries < 400; tries++) {
-      const out = [];
-      for (let k = 0; k < n; k++) {
-        let ok = false;
-        for (let t = 0; t < 300 && !ok; t++) { const s = 0.85 + rnd() * 0.25, x = -1.15 + rnd() * 2.3, y = 1.25 + rnd() * 1.7, z = (rnd() - 0.5) * 0.9, w = 0.26 * P.faceSize * s + 0.05, h = 0.62 * P.faceSize * s; ok = Math.hypot(x, z) + w < DISC_R - 0.05 && y - h > 0.65 && out.every((o) => Math.abs(o[0] - x) > w + o[5] || Math.abs(o[1] - y) > Math.max(h, o[6]) + 0.06 || Math.abs(o[4] - z) > 0.45); if (ok) out.push([x, y, (rnd() - 0.5) * 0.3, s, z, w, h]); }
-        if (!ok) break;
-      }
-      if (out.length === n) return out;
-    }
-    return SLOTS.slice(0, n);
-  }
   for (let i = 0; i < P.count; i++) makeFace(i, TYPES[i % TYPES.length]);
   setSlots(SLOTS.slice(0, P.count), true);
 
@@ -525,7 +511,9 @@ void main(){
   // ── 換材質、換位置、重新生成（百面百相：九種面具重新分給九張臉，輪廓微調、表情換成兩種之間的隨機混合）──
   const perm = (n) => { const a = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
   function shuffleMats() { const pool = perm(MATS.length); faces.forEach((F, k) => { F.mat = MATS[pool[k % pool.length]]; F.seed += 7; paintFace(F); buildDeco(F); detailOf(F); }); }
-  function shuffleSlots() { setSlots(randomSlots(faces.length, mulberry((Math.random() * 1e9) | 0))); faces.forEach((F) => (F.kick = 0.8)); }
+  // 換位置：菱形不變，九張臉在菱形的九個位置之間互換（滑過去；大小跟著位置，中心最大）
+  let slotOrder = faces.map((_, i) => i);
+  function shuffleSlots() { let p; do p = perm(faces.length); while (p.every((v, i) => v === slotOrder[i])); slotOrder = p; setSlots(p.map((k) => SLOTS[k % SLOTS.length])); faces.forEach((F) => (F.kick = 0.8)); }
   function regenerate() {
     const order = perm(TYPES.length);
     faces.forEach((F, k) => {
