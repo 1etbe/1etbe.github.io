@@ -258,6 +258,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
 - 進入後用 `env.setTime(core.hour)` 接管世界的時間（切段落時平順地往前走），離開還給世界。
 - `ui.js`（`.ms`）：三段按鈕＋中間一顆隨段落變的按鈕（吹（按住）／掃／走上去，底邊是進度）＋**倒過來看**（把 `camera.up` 繞視線滾 180 度，拖曳方向一起反過來；離開還原）＋自動環繞＋音效。做完一部，下一部的按鈕會亮框提示。原文三篇整篇照常顯示，切段落跳到那篇的曲名、換那篇的歌。
 - `sound.js`：Web Audio 合成，沒有音檔：奧洛斯管（隨機的多利安旋律＋持續音，氣越大失真越多）、掃描聲＋驚笛聲（照原文的順序：低頻 → 像 Pluck 的高頻 → Lead → 混亂震盪 → 抖著 Release）、階梯的音。只有使用者動作之後才出聲，「音效」可以關。
+  **吹奏和階梯的調性跟著各自的配樂**（網站主人 2026-12-26 要的）：第一部《My Favorite Things》是 E 小調、在小調與大調兩段之間來回，所以吹奏是 E 多利安、持續音 E、長音落在 E／G／B，吹過極限（`won`）換成 E 大調；第三部《Rêverie》是 F 大調，階梯用 F 大調五聲音階從 F 走到 F，最後一口笛聲是 C。換配樂時這裡要一起改。
 - 配樂：《John Coltrane - My Favorite Things》《Ivoxygen - Young Kid》《Debussy - Rêverie》（曲名照原文的 BGM 行；YouTube 連結是 Claude 用搜尋找的，影片頁沒能打開確認）。
 - 點選：雕像、樹、柱子的網格都不參與點選（`raycast` 關掉），另外用幾個看不見的簡單形狀 `picks`（`userData.kind`）。
 - LOD：< 48 全部；< 190 粗雕像、沒有粒子、絨毛 3 層；更遠只剩樹、柱子、雕像（約 5 次繪製）。`boundRadius` 17（球心 y = 8，要包住往後走上天的階梯）。
