@@ -17,6 +17,7 @@
 | 作品 | 風格 |
 |---|---|
 | 臉（0015） | Dither、TECHNOLOGICAL GEOMETRY、Pixel lacing |
+| 瑪西亞斯（0001–0003） | Neo classical（主調）、Holographic iridescence |
 
 ## 第一批（2026-12-25）
 
