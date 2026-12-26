@@ -378,6 +378,18 @@ export function createSundial(THREE, opts = {}) {
     leaves.castShadow = true; leaves.receiveShadow = true; tree.add(leaves);
   }
 
+  // 一隻鳥只有兩個網格：身體（軀幹、翅膀、尾巴、腳）和會低頭啄的頭；顏色寫在頂點上，六隻共用一個材質（以前一隻 11 個網格）
+  const birdMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6 });
+  function fuse(meshes) {
+    const geos = meshes.map((m) => {
+      m.updateMatrix(); const g = m.geometry.clone().applyMatrix4(m.matrix), n = g.attributes.position.count, c = m.material.color, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g;
+    });
+    const out = new THREE.Mesh(mergeGeometries(geos), birdMat);
+    geos.forEach((g) => g.dispose()); meshes.forEach((m) => { m.geometry.dispose(); m.material.dispose(); });
+    return out;
+  }
   function makeBird(opt) {
     const b = new THREE.Group(), body = new THREE.Group(); b.add(body);
     const M = (c, r = .6) => new THREE.MeshStandardMaterial({ color: c, roughness: r });
@@ -389,16 +401,16 @@ export function createSundial(THREE, opts = {}) {
     const beak = new THREE.Mesh(new THREE.ConeGeometry(.07, .22, 8), dark); beak.rotation.z = -Math.PI / 2; beak.position.set(.33, -.03, 0);
     const eyeL = new THREE.Mesh(new THREE.SphereGeometry(.045, 8, 6), dark); eyeL.position.set(.2, .06, .2);
     const eyeR = eyeL.clone(); eyeR.position.z = -.2;
-    head.add(hs, beak, eyeL, eyeR);
+    head.add(fuse([hs, beak, eyeL, eyeR]));
     const wingG = new THREE.SphereGeometry(.42, 12, 8); wingG.scale(1.25, .5, .2);
     const wL = new THREE.Mesh(wingG, M(opt.wing)); wL.position.set(-.08, .05, .33); wL.rotation.z = -.18;
     const wR = wL.clone(); wR.position.z = -.33;
     const tail = new THREE.Mesh(new THREE.BoxGeometry(.6, .05, .26), M(opt.wing)); tail.position.set(-.72, -.06, 0); tail.rotation.z = .35;
     const legG = new THREE.CylinderGeometry(.018, .018, .32, 5);
     const lL = new THREE.Mesh(legG, dark); lL.position.set(.05, -.48, .1); const lR = lL.clone(); lR.position.z = -.1;
-    body.add(torso, under, head, wL, wR, tail, lL, lR);
+    body.add(fuse([torso, under, wL, wR, tail, lL, lR]), head);
     b.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    b.userData = { head, body, eyes: [eyeL, eyeR] };
+    b.userData = { head, body };
     return b;
   }
   // 樹梢上的藍鳥：形狀照網站主人給的小鳥捏——圓滾滾的水滴身體（頭和身體連在一起）、細長的尾巴、短短的尖嘴；
@@ -473,8 +485,9 @@ export function createSundial(THREE, opts = {}) {
   }
 
   // ───────── 草地上的早餐（紅茶剩一半） ─────────
+  const picnic = new THREE.Group();
   {
-    const g = new THREE.Group(); g.position.copy(PICNIC); g.rotation.y = -.6; g.scale.setScalar(1.5); group.add(g); // 放大一點，遠一點也看得出餐墊、餅乾、茶杯
+    const g = picnic; g.position.copy(PICNIC); g.rotation.y = -.6; g.scale.setScalar(1.5); group.add(g); // 放大一點，遠一點也看得出餐墊、餅乾、茶杯
     const white = new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: .35 });
     const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.0).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd9cdb4, roughness: 1 }));
     cloth.position.y = .02;
@@ -762,6 +775,7 @@ export function createSundial(THREE, opts = {}) {
     for (const [m, o] of sweepMats) m.opacity = o * vis.line;
     // 鳥：凌晨酣睡，日出後醒來
     const awake = sstep(SR, SR + .6, hour), t = U.time.value;
+    if (bluebird.visible) {
     const bb = bluebird.userData.body, song = awake * (Math.sin(t * 1.1) > .2 ? 1 : 0);
     // 凌晨：身體往前低、縮成一團（呼吸時微微鼓起）；醒來後抬頭，一陣一陣張嘴唱
     bb.rotation.z = -.18 * (1 - awake) + awake * (.1 + song * .16 + Math.sin(t * .6) * .04);
@@ -776,6 +790,7 @@ export function createSundial(THREE, opts = {}) {
       if (hop > 0 && awake > .5) { b.position.x += Math.cos(b.rotation.y) * dt * .6; b.position.z -= Math.sin(b.rotation.y) * dt * .6; }
       if (b.position.distanceTo(u.home) > 4) b.rotation.y += dt * 2; else if ((ph % 3) > 2.9) b.rotation.y += (Math.random() - .5) * .3;
       u.head.rotation.z = awake > .5 ? -peck * .9 : -.5; u.head.position.x = .5 - (awake > .5 ? 0 : .14);
+    }
     }
     // 風痕（朝 3 才明顯）
     const wa = P.windDir * Math.PI / 180, wdx = Math.cos(wa), wdz = Math.sin(wa);
@@ -793,6 +808,8 @@ export function createSundial(THREE, opts = {}) {
     }
   }
   // 遠近：旗子的順序本來就是隨機的，畫前面一部分就是均勻變稀
+  // birds／breakfast：太遠時只有一兩個像素的小東西（鳥、草地上的早餐）整組不畫，也不用算牠們的動作
+  function setProps(birds, breakfast) { bluebird.visible = birds; for (const b of foragers) b.visible = birds; picnic.visible = breakfast; }
   function setDetail(f) { flags.geometry.instanceCount = Math.max(64, Math.floor(allFlags * f)); }
 
   // ───────── 各段的鏡頭（作品座標） ─────────
@@ -814,5 +831,5 @@ export function createSundial(THREE, opts = {}) {
     group.removeFromParent();
   }
 
-  return { group, U, P, T, state: S, setStage, step, light, update, setDetail, views, toWorld, dispose, reduce, coarse, get bird() { return bluebird; } };
+  return { group, U, P, T, state: S, setStage, step, light, update, setDetail, setProps, views, toWorld, dispose, reduce, coarse, get bird() { return bluebird; } };
 }

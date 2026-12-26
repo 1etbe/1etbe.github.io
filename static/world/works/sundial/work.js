@@ -34,6 +34,7 @@ export function mount(THREE, world) {
         const hour = sd.step(dt);
         if (env.setTime) env.setTime(hour);
         if (detail !== 1) sd.setDetail((detail = 1));
+        sd.setProps(true, true);
         sd.light(sh.uSun.value);
         sd.update(dt, env.camera, hour);
         ui.update(dt);
@@ -41,6 +42,7 @@ export function mount(THREE, world) {
       }
       const f = detailAt(ctx.dist);
       if (f !== detail) sd.setDetail((detail = f));
+      sd.setProps(ctx.dist < 100, ctx.dist < 190);   // 鳥在 100 外不到 2 像素、早餐在 190 外約 2 像素
       sd.light(sh.uSun.value);
       if (ctx.inView) sd.update(dt, ctx.camera, ctx.time);
       else sd.U.time.value += dt;
