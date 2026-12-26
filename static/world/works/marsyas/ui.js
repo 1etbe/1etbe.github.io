@@ -253,7 +253,7 @@ export function mountUI({ core, THREE, camera, controls, onExit }) {
         if (e.k === 'peak') hintNext(2); else if (e.k === 'drop') hintNext(3); else if (e.k === 'top' && climb) setClimb(false);
       }
       if (blowT > 0) blowT -= dt;
-      snd.update(dt, S.breath, S.stage === 1 && (holding || blowT > 0));
+      snd.update(dt, S.breath, S.stage === 1 && (holding || blowT > 0), S.won);
       if (settle > 0) { settle -= dt; if (settle <= 0) { controls.minDistance = 0.5 * sc; controls.maxDistance = 16 * sc; } }
       if (tw) {
         tw.k = Math.min(1, tw.k + dt / 1.8); const k = tw.k, e = k * k * k * (k * (k * 6 - 15) + 10);
