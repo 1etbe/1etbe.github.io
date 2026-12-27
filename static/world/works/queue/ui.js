@@ -1,8 +1,7 @@
 // 排隊的人潮 · 介面（標題、控制列、原文面板、鏡頭、點人）
 //   const ui = mountUI({ core, THREE, camera, controls, onExit, setTime });
 //   每幀 ui.update(dt)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
-//   這件沒有獨立頁（config 寫 page: false），只在世界裡進入。原文沒有寫曲名，所以沒有音符分頁；
-//   別件作品的歌還在播時，播放器照樣停在文字面板最上方。
+//   這件沒有獨立頁（config 寫 page: false），只在世界裡進入。
 import { VIEWS } from './core.js?v=__BUILD__';
 import { createSound } from './sound.js?v=__BUILD__';
 import * as player from '../../player.js?v=__BUILD__';
@@ -20,6 +19,14 @@ const CSS = `
 .qu .qu-back:hover{color:var(--ink)}
 .qu .qu-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
 .qu .qu-share:hover{color:var(--ink)}
+.qu .qu-mic.hint{animation:qu-hint 1.3s ease-in-out 2}
+@keyframes qu-hint{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,0)}50%{box-shadow:0 0 16px 3px rgba(242,193,78,.5);color:#fff3c4}}
+@media(prefers-reduced-motion:reduce){.qu .qu-mic.hint{animation:none}}
+.qu .qu-mic{position:absolute;left:-44px;top:calc(50% + 68px);width:44px;height:48px;min-height:48px;display:grid;place-items:center;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);color:var(--acc);padding:0}
+.qu .qu-mic[aria-pressed=true]{background:var(--acc);color:#241a05}
+.qu .qu-mic svg{width:20px;height:20px}
+.qu .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
+.qu .song svg{width:14px;height:14px;flex:none}
 .qu .qu-bar{position:fixed;left:calc((100% - var(--pw,0px))/2);transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;width:max-content;max-width:calc(100vw - 20px - var(--pw,0px));z-index:4}
 .qu button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
 .qu button[aria-pressed=true]{background:var(--acc);color:#241a05;border-color:transparent}
@@ -58,7 +65,10 @@ const STANZAS = [
   '亮出了人臉上的膚\n輪廓由光影合手構畫了出來\n由左到右的黃光\n將空間與外側的白亮車站走廊隔離開來',
 ];
 const NUM = '0018', TITLE = '排隊的人潮';
+// 配樂：網站主人 2026-12-27 指定的〈平安夜〉，一個人彈的鋼琴版
+const SONG = { id: 'iGKXxaqdDMw', url: 'https://music.youtube.com/watch?v=iGKXxaqdDMw', name: 'Arelius - Silent Night' };
 let origUrl = null, origLoaded = null;
+const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.4L9 8.9z"/></svg>';
 
 export function mountUI({ core, THREE, camera, controls, onExit, setTime }) {
   if (!document.getElementById('qu-css')) { const s = document.createElement('style'); s.id = 'qu-css'; s.textContent = CSS; document.head.append(s); }
@@ -66,7 +76,7 @@ export function mountUI({ core, THREE, camera, controls, onExit, setTime }) {
   const root = document.createElement('div'); root.className = 'qu';
   root.innerHTML = `
 <div class="qu-plate"><h1></h1><p>${NUM} · writing<br>點一個人：他會跟你揮手，或整理一下自己。「下一杯」催咖啡機快一點。</p><div class="qu-status" role="status"></div><button class="qu-back" type="button">← 回到世界</button><button class="qu-share" type="button">分享</button></div>
-<aside class="qu-story" aria-label="原文"><button class="qu-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="qu-tab" aria-expanded="false">文字</button><div class="qu-pcard" hidden></div><div class="qu-inner"><div class="qu-tag">${NUM} · writing</div><h2></h2><div class="qu-body"></div></div></aside>
+<aside class="qu-story" aria-label="原文"><button class="qu-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="qu-tab" aria-expanded="false">文字</button><button class="qu-mic" aria-pressed="false" aria-label="播放配樂"></button><div class="qu-pcard" hidden></div><div class="qu-inner"><div class="qu-tag">${NUM} · writing</div><h2></h2><button class="song" type="button"></button><div class="qu-body"></div></div></aside>
 <div class="qu-bar" role="toolbar" aria-label="場景控制">
 <button class="b-next">下一杯</button><button class="b-view">看隊首</button><button class="b-time" aria-pressed="false">入夜</button><button class="b-snd" aria-pressed="true">聲音</button><button class="b-spin" aria-pressed="false">自動環繞</button>
 </div>`;
@@ -81,11 +91,26 @@ export function mountUI({ core, THREE, camera, controls, onExit, setTime }) {
   const orig = document.createElement('a'); orig.className = 'orig'; orig.textContent = `閱讀原文 ${NUM} →`; orig.hidden = true; body.append(orig);
   if (!origLoaded) origLoaded = fetch('/writing/index.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) for (const p of j.pages) if (String(p.number).slice(0, 4) === NUM) origUrl = p.url; }).catch(() => {});
   origLoaded.then(() => { if (origUrl) { orig.href = origUrl; orig.hidden = false; } });
-  const undock = player.dock(q('.qu-pcard'));   // 別件作品的歌還在播：播放器停在這裡
+  const mic = q('.qu-mic'), songBtn = q('.song');
+  mic.innerHTML = NOTE; mic.title = SONG.name; mic.setAttribute('aria-label', '播放 ' + SONG.name);
+  songBtn.innerHTML = NOTE; songBtn.append(`《${SONG.name}》`);
 
-  // 聲音：從點擊進來時就能出聲；不行的話，第一次按下畫面時再開。有歌在播時先關著，不蓋過歌
-  const snd = createSound(!player.current()), sb = q('.b-snd'); snd.start();
+  // 聲音：從點擊進來時就能出聲；不行的話，第一次按下畫面時再開。有歌在播時機器與人聲放小聲，不蓋過歌
+  const snd = createSound(), sb = q('.b-snd'); snd.start();
   sb.setAttribute('aria-pressed', snd.on); sb.onclick = () => { snd.setOn(!snd.on); sb.setAttribute('aria-pressed', snd.on); };
+
+  // 配樂
+  const undock = player.dock(q('.qu-pcard')), mine = () => player.current()?.id === SONG.id;
+  const syncMic = () => { mic.setAttribute('aria-pressed', String(mine())); snd.duck(!!player.current()); };
+  const offSong = player.onChange(syncMic); syncMic();
+  // 正在播別件作品的歌：不換歌，只讓音符分頁輕輕亮兩下，提示這件有自己的歌
+  let hintT = 0;
+  function hintMic() { clearTimeout(hintT); hintT = setTimeout(() => { if (!mic.isConnected) return; mic.classList.remove('hint'); void mic.offsetWidth; mic.classList.add('hint'); }, 1200); }
+  mic.addEventListener('animationend', () => mic.classList.remove('hint'));
+  if (player.current() && !mine()) hintMic();
+  function play() { player.play(SONG); if (!open) setOpen(true); }
+  mic.onclick = () => (mine() ? player.stop() : play());
+  songBtn.onclick = () => (mine() ? null : play());
 
   // 文字面板（打開時把畫面中心挪開）
   let open = false, offT = 0, offC = 0;
@@ -172,7 +197,7 @@ export function mountUI({ core, THREE, camera, controls, onExit, setTime }) {
     },
     resize() { layoutOffset(); offC = offT; applyView(); },
     destroy() {
-      undock(); snd.destroy(); removeEventListener('keydown', onKey, true);
+      undock(); offSong(); clearTimeout(hintT); snd.destroy(); removeEventListener('keydown', onKey, true);
       cv.removeEventListener('pointerdown', onDown); cv.removeEventListener('pointerup', onUp); cv.removeEventListener('pointermove', onMove);
       root.remove(); controls.autoRotate = false; controls.autoRotateSpeed = spd0; cv.style.cursor = '';
       camera.near = near0; camera.far = far0; camera.clearViewOffset(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();

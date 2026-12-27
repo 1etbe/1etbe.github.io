@@ -9,10 +9,11 @@
 //   咖啡機＝蒸汽龐克的銅鍋爐（「混和龐克般的蒸氣」），杯子排在像彈巢的圓盤上，一次轉一格。
 //   隊首站上有齒的轉盤，拿到咖啡後轉半圈，沿著外側那排白光的框被「發射」出去（「也像上膛的子彈 發射後便再無干係」），線也跟著斷開。
 //   光：黃光由左到右（左邊的大燈＋隊伍上方與之間的一串吊燈），白光在外側（後面的走廊）；人臉只有朝光的那一面亮（Tenebrism）。
-//   人：全世界共用的火柴人（公版，stickman.js），橘色的身體，十種衣服（西裝、窄裙、藍白細條紋襯衫、大衣、帽 T⋯）。全部由程式生成，不下載模型。
+//   人：全世界共用的火柴人（公版，stickman.js），每個人的顏色、光澤、畫法都不一樣（finish.js：塗鴉、清水混凝土、抖色、網點⋯），十種衣服（西裝、窄裙、藍白細條紋襯衫、大衣、帽 T⋯）。全部由程式生成，不下載模型。
 //     骨頭每幀在 CPU 算（兩節 IK 的手腳），寫進一張小的浮點貼圖，一種衣服一次繪製；領子、領帶、細線、扣子畫在 shader 裡。
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { figure, BODY_COLOR, S as STICK, SHY, HEAD_Y, HEIGHT } from '../../stickman.js?v=__BUILD__';
+import { FINISH_GLSL, patternTexture, outfitStyle } from './finish.js?v=__BUILD__';
+import { figure, S as STICK, SHY, HEAD_Y, HEIGHT } from '../../stickman.js?v=__BUILD__';
 
 // 鏡頭（作品座標）
 export const VIEWS = {
@@ -302,29 +303,32 @@ void main(){vec3 N=normalize(vN),V=normalize(uEye-vP);if(dot(N,V)<0.&&!gl_FrontF
 
   // ── 人 ──
   const DT = new Float32Array(ROWS * COLS * 4), tex = track(new THREE.DataTexture(DT, COLS, ROWS, THREE.RGBAFormat, THREE.FloatType)); tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true;
-  U.uD = { value: tex };
+  U.uD = { value: tex }; U.uTex = { value: track(patternTexture(THREE)) }; U.uPx = { value: 2 };   // uPx：抖色與網點的一格是幾個像素（跟畫面高度走）
   const KEYS = ['suit', 'blazer', 'shirt', 'shirtW', 'big', 'coat', 'trench', 'hoodie', 'vest', 'knit'];
-  // 顏色：身體（統一的橘色）、內搭、外衣、襯衫、褲裙、鞋、包帽、點綴；st 襯衫的藍白細線（0 沒有、1 有）；pat 外衣的花紋（1 細條紋、2 人字紋、3 針織）
-  const pal = { suit: ['#2b303b', '#24365c', '#4a4038', '#5b6068', '#6b5138', '#38483c'], coat: ['#8f6a42', '#a8926a', '#4a4f58', '#8a3a30', '#5f6e4e'], soft: ['#a85642', '#7f95a4', '#cfa35c', '#6f8258', '#8f7aa3', '#e6e0d2'], pants: ['#2c2f36', '#4a484c', '#5f5442', '#33415e'], tie: ['#b32f27', '#2f62a8', '#e0a52c', '#6a3f86', '#2f7d5c'], bag: ['#7a4d28', '#4a342a', '#a86b32', '#34373d', '#9a352c'], shirt: ['#f3f6fa', '#eef3fa', '#f8f6ee'] };
+  // 顏色：身體、第二個顏色（給花紋用）、外衣、襯衫、褲裙、鞋、包帽、點綴；st 襯衫的藍白細線（0 沒有、1 有）；pat 外衣的花紋（1 細條紋、2 人字紋、3 針織）
+  const pal = { suit: ['#2b303b', '#24407a', '#6a2438', '#1f5f57', '#8a6236', '#4b3a78', '#c9c2b2', '#7d8b99'], coat: ['#c8452f', '#dba93a', '#2f5fa8', '#33363e', '#d58fae', '#6f7f55', '#a8764a'], soft: ['#f0825f', '#7fb5d6', '#f5c95a', '#86bd8c', '#b79be0', '#ece6d8', '#d94f6b'], pants: ['#2c2f36', '#5a5663', '#33518c', '#7a6a4c', '#a34a34', '#2f6a5c'], tie: ['#d2362c', '#2f72c8', '#f0b02c', '#8a4bb0', '#2f9a6c'], bag: ['#7a4d28', '#e06a2c', '#34373d', '#c23a30', '#2f6fae', '#e8c04a'], shirt: ['#f3f6fa', '#eef3fa', '#f8f6ee'] };
   const pickOf = (a, r) => a[Math.floor(r() * a.length)];
   function wardrobe(k, r) {
-    const c = [BODY_COLOR, '#ffffff', pickOf(pal.suit, r), pickOf(pal.shirt, r), '', r() < 0.5 ? '#1d1815' : '#4a2e1c', pickOf(pal.bag, r), pickOf(pal.tie, r)];
+    const sty = outfitStyle(r), c = [sty.body, sty.accent, pickOf(pal.suit, r), pickOf(pal.shirt, r), '', r() < 0.5 ? '#1d1815' : '#4a2e1c', pickOf(pal.bag, r), pickOf(pal.tie, r)];
     c[4] = k === 'suit' || k === 'blazer' || k === 'big' ? c[2] : pickOf(pal.pants, r);
     if (k === 'trench' || k === 'coat') { c[2] = pickOf(pal.coat, r); c[3] = k === 'trench' ? pickOf(['#ece7da', '#3a3e46', '#7f93a4'], r) : c[3]; if (k === 'coat') c[6] = pickOf(pal.soft, r); if (k === 'trench') c[7] = pickOf(['#22242a', '#d8dce2', '#b32f27'], r); }
     if (k === 'hoodie') { c[2] = pickOf(pal.soft, r); c[3] = '#efefea'; c[6] = pickOf(['#34507e', '#a83a30', '#3d6a50'], r); }
     if (k === 'knit') { c[2] = pickOf(pal.soft, r); c[3] = '#f1ece1'; c[4] = pickOf(['#6b4f40', '#34436a', '#8a3a3a', '#6f7a58'], r); }
     if (k === 'vest') { c[2] = pickOf(['#6b4d33', '#3f4a38', '#343b4a'], r); c[6] = pickOf(['#3a3230', '#6b4d33', '#5a5e66'], r); }
-    return { c: c.map(hex), st: ['suit', 'blazer', 'shirt', 'shirtW', 'big', 'vest'].includes(k) ? 1 : 0, pat: k === 'suit' ? (r() < 0.6 ? 1 : 0) : k === 'coat' || k === 'vest' ? 2 : k === 'knit' ? 3 : 0 };
+    if ([1, 4, 8, 14].includes(sty.sc)) { c[2] = sty.accent; if (['suit', 'blazer', 'big'].includes(k) || r() < 0.5) c[4] = k === 'suit' || r() < 0.5 ? sty.accent : sty.body; }   // 畫滿花紋的衣服用鮮豔的底色
+    // 衣服的色相、飽和度、明暗也各自偏一點（襯衫不動，藍白細線才看得出來）
+    const hsl = {}, tc = new THREE.Color(), out = c.map((x, i) => { tc.set(x); if (i > 1 && i !== 3 && i !== 5) { tc.getHSL(hsl); tc.setHSL((hsl.h + (r() - 0.5) * 0.11 + 1) % 1, clamp(hsl.s * (0.75 + r() * 0.85), 0, 1), clamp(hsl.l * (0.85 + r() * 0.5), 0.08, 0.9)); } return [tc.r, tc.g, tc.b]; }); if (['suit', 'blazer', 'big'].includes(k) && c[4] === c[2]) out[4] = out[2];
+    return { c: out, sty, st: ['suit', 'blazer', 'shirt', 'shirtW', 'big', 'vest'].includes(k) ? 1 : 0, pat: k === 'suit' ? (r() < 0.6 ? 1 : 0) : k === 'coat' || k === 'vest' ? 2 : k === 'knit' ? 3 : 0 };
   }
   const people = Array.from({ length: POOL }, (_, i) => ({ row: i, key: KEYS[[1, 0, 2, 9, 4, 7, 3, 8, 6, 5][i % 10]], r: mulberry(900 + i * 77) }));
-  function newcomer(p) { // 換一個人：身體一樣是橘色火柴人，換衣服的顏色、身高、習慣
+  function newcomer(p) { // 換一個人：一樣是火柴人，換身體的顏色與畫法、衣服的顏色、身高、習慣
     const r = p.r; p.look = wardrobe(p.key, r); p.h = (['shirtW', 'blazer', 'knit', 'coat'].includes(p.key) ? 0.95 : 1.03) * (0.965 + r() * 0.085); p.seed = r() * 100;
     p.idle = r() < 0.36 && p.key !== 'coat' ? 'phone' : r() < 0.4 ? 'pocket' : 'hang'; p.hand = r() < 0.5 ? 1 : -1; if (p.key === 'suit' || p.key === 'blazer' || p.key === 'shirtW') p.hand = -1;
     p.g = null; p.gN = 0.5 + r() * 6; p.lookT = 0; p.cup = 0; p.st = 0; p.fade = 1; p.arms = [null, null];
     p.lean = (r() - 0.5) * 0.05; p.stance = [STICK.spread + 0.008 + r() * 0.02, (r() - 0.5) * 0.09];
     const o = p.row * COLS * 4;
     p.look.c.forEach((c, k) => { DT.set(c, o + (40 + k) * 4); });
-    DT[o + 42 * 4 + 3] = p.look.pat; DT[o + 43 * 4 + 3] = p.look.st; DT[o + 44 * 4 + 3] = p.seed;
+    DT[o + 42 * 4 + 3] = p.look.pat; DT[o + 43 * 4 + 3] = p.look.st; DT[o + 41 * 4 + 3] = p.look.sty.sb; DT[o + 44 * 4 + 3] = p.look.sty.sc; DT[o + 45 * 4 + 3] = p.look.sty.gloss; DT[o + 46 * 4 + 3] = p.look.sty.sharp;
   }
   people.forEach(newcomer);
 
@@ -335,25 +339,31 @@ void main(){int r=int(iRow+.5),b=int(aBo.x+.5);vI=ivec3(r,int(aM+.5),b);mat4 M=b
  vec4 p=M*vec4(position,1.);vec3 n=normalize(mat3(M)*normal);float st=texelFetch(uD,ivec2(40,r),0).w;
  if(st>0.){float q=fract(sin(floor(position.y*46.)*12.9+floor(position.z*30.)*4.1)*437.5);p.x-=st*(.25+1.6*q)*smoothstep(.35,-.35,n.x);}   // 發射：身體往後拖成光的殘影
  vP=p.xyz;vN=n;vR=vec4(position,aBo.w/255.);vW=warmAt(vP);gl_Position=projectionMatrix*modelViewMatrix*p;}`;
-  const manFS = `uniform highp sampler2D uD;uniform vec3 uEye;uniform float uSx;uniform int uPaint;varying vec4 vR;varying vec3 vN,vP,vW;flat varying ivec3 vI;${LIT}
+  const manFS = `uniform highp sampler2D uD;uniform vec3 uEye;uniform float uSx,uT,uPx;uniform int uPaint;varying vec4 vR;varying vec3 vN,vP,vW;flat varying ivec3 vI;${LIT}
+float inside(float d){float f=fwidth(d)*.7+1e-5;return smoothstep(f,-f,d);}          // d<0 的地方塗滿，邊緣剛好一個像素
+float ln(float d,float r){return inside(abs(d)-r);}
+${FINISH_GLSL}
 const float TOP=${(SHY + STICK.torso * 0.75).toFixed(4)};
 // 細線：週期 1、線寬 w；太遠看不清楚時變成平均的顏色（不會閃）
 float lines(float u,float w){float f=max(fwidth(u),1e-4),x=abs(fract(u)-.5);float l=smoothstep(w*.5+f*.75,w*.5-f*.75,.5-x);return mix(l,w,smoothstep(.45,1.1,f));}
-float inside(float d){float f=fwidth(d)*.7+1e-5;return smoothstep(f,-f,d);}          // d<0 的地方塗滿，邊緣剛好一個像素
-float ln(float d,float r){return inside(abs(d)-r);}
 vec3 col(int k){return texelFetch(uD,ivec2(40+k,vI.x),0).rgb;}
 float around,stripe;
 vec3 shirt(vec3 q){return mix(col(3),vec3(.10,.25,.62),stripe*lines(around/.0165,.3)*.95);}
 void main(){
  float st=texelFetch(uD,ivec2(40,vI.x),0).w,fade=texelFetch(uD,ivec2(47,vI.x),0).w;
  if(fade<1.){float n=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))));if(n>fade)discard;}
- int k=vI.y,b=vI.z;vec3 q=vR.xyz,c=col(k);if(k==0)c*=vec3(.88,.59,.6);float gl=k==0?1.:k==5||k==7?.7:.32;
+ int k=vI.y,b=vI.z;vec3 q=vR.xyz,c=col(k);
+ vec4 A1=texelFetch(uD,ivec2(41,vI.x),0);int sb=int(A1.w+.5),sc=int(texelFetch(uD,ivec2(44,vI.x),0).w+.5);float gloss=texelFetch(uD,ivec2(45,vI.x),0).w,sharp=texelFetch(uD,ivec2(46,vI.x),0).w;
+ float gl=k==0?gloss:k==5||k==7?.7:.12+.3*gloss;
+ vec3 N=normalize(vN),V=normalize(uEye-vP);bool back=!gl_FrontFacing;if(back)N=-N;
  bool arm=b>=3&&b<=6,trunk=!arm&&b<=1;float ax=abs(q.x);
  around=arm?atan(q.x-sign(q.x)*uSx,q.z)*.074:atan(q.x,q.z)*.11;stripe=texelFetch(uD,ivec2(43,vI.x),0).w;
  float pat=texelFetch(uD,ivec2(42,vI.x),0).w;
  if(k==2||k==4&&pat<1.5){if(pat>.5&&pat<1.5)c=mix(c,c*2.+.06,lines(around/.026,.08)*.75);}
  if(k==2){if(pat>1.5&&pat<2.5)c*=.86+.26*lines((around+abs(fract(q.y/.03)-.5)*.03)/.016,.45);if(pat>2.5)c*=.88+.2*lines(q.y/.02,.5);}
  if(k==3)c=stripe>.5?shirt(q):c;
+ Fin F;F.gl=gl;F.sharp=sharp;F.em=vec3(0.);F.metal=0.;F.post=0;int style=k==0?sb:k==2||k==4||k==6?sc:0;
+ if(style>0)c=finish(style,c,A1.rgb,q,b,N,V,F);if(sb==sc&&sb>0&&F.post==0)F.post=postOf(sb);gl=F.gl;
  if(k==7)c=mix(c,c*1.5+.08,lines((q.x+q.y)/.026,.3)*step(.5,stripe));
  if(trunk&&q.z>0.&&(k==2||k==3)){ // 衣服正面的圖樣：領子、領帶、扣子、門襟
   float V0=uPaint==8?.96:uPaint==5?1.12:.965,v=clamp((q.y-V0)/(TOP-V0),0.,1.);vec3 cloth=c,dark=c*.45,light=c*1.45+.03;
@@ -373,25 +383,29 @@ void main(){
   else if(uPaint==5){c=mix(c,dark,ln(q.x-.05,.0014)*step(q.y,1.13));vec2 u=vec2(ax-.034,fract((q.y-.70)/.115)*.115-.0575);c=mix(c,dark*.6,inside(length(u)-.0105)*step(.70,q.y)*step(q.y,1.045));c=mix(c,dark,ln(q.y-.72-ax*.12,.002)*step(.06,ax)*step(ax,.115));}
   else if(uPaint==7){float pk=max(ax-.078+max(0.,q.y-.86)*.55,max(q.y-.935,.80-q.y));c=mix(c,dark,ln(pk,.002));c=mix(c,c*.8,inside(q.y-.765));c=mix(c,vec3(.93),ln(ax-.026,.0036)*step(TOP-.135,q.y)*step(q.y,TOP-.02));}
  }
- vec3 N=normalize(vN),V=normalize(uEye-vP);if(!gl_FrontFacing){N=-N;c*=.35;}float ao=vR.w;
+ if(back){c*=.35;F.em*=0.;}float ao=vR.w;
  float wl=length(vW);vec3 L=vW/max(wl,1e-4),cd=coldAt(vP);float cl=length(cd);cd/=cl;
  // Tenebrism：明暗的界線收得緊，暗的那一面只留一點天光
- float nl=dot(N,L),lit=smoothstep(-.22,.6,nl);
+ float nl=dot(N,L),lit=F.post==2?smoothstep(.0,.16,nl):smoothstep(-.22,.6,nl);
  vec3 key=WARM*uLamp*wl*1.7*lit;float rm=pow(1.-max(dot(N,V),0.),2.4);
  vec3 cold=COLD*uLamp*cl*(1.4*smoothstep(-.1,.6,dot(N,cd))+1.9*rm*smoothstep(-.35,.5,dot(N,cd)));
  vec3 sun=sunCol()*.85*smoothstep(-.05,.75,dot(N,uSunL));
  vec3 l=(ambient(N)*mix(1.,.68,uDay)+key+cold+sun)*(.35+.65*ao);
- // 亮亮的塑膠：燈與太陽各一個小而亮的反光，邊緣映一點天色
- vec3 o=c*l,r=reflect(-V,N);float fr=.04+.5*pow(1.-max(dot(N,V),0.),4.);
- float hw=max(dot(r,L),0.),hs=max(dot(r,uSunL),0.);
- o+=gl*(WARM*uLamp*wl*(pow(hw,70.)*1.5+pow(hw,12.)*.10)+sunCol()*(pow(hs,90.)*1.3+pow(hs,12.)*.09)+ambient(r)*fr*.8+COLD*uLamp*cl*pow(max(dot(r,cd),0.),30.)*.7);
+ if(F.post==1)l=mix(l,vec3(dot(l,vec3(.33)))*1.05,.6);   // 塗鴉：平一點，線才清楚
+ // 光澤：每個人的亮度（gl）和反光的大小（sharp）都不一樣，從霧面的黏土到鉻
+ vec3 o=c*l*(1.-F.metal*.85),r=reflect(-V,N);float fr=.04+.5*pow(1.-max(dot(N,V),0.),4.);
+ float hw=max(dot(r,L),0.),hs=max(dot(r,uSunL),0.),p1=mix(9.,130.,F.sharp),a1=mix(.35,1.7,F.sharp);
+ vec3 sp=WARM*uLamp*wl*(pow(hw,p1)*a1+pow(hw,12.)*.10)+sunCol()*(pow(hs,p1*1.2)*a1*.85+pow(hs,12.)*.09)+ambient(r)*fr*.8+COLD*uLamp*cl*pow(max(dot(r,cd),0.),30.)*.7;
+ if(F.metal>0.){vec3 e=mix(vec3(.03,.03,.04),mix(vec3(.10,.12,.22),vec3(.86,.93,1.),uDay),smoothstep(-.05,.02,r.y)*(1.-.55*smoothstep(.05,.9,r.y)))+COLD*uLamp*1.3*smoothstep(.10,.0,abs(r.y-.34))*smoothstep(.0,.6,-r.z)+WARM*uLamp*.7*smoothstep(.25,.0,abs(r.y-.62));sp+=e*F.metal*mix(vec3(1.),c*1.5,.75);}
+ o+=sp*mix(vec3(max(gl,0.)),vec3(1.),F.metal)+F.em*mix(1.,.42,uDay);
  o=mix(o,vec3(1.35,1.4,1.5),clamp(st*.28,0.,.75));
- gl_FragColor=vec4(tone(o),1.);}`;
+ vec3 T=tone(o);if(F.post>2&&st<=0.)T=post(F.post,T,c,A1.rgb);
+ gl_FragColor=vec4(T,1.);}`;
 
-  // 很遠時：每個人是一個小小的錐形身體＋一顆橘色的頭（一次繪製）
+  // 很遠時：每個人是一個小小的錐形身體＋一顆他自己顏色的頭（一次繪製）
   const FK = kit(); FK.lathe([[0.001, 0], [0.09, 0], [0.12, 0.7], [0.12, 1.15], [0.05, 1.33]], ['#ffffff', 0, 0.8], [0, 0, 0], 7); FK.ball(STICK.head, ['#ffffff', 0, 0.8], [0, HEAD_Y, 0], 1, 7);
-  const farG = FK.merge(), oc = hex(BODY_COLOR).map((v) => v.toFixed(3));
-  const farM = track(new THREE.ShaderMaterial({ uniforms: U, vertexShader: metalVS(true, 'float hd=step(1.335,position.y);').replace('vC=aC;', `vC=mix(instanceColor,vec3(${oc}),hd);`), fragmentShader: metalFS }));
+  const farG = FK.merge(), headC = new THREE.InstancedBufferAttribute(new Float32Array(POOL * 3), 3); farG.setAttribute('iHead', headC);
+  const farM = track(new THREE.ShaderMaterial({ uniforms: U, vertexShader: metalVS(true, 'float hd=step(1.335,position.y);').replace('attribute vec3 aC;', 'attribute vec3 aC,iHead;').replace('vC=aC;', 'vC=mix(instanceColor,iHead,hd);'), fragmentShader: metalFS }));
   const farP = new THREE.InstancedMesh(farG, farM, POOL); farP.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(POOL * 3), 3); farP.frustumCulled = false; group.add(farP);
 
   // 走近才生成（十種衣服各兩段細節，約幾十毫秒）
@@ -485,7 +499,7 @@ void main(){
       const Kp = vE.clone(); qa.setFromUnitVectors(v1.subVectors(Kn, H).normalize(), v2.subVectors(Kp, Hp).normalize()); put(7 + i, Hp, qa, H);
       qa.setFromUnitVectors(v1.subVectors(An, Kn).normalize(), v2.subVectors(T0, Kp).normalize()); put(9 + i, Kp, qa, Kn);
     }
-    DT[rowO + 45 * 4 + 3] = p.yaw; DT[rowO + 40 * 4 + 3] = p.st; DT[rowO + 47 * 4 + 3] = p.fade;
+    DT[rowO + 40 * 4 + 3] = p.st; DT[rowO + 47 * 4 + 3] = p.fade;
   }
 
   // ── 隊伍：每個人記得自己在路上的位置（d＝離隊首多遠）；腳踩定了才離地 ──
@@ -618,7 +632,7 @@ void main(){
     DIAL.forEach(([x, y, z, r], i) => { const a = -0.75 * Math.PI + (i ? 0.45 + 0.2 * Math.sin(time * (1.3 + i)) : press + 0.02 * Math.sin(time * 23)) * 1.5 * Math.PI; dm.compose(dv.set(x, y, z), dq.setFromAxisAngle(Z0, -a), ds.set(r * 0.9, r * 0.78, 0.1)); needles.setMatrixAt(i, dm); }); needles.instanceMatrix.needsUpdate = true;
   }
   let gearA = 0;
-  function farPose() { people.forEach((p, i) => { dm.compose(dv.set(p.x, p.y, p.z), dq.setFromAxisAngle(XY, p.yaw), ds.setScalar(p.fade > 0.3 ? p.h : 0)); farP.setMatrixAt(i, dm); farP.instanceColor.setXYZ(i, ...p.look.c[2]); }); farP.instanceMatrix.needsUpdate = true; farP.instanceColor.needsUpdate = true; }
+  function farPose() { people.forEach((p, i) => { dm.compose(dv.set(p.x, p.y, p.z), dq.setFromAxisAngle(XY, p.yaw), ds.setScalar(p.fade > 0.3 ? p.h : 0)); farP.setMatrixAt(i, dm); farP.instanceColor.setXYZ(i, ...p.look.c[2]); headC.setXYZ(i, ...p.look.c[0]); }); headC.needsUpdate = true; farP.instanceMatrix.needsUpdate = true; farP.instanceColor.needsUpdate = true; }
   farPose();
 
   // 點選用的隱形外形（世界點島上的作品是比對作品自己的網格；人是 shader 動的，射線打不到）
@@ -637,7 +651,7 @@ void main(){
   }
   function setDetail(l, hi = !phone) { const born = l > 0 && !men; if (born) load(); if (!born && l === lod && hi === hiMen) return; lod = l; hiMen = hi; applyLod(); }
   lod = 0; applyLod();
-  function setLight(day, dusk, sun, uScale) { U.uDay.value = day; U.uDusk.value = dusk; U.uSunL.value.copy(sun); U.uLamp.value = lerp(1.25, 0.5, day); U.uScale.value = uScale; }
+  function setLight(day, dusk, sun, uScale) { U.uDay.value = day; U.uDusk.value = dusk; U.uSunL.value.copy(sun); U.uLamp.value = lerp(1.25, 0.5, day); U.uScale.value = uScale; U.uPx.value = clamp(Math.round(uScale / 480), 1, 4); }
   const toWorld = (a) => { group.updateWorldMatrix(true, false); return new V3(...a).applyMatrix4(group.matrixWorld); };
   return {
     group, scale, reduce, phone, events, load, update, setDetail, setLight, toWorld, pick, tap, line, U,
