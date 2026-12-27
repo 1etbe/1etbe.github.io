@@ -10,7 +10,7 @@ export function mount(THREE, world) {
   const tea = createTea(THREE, { scale: s });
   if (isl) tea.group.position.y = isl.top + 0.004;
   let ui = null;
-  // LOD：近 → 全部（茶包裡的東西、粒子）；遠 → 只留桌椅和杯子的外形
+  // LOD：近 → 全部；遠 → 桌椅和杯子合成一個網格、影子合成一個（兩次繪製，不動）
   const NEAR = 30;
   const rel = (a) => tea.toWorld(a).sub(tea.group.position).toArray();
   return {

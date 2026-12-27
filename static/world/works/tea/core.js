@@ -6,6 +6,7 @@
 // 自己的座標：公尺；桌子中心在原點，地面 y = 0。scale：整件作品的縮放。
 // 世界沒有開陰影貼圖、也沒有環境反射，所以作品自己帶一張小的環境貼圖（杯子、水面的反光）和幾片柔和的影子。
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const TABLE_H = 0.75, TABLE_R = 0.40;
 // 茶杯：底在桌面上；r0 杯底外半徑、r1 杯口外半徑、H 杯高、WALL 杯壁厚、FLOOR 杯內底、WATER 水面（都是杯子自己的高度）
@@ -515,9 +516,9 @@ void main(){vec2 c=gl_PointCoord-.5;float d=length(c);if(d>.5)discard;float a=vA
     const m = new THREE.Mesh(track(new THREE.PlaneGeometry(1, 1)), o === 1 ? blobMat : track(Object.assign(blobMat.clone(), { opacity: o })));
     m.rotation.set(-Math.PI / 2, 0, ry); m.scale.set(rx * 2, rz * 2, 1); m.position.set(x, y, z); m.renderOrder = -1; group.add(m); return m;
   };
-  blob(0, 0.002, 0, 0.5, 0.5, 0, 0.8);
-  for (const ch of chairs) blob(ch.position.x, 0.0025, ch.position.z, 0.3, 0.3, -ch.rotation.y, 0.75);
-  blob(CUP_AT[0] + 0.012, TABLE_H + 0.0006, CUP_AT[2] + 0.008, 0.06, 0.06, 0, 0.7);
+  const floorBlobs = [blob(0, 0.002, 0, 0.5, 0.5, 0, 0.8)];
+  for (const ch of chairs) floorBlobs.push(blob(ch.position.x, 0.0025, ch.position.z, 0.3, 0.3, -ch.rotation.y, 0.75));
+  const cupBlob = blob(CUP_AT[0] + 0.012, TABLE_H + 0.0006, CUP_AT[2] + 0.008, 0.06, 0.06, 0, 0.7);
 
   // ── 自己帶的環境貼圖：上面亮的天空、一塊暖白的光、下面是土色（給杯子的瓷、水面、紙的反光）──
   const envTex = canvasTex(256, 128, (g, w, h) => {
@@ -532,10 +533,35 @@ void main(){vec2 c=gl_PointCoord-.5;float d=length(c);if(d>.5)discard;float a=vA
   envTex.mapping = THREE.EquirectangularReflectionMapping; envTex.wrapS = THREE.RepeatWrapping;
   group.traverse((o) => { const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []; for (const m of ms) if (m.isMeshStandardMaterial) { m.envMap = envTex; m.needsUpdate = true; } });
 
-  // 遠近分級：0＝只留桌椅與杯子的外形（粒子、茶包裡的東西都不畫、不算）；1＝全部
+  // 遠看的樣子（第一次走遠時才做）：桌椅和杯子合成一個網格（顏色寫在頂點上，木紋、布紋取平均色），地上三片影子也合成一個
+  let far = null;
+  function buildFar() {
+    const avg = (m) => { // 貼圖的平均色
+      if (!m.map) return m.color.clone().multiplyScalar(1 - 0.5 * m.metalness);
+      const cv = document.createElement('canvas'); cv.width = cv.height = 16; const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(m.map.image, 0, 0, 16, 16);
+      const d = g.getImageData(0, 0, 16, 16).data, c = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) c[k] += d[i + k] / 65280;
+      return new THREE.Color().setRGB(...c, THREE.SRGBColorSpace);
+    };
+    group.updateWorldMatrix(true, true);
+    const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), geos = [], cols = new Map();
+    const add = (g0, mat, c) => { const g = g0.index ? g0.toNonIndexed() : g0.clone(); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); g.clearGroups(); g.applyMatrix4(mat);
+      const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); geos.push(g); };
+    for (const o of [table, ...chairs]) o.traverse((m) => { if (!m.isMesh) return; const mt = Array.isArray(m.material) ? m.material[0] : m.material; if (!cols.has(mt)) cols.set(mt, avg(mt)); add(m.geometry, new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld), cols.get(mt)); });
+    // 杯子在這個距離只有兩三個像素：杯身是透明的，看到的是茶色，所以是一個茶色的小圓柱
+    const at = (y) => new THREE.Matrix4().makeTranslation(CUP_AT[0], CUP_AT[1] + y, CUP_AT[2]), tmpG = [new THREE.CylinderGeometry(CUP.r1, CUP.r0, CUP.H, 12), new THREE.CircleGeometry(CUP.r1 * 0.88, 12).rotateX(-Math.PI / 2)];
+    add(tmpG[0], at(CUP.H / 2), new THREE.Color('#8f3322')); add(tmpG[1], at(CUP.H + 0.001), new THREE.Color('#6e1f14')); tmpG.forEach((g) => g.dispose());
+    const body = new THREE.Mesh(track(mergeGeometries(geos)), track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, envMap: envTex }))); geos.forEach((g) => g.dispose());
+    const bg = floorBlobs.map((m) => m.geometry.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld))), shade = new THREE.Mesh(track(mergeGeometries(bg)), floorBlobs[0].material); bg.forEach((g) => g.dispose()); shade.renderOrder = -1;
+    far = new THREE.Group(); far.add(body, shade); group.add(far);
+  }
+  // 遠近分級：0＝遠看的樣子（兩次繪製，什麼都不動）；1＝全部
   const inner = [ess.pts, steam.pts, glint.pts, flakes, stems, foamG];
+  const nearOnly = [table, ...chairs, cupG, ...floorBlobs, cupBlob];
   function setDetail(f) {
     state.detail = f;
+    if (f === 0 && !far) buildFar();
+    if (far) far.visible = f === 0;
+    for (const o of nearOnly) o.visible = f > 0;
     for (const o of inner) o.visible = f > 0;
     if (bubbles) bubbles.visible = f > 0;
   }
@@ -548,6 +574,7 @@ void main(){vec2 c=gl_PointCoord-.5;float d=length(c);if(d>.5)discard;float a=vA
   function update(dt, cam) {
     if (reduce) dt *= 0.5;
     state.time += dt; const t = state.time; U.uTime.value = t;
+    if (state.detail === 0) return;   // 遠看的樣子不會動
     // 氣氛、杯身透明度慢慢過去
     const k = 1 - Math.exp(-dt * 2.2);
     for (const key in state.mood) state.mood[key] += (state.moodTarget[key] - state.mood[key]) * k;
@@ -582,7 +609,6 @@ void main(){vec2 c=gl_PointCoord-.5;float d=length(c);if(d>.5)discard;float a=vA
     U.uWaterY.value = p2.set(0, CUP.WATER, 0).applyMatrix4(cupG.matrixWorld).y;
     U.uLen.value = cupG.matrixWorld.getMaxScaleOnAxis();
     strT += dt; if (strT > 0.05 || !stringMesh) { strT = 0; buildString(); }
-    if (state.detail === 0) return;
     const camD = cam ? cam.position.distanceTo(tmp.setFromMatrixPosition(cupG.matrixWorld)) / scale : 0;
     state.near = camD < 0.7 && state.detail > 0;
     // 小茶匠：茶葉吸水、吐出精華，輕輕地動
