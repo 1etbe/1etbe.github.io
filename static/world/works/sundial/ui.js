@@ -2,17 +2,11 @@
 //   const ui = mountUI({ core: sd, THREE, camera, controls, host: 'page' | 'world', onExit });
 //   每幀 ui.update(dt)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 import * as player from '../../player.js?v=__BUILD__';
-import { shareButton } from '../../panel-kit.js?v=__BUILD__';
+import { titleBar } from '../../panel-kit.js?v=__BUILD__';
 const CSS = `
 /* 介面和柵欄、盆栽統一（同一套顏色、字、面板、按鈕） */
 .sd{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
 .sd *{box-sizing:border-box;min-width:0}
-.sd .sd-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(315px,calc(100vw - 28px));padding:10px 12px;background:var(--plate);backdrop-filter:blur(6px);border-radius:10px;z-index:4}
-.sd h1{font:600 clamp(17px,2.3vw,23px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
-.sd .sd-plate p{margin:0;color:var(--mute);font-size:12px}
-.sd .sd-lv{display:block;margin-top:6px;color:var(--acc);font-size:13px}
-.sd .sd-back{display:inline-flex;align-items:center;min-height:30px;margin-top:4px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;text-decoration:none;cursor:pointer}
-.sd .sd-back:hover{color:var(--ink)}
 .sd .sd-bar{position:fixed;left:calc((100% - var(--pw,0px))/2);transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;width:max-content;max-width:calc(100vw - 20px);z-index:4;transition:left .35s ease}
 .sd button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
 .sd button[aria-pressed=true]{background:var(--acc);color:#241a05;border-color:transparent}
@@ -45,11 +39,9 @@ const CSS = `
 .sd .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
 .sd .song svg{width:14px;height:14px;flex:none}
 
-@media(max-width:600px){.sd .sd-plate p{display:none}.sd .sd-bar{gap:6px;padding:6px}.sd button{padding:0 10px;font-size:14px}}
+@media(max-width:600px){.sd .sd-bar{gap:6px;padding:6px}.sd button{padding:0 10px;font-size:14px}}
 @media(prefers-reduced-motion:reduce){.sd .sd-story,.sd .st,.sd .sd-bar{transition:none}}
 /* 分享（標題卡裡、「回到世界」旁邊） */
-.sd .sd-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
-.sd .sd-share:hover{color:var(--ink)}
 /* 窄螢幕（<760px）：側邊文字面板打開時蓋住大半個畫面，底部控制列先藏起來，收起面板再出現 */
 @media(max-width:759px){
 .sd .sd-bar{transition:opacity .25s ease,transform .3s ease,visibility 0s}
@@ -102,15 +94,14 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   const root = document.createElement('div');
   root.className = 'sd';
   root.innerHTML = `
-<div class="sd-plate"><h1>日晷</h1><p>0028 · 0031 · 0032 · writing<br>天亮之前的廣場。等那道光，看熱力旗一面一面插滿。</p><span class="sd-lv" aria-live="polite"></span>${host === 'world' ? '<button class="sd-back" type="button">← 回到世界</button>' : '<a class="sd-back" href="../../#sundial">← 回到世界</a>'}<button class="sd-share" type="button">分享</button></div>
 <aside class="sd-story" aria-label="原文"><button class="sd-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="sd-tab" aria-expanded="false">文字</button><button class="sd-mic" type="button" aria-pressed="false">${NOTE}</button><div class="sd-pcard" hidden></div><div class="sd-inner"></div></aside>
 <div class="sd-bar" role="toolbar" aria-label="日晷控制">
 <button data-stage="1">朝</button><button data-stage="2">朝 2</button><button data-stage="3">朝 3</button><button class="b-all">全景</button><button class="b-bird">看鳥</button><button class="b-air" aria-pressed="false">空氣聲</button>
 </div>`;
   document.body.append(root);
   const q = (s) => root.querySelector(s);
-  const lv = q('.sd-lv'), story = q('.sd-story'), inner = q('.sd-inner'), tab = q('.sd-tab'), pcard = q('.sd-pcard'), mic = q('.sd-mic');
-  if (host === 'world') q('.sd-back').onclick = () => onExit && onExit();
+  const lv = titleBar(root, { id: 'sundial', title: '日晷', note: '0028 · 0031 · 0032 · writing\n天亮之前的廣場。等那道光，看熱力旗一面一面插滿。', host, onExit });   // 左上的小標題列；lv 是下面那行狀態
+  const story = q('.sd-story'), inner = q('.sd-inner'), tab = q('.sd-tab'), pcard = q('.sd-pcard'), mic = q('.sd-mic');
   // 世界裡要能貼近旗子和早餐：暫時把相機的 near 調小，離開時還原
   const near0 = camera.near;
   if (camera.near > 0.02) { camera.near = 0.02; camera.updateProjectionMatrix(); }
@@ -175,7 +166,6 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   tab.onclick = () => setOpen(!open);
   // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；面板往右滑收起
   q('.sd-chev').onclick = () => setOpen(!open);
-  shareButton(q('.sd-share'), { id: 'sundial', title: q('.sd-plate h1').textContent });
   function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
   addEventListener('keydown', onKey, true);
   let swX = 0, swY = 0, swN = 0;

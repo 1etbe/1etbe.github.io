@@ -4,20 +4,11 @@
 //   這件沒有獨立頁（config 寫 page: false），只在世界裡進入
 import { VIEWS } from './core.js?v=__BUILD__';
 import * as player from '../../player.js?v=__BUILD__';
-import { shareButton } from '../../panel-kit.js?v=__BUILD__';
+import { titleBar } from '../../panel-kit.js?v=__BUILD__';
 
 const CSS = `
 .fc{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
 .fc *{box-sizing:border-box;min-width:0}
-.fc .fc-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(315px,calc(100vw - 28px));padding:10px 12px;background:var(--plate);backdrop-filter:blur(6px);border-radius:10px;z-index:4}
-.fc h1{font:600 clamp(17px,2.3vw,23px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
-.fc .fc-plate p{margin:0;color:var(--mute);font-size:12px}
-.fc .fc-plate .fc-status{color:var(--acc);font-size:13px;margin-top:3px}
-.fc .fc-plate .fc-status:empty{display:none}
-.fc .fc-back{display:inline-flex;align-items:center;min-height:30px;margin-top:4px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;text-decoration:none;cursor:pointer}
-.fc .fc-back:hover{color:var(--ink)}
-.fc .fc-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
-.fc .fc-share:hover{color:var(--ink)}
 .fc .fc-mic.hint{animation:fc-hint 1.3s ease-in-out 2}
 @keyframes fc-hint{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,0)}50%{box-shadow:0 0 16px 3px rgba(242,193,78,.5);color:#fff3c4}}
 @media(prefers-reduced-motion:reduce){.fc .fc-mic.hint{animation:none}}
@@ -45,7 +36,7 @@ const CSS = `
 .fc .fc-pcard[hidden]{display:none}
 .fc .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
 .fc .song svg{width:14px;height:14px;flex:none}
-@media(max-width:600px){.fc .fc-plate p{display:none}.fc .fc-bar{gap:6px;padding:6px}.fc button{padding:0 10px;font-size:14px}}
+@media(max-width:600px){.fc .fc-bar{gap:6px;padding:6px}.fc button{padding:0 10px;font-size:14px}}
 @media(max-width:420px){.fc button{padding:0 8px}}
 /* 窄螢幕（<760px）：側邊文字面板打開時蓋住大半個畫面，底部控制列先藏起來，收起面板再出現 */
 @media(max-width:759px){
@@ -76,16 +67,15 @@ export function mountUI({ core, THREE, camera, controls, onExit }) {
   const reduce = core.reduce, s = core.scale;
   const root = document.createElement('div'); root.className = 'fc';
   root.innerHTML = `
-<div class="fc-plate"><h1></h1><p>${NUM} · writing<br>點一張臉：腦內的天氣會變（降雨、春風、驚雷、慘霧）。下面的按鈕換材質、換位置、重新捏一次。</p><div class="fc-status" role="status"></div><button class="fc-back" type="button">← 回到世界</button><button class="fc-share" type="button">分享</button></div>
 <aside class="fc-story" aria-label="原文"><button class="fc-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="fc-tab" aria-expanded="false">文字</button><button class="fc-mic" aria-pressed="false" aria-label="播放配樂"></button><div class="fc-pcard" hidden></div><div class="fc-inner"><div class="fc-tag">${NUM} · writing</div><h2></h2><button class="song" type="button"></button><div class="fc-body"></div></div></aside>
 <div class="fc-bar" role="toolbar" aria-label="場景控制">
 <button class="b-mat">換材質</button><button class="b-pos">換位置</button><button class="b-new">重新生成</button><button class="b-view">近看</button><button class="b-spin" aria-pressed="false">自動環繞</button>
 </div>`;
   document.body.append(root);
   const q = (sel) => root.querySelector(sel);
-  q('.fc-plate h1').textContent = TITLE; q('.fc-inner h2').textContent = TITLE;
-  const story = q('.fc-story'), inner = q('.fc-inner'), tab = q('.fc-tab'), body = q('.fc-body'), statusEl = q('.fc-status');
-  q('.fc-back').onclick = () => onExit && onExit();
+  q('.fc-inner h2').textContent = TITLE;
+  const statusEl = titleBar(root, { id: 'faces', title: TITLE, note: NUM + ' · writing\n點一張臉：腦內的天氣會變（降雨、春風、驚雷、慘霧）。下面的按鈕換材質、換位置、重新捏一次。', onExit });   // 左上的小標題列；statusEl 是下面那行狀態
+  const story = q('.fc-story'), inner = q('.fc-inner'), tab = q('.fc-tab'), body = q('.fc-body');
   const mic = q('.fc-mic'), songBtn = q('.song');
   mic.innerHTML = NOTE; mic.title = SONG.name; mic.setAttribute('aria-label', '播放 ' + SONG.name);
   songBtn.innerHTML = NOTE; songBtn.append(`《${SONG.name}》`);
@@ -126,7 +116,6 @@ export function mountUI({ core, THREE, camera, controls, onExit }) {
   }
   function setOpen(o) { open = o; const ch = q('.fc-chev'); ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開'; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open); q('.fc-chev').onclick = () => setOpen(!open);
-  shareButton(q('.fc-share'), { id: 'faces', title: TITLE });
   let swX = 0, swY = 0, swN = 0;
   story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
   story.addEventListener('touchend', (e) => { const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY; if (open && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false); }, { passive: true });

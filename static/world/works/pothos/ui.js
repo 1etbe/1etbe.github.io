@@ -3,16 +3,11 @@
 //   每幀 ui.update(dt)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 import { VIEWS } from './core.js?v=__BUILD__';
 import * as player from '../../player.js?v=__BUILD__';
-import { shareButton } from '../../panel-kit.js?v=__BUILD__';
+import { titleBar } from '../../panel-kit.js?v=__BUILD__';
 
 const CSS = `
 .po{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
 .po *{box-sizing:border-box;min-width:0}
-.po .po-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(315px,calc(100vw - 28px));padding:10px 12px;background:var(--plate);backdrop-filter:blur(6px);border-radius:10px;z-index:4}
-.po h1{font:600 clamp(17px,2.3vw,23px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
-.po .po-plate p{margin:0;color:var(--mute);font-size:12px}
-.po .po-back{display:inline-flex;align-items:center;min-height:30px;margin-top:4px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;text-decoration:none;cursor:pointer}
-.po .po-back:hover{color:var(--ink)}
 .po .po-bar{position:fixed;left:calc((100% - var(--pw,0px))/2);transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;width:max-content;max-width:calc(100vw - 20px);z-index:4}
 .po button,.po .rng{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
 .po button[aria-pressed=true]{background:var(--acc);color:#241a05;border-color:transparent}
@@ -44,11 +39,9 @@ const CSS = `
 .po .po-pcard{flex:none;padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
 .po .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
 .po .song svg{width:14px;height:14px;flex:none}
-@media(max-width:600px){.po .po-plate p{display:none}.po .po-bar{gap:6px;padding:6px}.po button,.po .rng{padding:0 10px;font-size:14px}.po input[type=range]{width:64px}}
+@media(max-width:600px){.po .po-bar{gap:6px;padding:6px}.po button,.po .rng{padding:0 10px;font-size:14px}.po input[type=range]{width:64px}}
 @media(prefers-reduced-motion:reduce){.po .po-story{transition:none}}
 /* 分享（標題卡裡、「回到世界」旁邊） */
-.po .po-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
-.po .po-share:hover{color:var(--ink)}
 /* 窄螢幕（<760px）：側邊文字面板打開時蓋住大半個畫面，底部控制列先藏起來，收起面板再出現 */
 @media(max-width:759px){
 .po .po-bar{transition:opacity .25s ease,transform .3s ease,visibility 0s}
@@ -80,15 +73,14 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   const root = document.createElement('div');
   root.className = 'po';
   root.innerHTML = `
-<div class="po-plate"><h1>${TITLE}</h1><p>${NUM} · writing<br>拖曳旋轉，滾輪或雙指縮放。</p>${host === 'world' ? '<button class="po-back" type="button">← 回到世界</button>' : '<a class="po-back" href="../../#pothos">← 回到世界</a>'}<button class="po-share" type="button">分享</button></div>
 <aside class="po-story" aria-label="原文"><button class="po-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="po-tab" aria-expanded="false">文字</button><button class="po-mic" aria-pressed="false" aria-label="播放配樂"></button><div class="po-pcard" hidden></div><div class="po-inner"><div class="po-tag">${NUM} · writing</div><h2>${TITLE}</h2><button class="song" type="button"></button><div class="po-body"></div></div></aside>
 <div class="po-bar" role="toolbar" aria-label="場景控制">
 <label class="rng">風<input class="b-wind" type="range" min="0" max="2" step="0.05" value="${core.U.uWind.value}" aria-label="風力"></label><button class="b-view">看整棟</button><button class="b-spin" aria-pressed="false">自動環繞</button><button class="b-seed">重新生成</button>
 </div>`;
   document.body.append(root);
   const q = (s) => root.querySelector(s);
+  titleBar(root, { id: 'pothos', title: TITLE, note: NUM + ' · writing\n拖曳旋轉，滾輪或雙指縮放。', host, onExit });   // 左上的小標題列
   const story = q('.po-story'), inner = q('.po-inner'), tab = q('.po-tab'), body = q('.po-body');
-  if (host === 'world') q('.po-back').onclick = () => onExit && onExit();
   // 曲名用 textContent 放進去（裡面有撇號）
   const mic = q('.po-mic'), songBtn = q('.song');
   mic.innerHTML = NOTE; mic.title = SONG.name; mic.setAttribute('aria-label', '播放 ' + SONG.name);
@@ -133,7 +125,6 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   tab.onclick = () => setOpen(!open);
   // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；面板往右滑收起
   q('.po-chev').onclick = () => setOpen(!open);
-  shareButton(q('.po-share'), { id: 'pothos', title: q('.po-plate h1').textContent });
   function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
   addEventListener('keydown', onKey, true);
   let swX = 0, swY = 0, swN = 0;

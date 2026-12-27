@@ -3,20 +3,11 @@
 //   每幀 ui.update(dt)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 import { VIEWS } from './core.js?v=__BUILD__';
 import * as player from '../../player.js?v=__BUILD__';
-import { shareButton } from '../../panel-kit.js?v=__BUILD__';
+import { titleBar } from '../../panel-kit.js?v=__BUILD__';
 
 const CSS = `
 .gp{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
 .gp *{box-sizing:border-box;min-width:0}
-.gp .gp-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(315px,calc(100vw - 28px));padding:10px 12px;background:var(--plate);backdrop-filter:blur(6px);border-radius:10px;z-index:4}
-.gp h1{font:600 clamp(17px,2.3vw,23px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
-.gp .gp-plate p{margin:0;color:var(--mute);font-size:12px}
-.gp .gp-plate .gp-status{color:var(--acc);font-size:13px;margin-top:3px}
-.gp .gp-plate .gp-status:empty{display:none}
-.gp .gp-back{display:inline-flex;align-items:center;min-height:30px;margin-top:4px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;text-decoration:none;cursor:pointer}
-.gp .gp-back:hover{color:var(--ink)}
-.gp .gp-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
-.gp .gp-share:hover{color:var(--ink)}
 .gp .gp-mic.hint{animation:gp-hint 1.3s ease-in-out 2}
 @keyframes gp-hint{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,0)}50%{box-shadow:0 0 16px 3px rgba(242,193,78,.5);color:#fff3c4}}
 @media(prefers-reduced-motion:reduce){.gp .gp-mic.hint{animation:none}}
@@ -73,16 +64,15 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   const reduce = core.reduce, s = core.scale;
   const root = document.createElement('div'); root.className = 'gp';
   root.innerHTML = `
-<div class="gp-plate"><h1></h1><p>${NUM} · writing<br>點魚缸：魚會散開。按「撒飼料」再點魚缸，魚會過去吃。</p><div class="gp-status" role="status"></div>${host === 'world' ? '<button class="gp-back" type="button">← 回到世界</button>' : '<a class="gp-back" href="../../#guppy">← 回到世界</a>'}<button class="gp-share" type="button">分享</button></div>
 <aside class="gp-story" aria-label="原文"><button class="gp-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="gp-tab" aria-expanded="false">文字</button><button class="gp-mic" aria-pressed="false" aria-label="播放配樂"></button><div class="gp-pcard" hidden></div><div class="gp-inner"><div class="gp-tag">${NUM} · writing</div><h2></h2><button class="song" type="button"></button><div class="gp-body"></div></div></aside>
 <div class="gp-bar" role="toolbar" aria-label="場景控制">
 <button class="b-feed" aria-pressed="false">撒飼料</button><button class="b-view">近看魚</button><button class="b-top">俯看</button><button class="b-spin" aria-pressed="false">自動環繞</button>
 </div>`;
   document.body.append(root);
   const q = (sel) => root.querySelector(sel);
-  q('.gp-plate h1').textContent = TITLE; q('.gp-inner h2').textContent = TITLE;
-  const story = q('.gp-story'), inner = q('.gp-inner'), tab = q('.gp-tab'), body = q('.gp-body'), statusEl = q('.gp-status');
-  if (host === 'world') q('.gp-back').onclick = () => onExit && onExit();
+  q('.gp-inner h2').textContent = TITLE;
+  const statusEl = titleBar(root, { id: 'guppy', title: TITLE, note: NUM + ' · writing\n點魚缸：魚會散開。按「撒飼料」再點魚缸，魚會過去吃。', host, onExit });   // 左上的小標題列；statusEl 是下面那行狀態
+  const story = q('.gp-story'), inner = q('.gp-inner'), tab = q('.gp-tab'), body = q('.gp-body');
   const mic = q('.gp-mic'), songBtn = q('.song');
   mic.innerHTML = NOTE; mic.title = SONG.name; mic.setAttribute('aria-label', '播放 ' + SONG.name);
   songBtn.innerHTML = NOTE; songBtn.append(`《${SONG.name}》`);
@@ -123,7 +113,6 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   }
   function setOpen(o) { open = o; const ch = q('.gp-chev'); ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開'; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open); q('.gp-chev').onclick = () => setOpen(!open);
-  shareButton(q('.gp-share'), { id: 'guppy', title: TITLE });
   let swX = 0, swY = 0, swN = 0;
   story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
   story.addEventListener('touchend', (e) => { const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY; if (open && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false); }, { passive: true });

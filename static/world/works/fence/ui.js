@@ -3,18 +3,12 @@
 //   每幀 ui.update(dt, info)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 import { AIM, fit } from './core.js?v=__BUILD__';
 import * as player from '../../player.js?v=__BUILD__';
-import { shareButton } from '../../panel-kit.js?v=__BUILD__';
+import { titleBar } from '../../panel-kit.js?v=__BUILD__';
 import { createSound } from './sound.js?v=__BUILD__';
 
 const CSS = `
 .fe{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
 .fe *{box-sizing:border-box;min-width:0}
-.fe .fe-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(315px,calc(100vw - 28px));padding:10px 12px;background:var(--plate);backdrop-filter:blur(6px);border-radius:10px;z-index:4}
-.fe h1{font:600 clamp(17px,2.3vw,23px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
-.fe .fe-plate p{margin:0;color:var(--mute);font-size:12px}
-.fe .fe-lv{display:block;margin-top:6px;color:var(--acc);font-size:13px;font-variant-numeric:tabular-nums}
-.fe .fe-back{display:inline-flex;align-items:center;min-height:30px;margin-top:4px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;text-decoration:none;cursor:pointer}
-.fe .fe-back:hover{color:var(--ink)}
 .fe .fe-bar{position:fixed;left:calc((100% - var(--pw,0px))/2);transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;width:max-content;max-width:calc(100vw - 20px);z-index:4}
 .fe button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
 .fe button[aria-pressed=true]{background:var(--acc);color:#241a05;border-color:transparent}
@@ -45,11 +39,9 @@ const CSS = `
 .fe .fe-pcard{flex:none;padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
 .fe .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer}
 .fe .song svg{width:14px;height:14px}
-@media(max-width:600px){.fe .fe-plate p{display:none}.fe .fe-bar{gap:6px;padding:6px}.fe button{padding:0 10px;font-size:14px}}
+@media(max-width:600px){.fe .fe-bar{gap:6px;padding:6px}.fe button{padding:0 10px;font-size:14px}}
 @media(prefers-reduced-motion:reduce){.fe .fe-story{transition:none}}
 /* 分享（標題卡裡、「回到世界」旁邊） */
-.fe .fe-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
-.fe .fe-share:hover{color:var(--ink)}
 /* 窄螢幕（<760px）：側邊文字面板打開時蓋住大半個畫面，底部控制列先藏起來，收起面板再出現 */
 @media(max-width:759px){
 .fe .fe-bar{transition:opacity .25s ease,transform .3s ease,visibility 0s}
@@ -79,15 +71,14 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   const root = document.createElement('div');
   root.className = 'fe';
   root.innerHTML = `
-<div class="fe-plate"><h1>路邊的交叉鐵柵欄</h1><p>${NUM} · writing<br>柵欄長好之後，按住一條鐵線慢慢滑過去。</p><span class="fe-lv" aria-live="polite"></span>${host === 'world' ? '<button class="fe-back" type="button">← 回到世界</button>' : '<a class="fe-back" href="../../#fence">← 回到世界</a>'}<button class="fe-share" type="button">分享</button></div>
 <aside class="fe-story" aria-label="原文"><button class="fe-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="fe-tab" aria-expanded="false">文字</button><button class="fe-mic" aria-pressed="false" title="${SONG.name}" aria-label="播放 ${SONG.name}">${NOTE}</button><div class="fe-pcard" hidden></div><div class="fe-inner"><div class="fe-tag">${NUM} · writing</div><h2>路邊的交叉鐵柵欄</h2><button class="song" type="button">${NOTE}《${SONG.name}》</button><div class="fe-body"></div></div></aside>
 <div class="fe-bar" role="toolbar" aria-label="柵欄控制">
 <button class="b-grow">重新生長</button><button class="b-fast" aria-pressed="false">快轉</button><button class="b-snd" aria-pressed="true">聲音</button><button class="b-top" aria-pressed="false">正面</button><button class="b-spin" aria-pressed="false">自動環繞</button>
 </div>`;
   document.body.append(root);
   const q = (s) => root.querySelector(s);
-  const lv = q('.fe-lv'), story = q('.fe-story'), inner = q('.fe-inner'), tab = q('.fe-tab'), body = q('.fe-body');
-  if (host === 'world') q('.fe-back').onclick = () => onExit && onExit();
+  const lv = titleBar(root, { id: 'fence', title: '路邊的交叉鐵柵欄', note: NUM + ' · writing\n柵欄長好之後，按住一條鐵線慢慢滑過去。', host, onExit });   // 左上的小標題列；lv 是下面那行狀態
+  const story = q('.fe-story'), inner = q('.fe-inner'), tab = q('.fe-tab'), body = q('.fe-body');
 
   const stEls = STANZAS.map((t) => { const p = document.createElement('p'); p.className = 'st'; p.textContent = t; return p; });
   body.append(...stEls);
@@ -135,7 +126,6 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   tab.onclick = () => setOpen(!open);
   // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；面板往右滑收起
   q('.fe-chev').onclick = () => setOpen(!open);
-  shareButton(q('.fe-share'), { id: 'fence', title: q('.fe-plate h1').textContent });
   function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
   addEventListener('keydown', onKey, true);
   let swX = 0, swY = 0, swN = 0;
