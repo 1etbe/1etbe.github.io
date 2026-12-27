@@ -1,14 +1,14 @@
-// 排隊的人潮 · 聲音（全部用 Web Audio 即時合成，沒有音檔；沒有音高的聲音，這篇原文沒有寫曲名）
+// 排隊的人潮 · 聲音（全部用 Web Audio 即時合成，沒有音檔；都是沒有音高的聲音，所以不會和配樂打架）
 //   咖啡機的機械嗡鳴（底噪）、蒸氣、腳步、理毛與撥頭髮的窸窣、在空氣中飛梭的人聲、杯子、轉盤的棘輪、發射
 //   const snd = createSound(); snd.start()（要在點擊之類的使用者動作裡呼叫一次）；snd.play(event, pan)
 export function createSound(on0 = true) {
   const VOL = 0.55, AC = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, master, noise, verb, humG, on = on0;
+  let ctx = null, master, noise, verb, humG, on = on0, low = 1;
   const rnd = (a, b) => a + Math.random() * (b - a);
   function start() {
     if (!AC || !on) return false;
     if (!ctx) {
-      ctx = new AC(); master = ctx.createGain(); master.gain.value = VOL;
+      ctx = new AC(); master = ctx.createGain(); master.gain.value = VOL * low;
       const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; master.connect(comp); comp.connect(ctx.destination);
       noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       verb = ctx.createConvolver(); const n = Math.floor(ctx.sampleRate * 0.9), b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const q = b.getChannelData(c); for (let i = 0; i < n; i++) q[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); } verb.buffer = b; const vg = ctx.createGain(); vg.gain.value = 0.22; verb.connect(vg); vg.connect(master);
@@ -49,7 +49,8 @@ export function createSound(on0 = true) {
   }
   return {
     start, play, get on() { return on; },
-    setOn(v) { on = v; if (v) start(); if (ctx) master.gain.setTargetAtTime(v ? VOL : 0, ctx.currentTime, 0.05); },
+    setOn(v) { on = v; if (v) start(); if (ctx) master.gain.setTargetAtTime(v ? VOL * low : 0, ctx.currentTime, 0.05); },
+    duck(v) { low = v ? 0.3 : 1; if (ctx && on) master.gain.setTargetAtTime(VOL * low, ctx.currentTime, 0.4); },   // 有歌在播：放小聲
     destroy() { if (ctx) { const c = ctx; ctx = null; master.gain.setTargetAtTime(0, c.currentTime, 0.08); setTimeout(() => c.close(), 400); } },
   };
 }
