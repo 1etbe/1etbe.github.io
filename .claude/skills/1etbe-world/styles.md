@@ -17,6 +17,7 @@
 | 作品 | 風格 |
 |---|---|
 | 臉（0015） | Dither、TECHNOLOGICAL GEOMETRY、Pixel lacing |
+| 排隊的人潮（0018） | SteamPunk（主調）、Tenebrism |
 
 ## 第一批（2026-12-25）
 
