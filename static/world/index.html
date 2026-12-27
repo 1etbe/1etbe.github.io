@@ -16,10 +16,11 @@ html,body{margin:0;height:100%;background:#050812;color:var(--ink);font:15px/1.5
 .isl.live small{color:var(--acc)}
 .isl.work{font-size:18px}
 /* 左上：小標題列（title.css，和作品共用）＋目錄清單（按控制列的「目錄」才出現），排成一欄 */
-/* 底部：左邊一顆箭頭（⌄ 收起整個控制列、⌃ 拉回來）＋控制列 */
-.dock{position:fixed;left:50%;transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 20px);pointer-events:none}
+/* 底部：左邊一顆箭頭（⌄ 收起整個控制列、⌃ 拉回來）＋控制列。
+   一律排成一行（網站主人 2026-12-27）：不要用 left:50%＋translateX 置中，那樣可用寬度只剩半個視窗，多一顆音符就會掉到第二行 */
+.dock{position:fixed;left:0;right:0;margin-inline:auto;width:max-content;bottom:max(12px,2.5vh);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 20px);pointer-events:none}
 .dock>*{pointer-events:auto}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;min-width:0;transition:opacity .25s ease,transform .3s ease,visibility 0s}
+.bar{display:flex;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;min-width:0;transition:opacity .25s ease,transform .3s ease,visibility 0s}
 #barBtn{flex:none;width:44px;padding:0;justify-content:center;background:var(--plate);backdrop-filter:blur(6px);color:var(--mute)}
 #barBtn:hover{color:var(--ink)}
 #barBtn svg{transition:transform .3s ease}
@@ -32,6 +33,7 @@ button[aria-pressed=true]{background:var(--acc);color:#241a05;border-color:trans
 button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .rng{cursor:default;white-space:nowrap}
 #clock{font-variant-numeric:tabular-nums;color:var(--acc);min-width:42px}
+.bar>button,#clock{flex:none}.bar .wp-btn{width:44px;padding:0;justify-content:center}
 input[type=range]{width:160px;accent-color:var(--acc)}
 #card{position:fixed;right:max(14px,3vw);top:max(14px,3vh);width:min(360px,calc(100vw - 28px));max-height:calc(100vh - 140px);overflow:auto;padding:16px;background:var(--plate);backdrop-filter:blur(8px);border-radius:14px}
 #card[hidden],#dir[hidden]{display:none}
@@ -48,9 +50,9 @@ input[type=range]{width:160px;accent-color:var(--acc)}
 #dir button.live span{color:var(--acc)}
 body.bg .lt,body.bg .dock,body.bg #card,body.bg #dir,body.bg #labels,body.bg #msg{display:none!important}
 #msg{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mute);pointer-events:none}
-@media(max-width:600px){.dock{gap:6px}.bar{gap:6px;padding:6px;flex-wrap:nowrap}#barBtn{width:38px;padding:0}button,.rng,.btn{padding:0 10px;font-size:14px}.rng>span.lb{display:none}input[type=range]{width:84px}#card{top:auto;bottom:calc(max(12px,2.5vh) + 70px);right:max(10px,3vw);max-height:48vh}}
+@media(max-width:600px){.dock{gap:6px}.bar{gap:6px;padding:6px}#barBtn{width:38px;padding:0}button,.rng,.btn{padding:0 10px;font-size:14px}.rng>span.lb{display:none}input[type=range]{width:84px}#card{top:auto;bottom:calc(max(12px,2.5vh) + 70px);right:max(10px,3vw);max-height:48vh}}
 /* 手機：控制列的按鈕不被壓扁（字不貼邊），讓時間拉桿吃掉剩下的寬度；有歌在播時多一顆音符也排得下 */
-@media(max-width:600px){.bar{gap:4px;padding:5px}.bar>button{flex:none;padding:0 8px}.bar .rng{flex:1 1 auto;padding:0 7px;gap:5px}.bar input[type=range]{flex:1 1 auto;width:auto;min-width:32px}#clock{flex:none;min-width:0}.bar .wp-btn{width:40px;padding:0;justify-content:center}#barBtn{width:36px}}
+@media(max-width:600px){.bar{gap:4px;padding:5px}.bar>button{padding:0 8px}.bar .rng{flex:1 1 auto;padding:0 7px;gap:5px}.bar input[type=range]{flex:1 1 auto;width:auto;min-width:32px}#clock{min-width:0}.bar .wp-btn{width:40px;padding:0;justify-content:center}#barBtn{width:36px}}
 </style>
 <link rel="stylesheet" href="./title.css?v=__BUILD__">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
