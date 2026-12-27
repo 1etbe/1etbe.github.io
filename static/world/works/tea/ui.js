@@ -3,18 +3,11 @@
 //   每幀 ui.update(dt)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 import { VIEWS, ORDER } from './core.js?v=__BUILD__';
 import * as player from '../../player.js?v=__BUILD__';
-import { shareButton } from '../../panel-kit.js?v=__BUILD__';
+import { titleBar } from '../../panel-kit.js?v=__BUILD__';
 
 const CSS = `
 .te{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
 .te *{box-sizing:border-box;min-width:0}
-.te .te-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(315px,calc(100vw - 28px));padding:10px 12px;background:var(--plate);backdrop-filter:blur(6px);border-radius:10px;z-index:4}
-.te h1{font:600 clamp(17px,2.3vw,23px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
-.te .te-plate p{margin:0;color:var(--mute);font-size:12px}
-.te .te-back{display:inline-flex;align-items:center;min-height:30px;margin-top:4px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;text-decoration:none;cursor:pointer}
-.te .te-back:hover{color:var(--ink)}
-.te .te-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
-.te .te-share:hover{color:var(--ink)}
 .te .te-mic.hint{animation:te-hint 1.3s ease-in-out 2}
 @keyframes te-hint{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,0)}50%{box-shadow:0 0 16px 3px rgba(242,193,78,.5);color:#fff3c4}}
 @media(prefers-reduced-motion:reduce){.te .te-mic.hint{animation:none}}
@@ -47,7 +40,7 @@ const CSS = `
 .te .te-pcard[hidden]{display:none}
 .te .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
 .te .song svg{width:14px;height:14px;flex:none}
-@media(max-width:600px){.te .te-plate p{display:none}.te .te-bar{gap:6px;padding:6px}.te button,.te .rng{padding:0 10px;font-size:14px}.te .te-step .lbl{min-width:4.5em}}
+@media(max-width:600px){.te .te-bar{gap:6px;padding:6px}.te button,.te .rng{padding:0 10px;font-size:14px}.te .te-step .lbl{min-width:4.5em}}
 /* 窄螢幕（<760px）：側邊文字面板打開時蓋住大半個畫面，底部控制列先藏起來，收起面板再出現 */
 @media(max-width:759px){
 .te .te-bar{transition:opacity .25s ease,transform .3s ease,visibility 0s}
@@ -77,16 +70,15 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   const reduce = core.reduce;
   const root = document.createElement('div'); root.className = 'te';
   root.innerHTML = `
-<div class="te-plate"><h1></h1><p>${NUM} · writing<br>拖曳旋轉，滾輪或雙指縮放；點茶杯靠近。</p>${host === 'world' ? '<button class="te-back" type="button">← 回到世界</button>' : '<a class="te-back" href="../../#tea">← 回到世界</a>'}<button class="te-share" type="button">分享</button></div>
 <aside class="te-story" aria-label="原文"><button class="te-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="te-tab" aria-expanded="false">文字</button><button class="te-mic" aria-pressed="false" aria-label="播放配樂"></button><div class="te-pcard" hidden></div><div class="te-inner"><div class="te-tag">${NUM} · writing</div><h2></h2><button class="song" type="button"></button><div class="te-body"></div></div></aside>
 <div class="te-bar" role="toolbar" aria-label="場景控制">
 <button class="b-room">全景</button><div class="te-step"><button class="b-prev" aria-label="上一段">‹</button><span class="rng lbl" aria-live="polite"></span><button class="b-next" aria-label="下一段">›</button></div><button class="b-cut" aria-pressed="true">透視杯身</button><button class="b-spin" aria-pressed="false">自動環繞</button><button class="b-boat" aria-pressed="false">小船</button>
 </div>`;
   document.body.append(root);
   const q = (s) => root.querySelector(s);
-  q('.te-plate h1').textContent = TITLE; q('.te-inner h2').textContent = TITLE;
+  q('.te-inner h2').textContent = TITLE;
+  titleBar(root, { id: 'tea', title: TITLE, note: NUM + ' · writing\n拖曳旋轉，滾輪或雙指縮放；點茶杯靠近。', host, onExit });   // 左上的小標題列
   const story = q('.te-story'), inner = q('.te-inner'), tab = q('.te-tab'), body = q('.te-body');
-  if (host === 'world') q('.te-back').onclick = () => onExit && onExit();
   const mic = q('.te-mic'), songBtn = q('.song');
   mic.innerHTML = NOTE; mic.title = SONG.name; mic.setAttribute('aria-label', '播放 ' + SONG.name);
   songBtn.innerHTML = NOTE; songBtn.append(`《${SONG.name}》`);
@@ -129,7 +121,6 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   }
   function setOpen(o) { open = o; const ch = q('.te-chev'); ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開'; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open); q('.te-chev').onclick = () => setOpen(!open);
-  shareButton(q('.te-share'), { id: 'tea', title: TITLE });
   let swX = 0, swY = 0, swN = 0;
   story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
   story.addEventListener('touchend', (e) => { const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY; if (open && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false); }, { passive: true });

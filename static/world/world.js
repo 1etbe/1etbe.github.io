@@ -6,6 +6,7 @@ import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer
 import { SERIES, MISC, WORKS, SECTIONS, HIDE } from './config.js?v=__BUILD__';
 import { sunDir, declination } from './sun.js?v=__BUILD__';
 import * as player from './player.js?v=__BUILD__';
+import { closeOutside } from './panel-kit.js?v=__BUILD__';
 
 const $ = (id) => document.getElementById(id);
 const msg = $('msg');
@@ -527,6 +528,7 @@ let mode = 'roam', current = null, saved = null;
 let timeOverride = null;
 // 配樂：作品裡開始播的歌，回到世界繼續播；控制列多一顆音符按鈕（有歌在播時才出現）
 player.mountButton(document.querySelector('.bar'));
+closeOutside(document.querySelector('.lt details'));   // 左上標題展開的說明：點別處收起
 const worldUI = ['.lt', '.dock', '#card', '#labels'].map((s) => document.querySelector(s));
 function enterWork(w) {
   if (!w.inst || mode === 'work') return;

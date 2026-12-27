@@ -3,17 +3,11 @@
 //   每幀 ui.update(dt, moved)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 import { LBL, SIDE, TOP, AIM } from './core.js?v=__BUILD__';
 import * as player from '../../player.js?v=__BUILD__';
-import { shareButton } from '../../panel-kit.js?v=__BUILD__';
+import { titleBar } from '../../panel-kit.js?v=__BUILD__';
 
 const CSS = `
 .ty{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(6,10,22,.64);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
 .ty *{box-sizing:border-box;min-width:0}
-.ty .ty-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(315px,calc(100vw - 28px));padding:10px 12px;background:var(--plate);backdrop-filter:blur(6px);border-radius:10px;z-index:4}
-.ty h1{font:600 clamp(17px,2.3vw,23px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
-.ty .ty-plate p{margin:0;color:var(--mute);font-size:12px}
-.ty .ty-lv{display:block;margin-top:6px;color:var(--acc);font-size:13px;font-variant-numeric:tabular-nums}
-.ty .ty-back{display:inline-flex;align-items:center;min-height:30px;margin-top:4px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;text-decoration:none;cursor:pointer}
-.ty .ty-back:hover{color:var(--ink)}
 .ty .ty-bar{position:fixed;left:calc((100% - var(--pw,0px))/2);transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;width:max-content;max-width:calc(100vw - 20px - var(--pw,0px));z-index:4}
 .ty button,.ty .ty-rng{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
 .ty button[aria-pressed=true]{background:var(--acc);color:#241a05;border-color:transparent}
@@ -50,11 +44,9 @@ const CSS = `
 .ty .ty-chev svg{transition:transform .35s ease}
 .ty .ty-chev[aria-expanded=true] svg{transform:rotate(180deg)}
 .ty .ty-pcard{flex:none;padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
-@media(max-width:600px){.ty .ty-plate p{display:none}.ty .ty-bar{gap:6px;padding:6px}.ty button,.ty .ty-rng{padding:0 10px;font-size:14px}.ty input[type=range]{width:90px}}
+@media(max-width:600px){.ty .ty-bar{gap:6px;padding:6px}.ty button,.ty .ty-rng{padding:0 10px;font-size:14px}.ty input[type=range]{width:90px}}
 @media(prefers-reduced-motion:reduce){.ty .ty-story,.ty .ty-inner{transition:none}.ty .ty-tab.ping .n{animation:none}}
 /* 分享（標題卡裡、「回到世界」旁邊） */
-.ty .ty-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
-.ty .ty-share:hover{color:var(--ink)}
 /* 窄螢幕（<760px）：側邊文字面板打開時蓋住大半個畫面，底部控制列先藏起來，收起面板再出現 */
 @media(max-width:759px){
 .ty .ty-bar{transition:opacity .25s ease,transform .3s ease,visibility 0s}
@@ -78,7 +70,6 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   const root = document.createElement('div');
   root.className = 'ty';
   root.innerHTML = `
-<div class="ty-plate"><h1>颱風誕生</h1><p>Let the wind cut those wings.<br>藝術化示意，不是氣象模擬。</p><span class="ty-lv"></span>${host === 'world' ? '<button class="ty-back" type="button">← 回到世界</button>' : '<a class="ty-back" href="../../#typhoon">← 回到世界</a>'}<button class="ty-share" type="button">分享</button></div>
 <aside class="ty-story" aria-label="五個階段的文字"><button class="ty-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="ty-tab" aria-expanded="false"><span>文字</span><span class="n">1/5</span></button><div class="ty-pcard" hidden></div><div class="ty-inner" aria-live="polite"><div class="ty-tag"></div><h2></h2><div class="ty-body"></div></div></aside>
 <div class="ty-bar" role="toolbar" aria-label="颱風控制">
 <label class="ty-rng">強度<input type="range" min="0" max="100" step="0.1" aria-label="颱風強度 0 到 100%"></label>
@@ -86,10 +77,10 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
 </div>`;
   document.body.append(root);
   const q = (s) => root.querySelector(s);
-  const lv = q('.ty-lv'), sl = q('.ty-rng input'), story = q('.ty-story'), inner = q('.ty-inner'), tab = q('.ty-tab'), tabN = q('.ty-tab .n');
+  const lv = titleBar(root, { id: 'typhoon', title: '颱風誕生', note: 'Let the wind cut those wings.\n藝術化示意，不是氣象模擬。', host, onExit });   // 左上的小標題列；lv 是下面那行狀態
+  const sl = q('.ty-rng input'), story = q('.ty-story'), inner = q('.ty-inner'), tab = q('.ty-tab'), tabN = q('.ty-tab .n');
   const stTag = q('.ty-tag'), stH = q('.ty-inner h2'), stB = q('.ty-body'), pcard = q('.ty-pcard');
   const bt = q('.b-birth'), ct = q('.b-cont'), tp = q('.b-top'), sp = q('.b-spin'), lt = q('.b-lite');
-  if (host === 'world') q('.ty-back').onclick = () => onExit && onExit();
 
   // 配樂：放在文字面板最上方，不擋颱風
   const mic = document.createElement('button'); mic.className = 'ty-mic'; mic.setAttribute('aria-pressed', 'false'); mic.title = KY.name; mic.setAttribute('aria-label', '播放 ' + KY.name); mic.innerHTML = NOTE; story.append(mic);
@@ -150,7 +141,6 @@ export function mountUI({ core, THREE, camera, controls, center, host = 'page', 
   tab.onclick = () => setOpen(!open);
   // 打開／收起：「文字」分頁上方的箭頭；Esc（面板開著時先收面板，再按一次才離開作品）；面板往右滑收起
   q('.ty-chev').onclick = () => setOpen(!open);
-  shareButton(q('.ty-share'), { id: 'typhoon', title: q('.ty-plate h1').textContent });
   function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
   addEventListener('keydown', onKey, true);
   let swX = 0, swY = 0, swN = 0;

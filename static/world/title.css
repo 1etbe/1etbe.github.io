@@ -1,0 +1,33 @@
+/* 左上角的小標題列：世界首頁和每件作品共用（網站主人 2026-12-27 定：比原本的標題卡小，約十分之一）。
+   一條 28px 高的膠囊：← 返回｜標題 ⌄。說明、編號、分享收在標題後面，點標題才展開。
+   作品的這一條由 panel-kit.js 的 titleBar() 產生；世界首頁直接寫在 index.html。 */
+.wt{position:fixed;left:max(14px,3vw);top:max(14px,3vh);z-index:4;display:flex;flex-direction:column;align-items:flex-start;gap:5px;width:min(250px,calc(100vw - 28px));color:#eef1f6;font:12px/1.5 "Noto Sans TC",system-ui,sans-serif;pointer-events:none}
+.wt>*{pointer-events:auto}
+.wt .wt-bar{position:relative;z-index:1;display:flex;align-items:center;height:28px;max-width:100%;border-radius:14px;background:rgba(8,10,16,.56);backdrop-filter:blur(6px)}
+/* 看起來小，可點的範圍用 ::after 撐到 44px */
+.wt .wt-back,.wt summary{position:relative;display:flex;align-items:center;height:28px;min-height:0;margin:0;border:0;border-radius:14px;background:none;color:inherit;font:inherit;cursor:pointer;text-decoration:none;list-style:none;-webkit-tap-highlight-color:transparent}
+.wt .wt-back{flex:none;padding:0 7px 0 9px;color:#b8c2d6}
+.wt .wt-back::after{content:"";position:absolute;inset:-9px 0 -9px -14px}
+.wt summary{gap:5px;padding:0 9px 0 8px}
+.wt summary::before{content:"";flex:none;width:1px;height:12px;margin-left:-8px;margin-right:3px;background:rgba(255,255,255,.2)}
+.wt summary::after{content:"";position:absolute;inset:-8px -8px -8px 0}
+.wt summary::-webkit-details-marker{display:none}
+.wt .wt-back:hover,.wt summary:hover{color:#fff}
+.wt svg{flex:none;display:block}
+.wt h1{margin:0;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12.5px/28px "Noto Sans TC",system-ui,sans-serif;letter-spacing:.02em}
+.wt summary svg{color:#8f9bb3;transition:transform .2s ease}
+.wt details[open] summary svg{transform:rotate(180deg)}
+/* 展開的說明 */
+.wt .wt-more{position:absolute;left:0;top:34px;width:min(230px,calc(100vw - 28px));padding:9px 12px 4px;border-radius:10px;background:rgba(8,10,16,.88);backdrop-filter:blur(8px)}
+.wt .wt-more p{margin:0 0 4px;color:#b8c2d6;white-space:pre-line}
+.wt .wt-more p.full{color:#eef1f6}
+.wt .wt-more p.keys{font-size:11px;color:#f2c14e}
+.wt .wt-share{position:relative;display:inline-flex;align-items:center;height:28px;min-height:0;margin:0;padding:0;border:0;background:none;color:#eef1f6;font:inherit;text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:3px;cursor:pointer}
+.wt .wt-share::after{content:"";position:absolute;inset:-6px -14px -10px -12px}
+/* 狀態：一行小字，沒有就不佔位置；不擋住底下的作品 */
+.wt .wt-status{padding:1px 9px;border-radius:10px;background:rgba(8,10,16,.56);backdrop-filter:blur(6px);color:#f2c14e;font-size:12px;font-variant-numeric:tabular-nums;pointer-events:none}
+.wt .wt-status:empty{display:none}
+.wt:has(details[open]) .wt-status{visibility:hidden}
+.wt :focus-visible{outline:2px solid #f2c14e;outline-offset:1px}
+@media(hover:none){.wt .wt-more p.keys{display:none}}
+@media(prefers-reduced-motion:reduce){.wt summary svg{transition:none}}

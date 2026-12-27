@@ -5,20 +5,11 @@
 import { VIEWS } from './core.js?v=__BUILD__';
 import { createSound } from './sound.js?v=__BUILD__';
 import * as player from '../../player.js?v=__BUILD__';
-import { shareButton } from '../../panel-kit.js?v=__BUILD__';
+import { titleBar } from '../../panel-kit.js?v=__BUILD__';
 
 const CSS = `
 .qu{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
 .qu *{box-sizing:border-box;min-width:0}
-.qu .qu-plate{position:fixed;left:max(14px,3vw);top:max(14px,3vh);max-width:min(315px,calc(100vw - 28px));padding:10px 12px;background:var(--plate);backdrop-filter:blur(6px);border-radius:10px;z-index:4}
-.qu h1{font:600 clamp(17px,2.3vw,23px)/1.15 "Noto Serif TC",serif;margin:0 0 4px}
-.qu .qu-plate p{margin:0;color:var(--mute);font-size:12px}
-.qu .qu-plate .qu-status{color:var(--acc);font-size:13px;margin-top:3px}
-.qu .qu-plate .qu-status:empty{display:none}
-.qu .qu-back{display:inline-flex;align-items:center;min-height:30px;margin-top:4px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;text-decoration:none;cursor:pointer}
-.qu .qu-back:hover{color:var(--ink)}
-.qu .qu-share{display:inline-flex;align-items:center;min-height:30px;margin:4px 0 0 14px;padding:0;border:0;background:none;color:var(--mute);font:inherit;font-size:12px;cursor:pointer}
-.qu .qu-share:hover{color:var(--ink)}
 .qu .qu-mic.hint{animation:qu-hint 1.3s ease-in-out 2}
 @keyframes qu-hint{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,0)}50%{box-shadow:0 0 16px 3px rgba(242,193,78,.5);color:#fff3c4}}
 @media(prefers-reduced-motion:reduce){.qu .qu-mic.hint{animation:none}}
@@ -46,7 +37,7 @@ const CSS = `
 .qu .qu-chev[aria-expanded=true] svg{transform:rotate(180deg)}
 .qu .qu-pcard{flex:none;margin:16px 16px 0;padding:0;background:none;border:0}
 .qu .qu-pcard[hidden]{display:none}
-@media(max-width:600px){.qu .qu-plate p{display:none}.qu .qu-bar{gap:6px;padding:6px}.qu button{padding:0 10px;font-size:14px}}
+@media(max-width:600px){.qu .qu-bar{gap:6px;padding:6px}.qu button{padding:0 10px;font-size:14px}}
 @media(max-width:420px){.qu button{padding:0 8px}}
 /* 窄螢幕（<760px）：側邊文字面板打開時蓋住大半個畫面，底部控制列先藏起來，收起面板再出現 */
 @media(max-width:759px){
@@ -75,16 +66,15 @@ export function mountUI({ core, THREE, camera, controls, onExit, setTime }) {
   const reduce = core.reduce, s = core.scale;
   const root = document.createElement('div'); root.className = 'qu';
   root.innerHTML = `
-<div class="qu-plate"><h1></h1><p>${NUM} · writing<br>點一個人：他會跟你揮手，或整理一下自己。「下一杯」催咖啡機快一點。</p><div class="qu-status" role="status"></div><button class="qu-back" type="button">← 回到世界</button><button class="qu-share" type="button">分享</button></div>
 <aside class="qu-story" aria-label="原文"><button class="qu-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="qu-tab" aria-expanded="false">文字</button><button class="qu-mic" aria-pressed="false" aria-label="播放配樂"></button><div class="qu-pcard" hidden></div><div class="qu-inner"><div class="qu-tag">${NUM} · writing</div><h2></h2><button class="song" type="button"></button><div class="qu-body"></div></div></aside>
 <div class="qu-bar" role="toolbar" aria-label="場景控制">
 <button class="b-next">下一杯</button><button class="b-view">看隊首</button><button class="b-time" aria-pressed="false">入夜</button><button class="b-snd" aria-pressed="true">聲音</button><button class="b-spin" aria-pressed="false">自動環繞</button>
 </div>`;
   document.body.append(root);
   const q = (sel) => root.querySelector(sel);
-  q('.qu-plate h1').textContent = TITLE; q('.qu-inner h2').textContent = TITLE;
-  const story = q('.qu-story'), inner = q('.qu-inner'), tab = q('.qu-tab'), body = q('.qu-body'), statusEl = q('.qu-status');
-  q('.qu-back').onclick = () => onExit && onExit();
+  q('.qu-inner h2').textContent = TITLE;
+  const statusEl = titleBar(root, { id: 'queue', title: TITLE, note: NUM + ' · writing\n點一個人：他會跟你揮手，或整理一下自己。「下一杯」催咖啡機快一點。', onExit });   // 左上的小標題列；statusEl 是下面那行狀態
+  const story = q('.qu-story'), inner = q('.qu-inner'), tab = q('.qu-tab'), body = q('.qu-body');
 
   // 原文整篇照常顯示，讀者自己捲著讀
   body.append(...STANZAS.map((t) => { const p = document.createElement('p'); p.className = 'st'; p.textContent = t; return p; }));
@@ -128,7 +118,6 @@ export function mountUI({ core, THREE, camera, controls, onExit, setTime }) {
   }
   function setOpen(o) { open = o; const ch = q('.qu-chev'); ch.setAttribute('aria-expanded', o); ch.setAttribute('aria-label', o ? '收起文字' : '打開文字'); ch.title = o ? '收起' : '打開'; story.classList.toggle('open', o); tab.setAttribute('aria-expanded', o); inner.inert = !o; layoutOffset(); }
   tab.onclick = () => setOpen(!open); q('.qu-chev').onclick = () => setOpen(!open);
-  shareButton(q('.qu-share'), { id: 'queue', title: TITLE });
   let swX = 0, swY = 0, swN = 0;
   story.addEventListener('touchstart', (e) => { const t = e.touches[0]; swX = t.clientX; swY = t.clientY; swN = e.touches.length; }, { passive: true });
   story.addEventListener('touchend', (e) => { const t = e.changedTouches[0], dx = t.clientX - swX, dy = t.clientY - swY; if (open && swN === 1 && dx > 60 && dx > Math.abs(dy) * 1.5) setOpen(false); }, { passive: true });
