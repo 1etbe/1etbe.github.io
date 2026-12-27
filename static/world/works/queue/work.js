@@ -30,7 +30,7 @@ export function mount(THREE, world) {
       q.setDetail(ctx.inView || l === 0 ? l : 1);
       if (ctx.inView && l > 0) q.update(dt, ctx.camera, l === 2 || ctx.dist < 60);
     },
-    enter(env) { q.load(); ui = mountUI({ core: q, THREE, camera: env.camera, controls: env.controls, onExit: env.onExit, setTime: env.setTime }); },
+    enter(env) { ui = mountUI({ core: q, THREE, camera: env.camera, controls: env.controls, onExit: env.onExit, setTime: env.setTime }); },
     exit() { if (ui) { ui.destroy(); ui = null; } },
     resize() { if (ui) ui.resize(); },
     dispose() { this.exit(); q.dispose(); },

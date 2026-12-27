@@ -65,7 +65,7 @@ export function mountUI({ core, THREE, camera, controls, onExit, setTime }) {
   const reduce = core.reduce, s = core.scale;
   const root = document.createElement('div'); root.className = 'qu';
   root.innerHTML = `
-<div class="qu-plate"><h1></h1><p>${NUM} · writing<br>點一個人：他會整理自己、看你一眼。「下一杯」催咖啡機快一點。</p><div class="qu-status" role="status"></div><button class="qu-back" type="button">← 回到世界</button><button class="qu-share" type="button">分享</button></div>
+<div class="qu-plate"><h1></h1><p>${NUM} · writing<br>點一個人：他會跟你揮手，或整理一下自己。「下一杯」催咖啡機快一點。</p><div class="qu-status" role="status"></div><button class="qu-back" type="button">← 回到世界</button><button class="qu-share" type="button">分享</button></div>
 <aside class="qu-story" aria-label="原文"><button class="qu-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="qu-tab" aria-expanded="false">文字</button><div class="qu-pcard" hidden></div><div class="qu-inner"><div class="qu-tag">${NUM} · writing</div><h2></h2><div class="qu-body"></div></div></aside>
 <div class="qu-bar" role="toolbar" aria-label="場景控制">
 <button class="b-next">下一杯</button><button class="b-view">看隊首</button><button class="b-time" aria-pressed="false">入夜</button><button class="b-snd" aria-pressed="true">聲音</button><button class="b-spin" aria-pressed="false">自動環繞</button>
@@ -129,7 +129,7 @@ export function mountUI({ core, THREE, camera, controls, onExit, setTime }) {
   function onKey(e) { if (e.key === 'Escape' && open) { setOpen(false); e.preventDefault(); e.stopImmediatePropagation(); } }
   addEventListener('keydown', onKey, true);
 
-  // 點人：整理自己、看鏡頭一眼（滑過人時游標變手指）
+  // 點人：揮手、整理自己（滑過人時游標變手指）
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), cv = controls.domElement;
   let down = null, hovT = 0;
   function manAt(e) {
