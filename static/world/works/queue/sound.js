@@ -1,4 +1,4 @@
-// 排隊的人潮 · 聲音（全部用 Web Audio 即時合成，沒有音檔；都是沒有音高的聲音，所以不會和配樂〈平安夜〉打架）
+// 排隊的人潮 · 聲音（全部用 Web Audio 即時合成，沒有音檔；都是沒有音高的聲音，所以不會和配樂打架）
 //   咖啡機的機械嗡鳴（底噪）、蒸氣、腳步、理毛與撥頭髮的窸窣、在空氣中飛梭的人聲、杯子、轉盤的棘輪、發射
 //   const snd = createSound(); snd.start()（要在點擊之類的使用者動作裡呼叫一次）；snd.play(event, pan)
 export function createSound(on0 = true) {

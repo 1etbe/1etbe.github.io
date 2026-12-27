@@ -65,8 +65,8 @@ const STANZAS = [
   '亮出了人臉上的膚\n輪廓由光影合手構畫了出來\n由左到右的黃光\n將空間與外側的白亮車站走廊隔離開來',
 ];
 const NUM = '0018', TITLE = '排隊的人潮';
-// 配樂：網站主人 2026-12-27 指定的〈平安夜〉，一個人彈的鋼琴版
-const SONG = { id: 'iGKXxaqdDMw', url: 'https://music.youtube.com/watch?v=iGKXxaqdDMw', name: 'Arelius - Silent Night' };
+// 配樂：網站主人 2026-12-27 指定的
+const SONG = { id: 'pOjJZOrYQ-4', url: 'https://music.youtube.com/watch?v=pOjJZOrYQ-4', name: 'Cordelia - Little Life' };
 let origUrl = null, origLoaded = null;
 const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.4L9 8.9z"/></svg>';
 
