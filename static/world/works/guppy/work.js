@@ -10,8 +10,8 @@ export function mount(THREE, world) {
   const g = createGuppy(THREE, { scale: s, stand: true });
   if (isl) g.group.position.y = isl.top + 0.004;
   let ui = null;
-  // LOD：看得到、而且不太遠才動魚和小點
-  const NEAR = 60;
+  // LOD（ctx.dist 是到作品上方 8 單位那一點的距離）：更遠時魚缸只剩十幾個像素寬，換成合成的樣子（三個網格、不動）
+  const NEAR = 45;
   const rel = (a) => { g.group.updateMatrixWorld(true); return g.toWorld(a).sub(g.group.position).toArray(); };
   return {
     object: g.group,
@@ -28,7 +28,8 @@ export function mount(THREE, world) {
     },
     update(dt, ctx) {
       g.setLight(0.3 + 0.7 * ctx.day);   // 粒子水草、小點、飼料跟著天色
-      if (ui) { g.update(dt, ctx.camera, ctx.pointScale); ui.update(dt); return; }
+      if (ui) { g.setDetail(1); g.update(dt, ctx.camera, ctx.pointScale); ui.update(dt); return; }
+      g.setDetail(ctx.dist < NEAR ? 1 : 0);
       if (ctx.inView && ctx.dist < NEAR) g.update(dt, ctx.camera, ctx.pointScale);
     },
     enter(env) {

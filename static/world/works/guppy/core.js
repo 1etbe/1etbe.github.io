@@ -1,8 +1,9 @@
 // 莫斯科藍孔雀魚 · 本體（不碰 DOM 介面）：魚缸、底沙、粒子水草（有莖水草、細長的草）、三公三母的孔雀魚、水中的小點、飼料
 //   const g = createGuppy(THREE, { scale, stand })（只在世界裡用，這件沒有獨立頁）
-//   g.group：放進場景；每幀 g.update(dt, camera, pointScale)；世界裡 g.setLight(0–1) 跟著天色
+//   g.group：放進場景；每幀 g.update(dt, camera, pointScale)；世界裡 g.setLight(0–1) 跟著天色；g.setDetail(0|1) 遠近分級（0＝合成的樣子，三個網格、不動）
 //   作品座標是公尺：魚缸內寬 60 × 深 30 × 高 36 公分，水位 33；stand＝魚缸放在一個木櫃上（世界裡用）
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // 網站主人在測試頁調好的數值（2026-12）
 export const DEF = { count: 6, size: 0.55, speed: 1.1, sway: 1, fan: 60, irid: 0.8, body: '#0b1228', tail: '#2c43d6', fbody: '#59606b', ftail: '#24306e', specks: 300, food: 0.7, plants: 0.9, tint: 0.01, pfloat: 1, psize: 1 };
@@ -380,18 +381,52 @@ void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d);if(r>.25)discard;gl_FragCol
     for (const m of envMats) { m.envMap = envTex; m.needsUpdate = true; }
   };
 
+  // ── 遠看的樣子：整件在畫面裡只有十幾個像素寬時，84 次繪製換成 4 次（三個網格），什麼都不動 ──
+  //   受光的（木櫃、黑框、底沙）、不受光的（水草，跟著 setLight 亮暗）、透明的（玻璃、水面、燈條；透明度寫在頂點顏色的第四個數）
+  let far = null, farDots = null;
+  function buildFar() {
+    const Y = opts.stand ? STAND_H : 0, lit = [], dots = [], clear = [], m4 = new THREE.Matrix4(), c = new THREE.Color();
+    const put = (list, g, color, gain = 1, alpha = 1) => { const n = g.attributes.position.count, a = new Float32Array(n * 4); c.set(color).multiplyScalar(gain); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b, alpha], i * 4); g.deleteAttribute('uv'); g.setAttribute('color', new THREE.BufferAttribute(a, 4)); list.push(g); };
+    const cube = (list, w, h, d, x, y, z, color, gain) => put(list, new THREE.BoxGeometry(w, h, d).translate(x, y, z), color, gain);
+    // 木櫃、黑框、玻璃、燈條：直接用近看的形狀
+    group.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+    const take = (o, list, ...v) => put(list, o.geometry.clone().applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld)), ...v);
+    for (const o of group.children) if (o.isMesh) take(o, lit, o.material.color, 1 - o.material.metalness * 0.8);
+    for (const o of tank.children) if (o.material === blackMat) take(o, lit, blackMat.color); else if (o.material === glassMat) take(o, clear, 0xdfeeea, 1, 0.09);
+    put(clear, new THREE.PlaneGeometry(TW, TD).rotateX(-Math.PI / 2).translate(0, Y + WY, 0), 0xc6dde2, 1, 0.27); take(led, clear, led.material.color);
+    cube(lit, TW - 0.004, 0.05, TD - 0.004, 0, Y + 0.025, 0, 0x948468, 1.8);   // 底沙：一塊，上緣是沙面的平均高度
+    // 水草：把粒子分進粗的格子，點夠多的格子放一塊平均色的方塊
+    const g0 = plants.children[0].geometry, P0 = g0.attributes.position, C0 = g0.attributes.aCol, NX = 14, NY = 8, NZ = 4, bin = new Map(), at = (v, n) => Math.min(n - 1, Math.max(0, Math.floor(v * n)));
+    for (let i = 0; i < P0.count; i++) { const k = at(P0.getX(i) / TW + 0.5, NX) + NX * (at(P0.getY(i) / WY, NY) + NY * at(P0.getZ(i) / TD + 0.5, NZ)), q = 0.55 + 0.75 * Math.min(1, Math.max(0, (P0.getY(i) - 0.03) / 0.25)); let b = bin.get(k); if (!b) bin.set(k, (b = [0, 0, 0, 0])); b[0]++; b[1] += C0.getX(i) * q; b[2] += C0.getY(i) * q; b[3] += C0.getZ(i) * q; }
+    const cw = TW / NX, ch = WY / NY, cd = TD / NZ, full = P0.count / bin.size;
+    for (const [k, b] of bin) { const f = Math.min(1, Math.cbrt(b[0] / full)); if (f > 0.35) cube(dots, cw * f, ch * Math.min(1, f + 0.15), cd * f, (k % NX + 0.5) * cw - TW / 2, Y + (Math.floor(k / NX) % NY + 0.5) * ch, (Math.floor(k / NX / NY) + 0.5) * cd - TD / 2, new THREE.Color(b[1] / b[0], b[2] / b[0], b[3] / b[0])); }
+    const mesh = (list, m) => { const g = mergeGeometries(list); list.forEach((x) => x.dispose()); return new THREE.Mesh(g, m); };
+    farDots = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color().setScalar(PU.uGain.value) });
+    far = new THREE.Group(); far.add(mesh(lit, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })), mesh(dots, farDots), mesh(clear, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }))); far.children[2].renderOrder = 3; group.add(far);
+  }
+  const near = group.children.slice(); let detail = 1;
+  function setDetail(d) {
+    if (d === detail) return; detail = d;
+    if (d === 0 && !far) buildFar();
+    if (far) far.visible = d === 0;
+    for (const o of near) o.visible = d > 0;
+  }
+
   // ── 每幀 ──
-  let T = 0;
+  let T = 0; const cp = new V3();
   function update(dt, camera, pointScale) {
     T += dt; U.uT.value = reduce ? 0 : T;
     PU.uPx.value = pointScale * scale;
     const ps = scale / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));   // PointsMaterial 的 size 換成世界大小
     specks.material.size = 0.0011 * ps; foodPts.material.size = 0.0024 * ps;
+    // 小點不到一個像素時，顯示卡還是會畫滿一個像素，遠一點整缸就變成白的；所以越遠畫越少顆（貼近看、進入後照樣全部）
+    const px = 0.0011 * scale * pointScale / Math.max(0.01, camera.position.distanceTo(tank.getWorldPosition(cp)));
+    specks.geometry.setDrawRange(0, Math.ceil(P.specks * Math.min(1, (px / 0.5) ** 2)));
     updateFish(dt); updateSpecks(dt, T); updateFood(dt, T);
   }
   // 天色（世界裡）：粒子水草、小點、飼料不受燈照，跟著亮暗
   const speckCol = new THREE.Color(0xe8efe8), foodCol = new THREE.Color(0xc8742e);
-  function setLight(k) { PU.uGain.value = 1.1 * k; specks.material.color.copy(speckCol).multiplyScalar(k); foodPts.material.color.copy(foodCol).multiplyScalar(k); }
+  function setLight(k) { PU.uGain.value = 1.1 * k; if (farDots) farDots.color.setScalar(1.1 * k); specks.material.color.copy(speckCol).multiplyScalar(k); foodPts.material.color.copy(foodCol).multiplyScalar(k); }
   // 點魚缸：魚從那條視線往外逃（ray 是魚缸座標）
   function scatter(ray) {
     const c = new V3();
@@ -403,7 +438,7 @@ void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d);if(r>.25)discard;gl_FragCol
     if (envTex) envTex.dispose();
   }
   return {
-    group, tank, U, P, fish, scale, reduce, tankBox, HANDMAX, update, setLight, sprinkle, scatter, handsInWater, dispose,
+    group, tank, U, P, fish, scale, reduce, tankBox, HANDMAX, update, setDetail, setLight, sprinkle, scatter, handsInWater, dispose,
     toWorld: (a) => tank.localToWorld(new V3(...a)),
     info: () => ({ fish: fish.length, female: fish.filter((F) => F.fem).length, food: food.length, hands: handsInWater() }),
   };
