@@ -1,4 +1,4 @@
-// 憤怒的氣味 · 聲音（全部用 Web Audio 即時合成，沒有音檔；這篇沒有配樂，聲音也都沒有音高）
+// 憤怒的氣味 · 聲音（全部用 Web Audio 即時合成，沒有音檔；都是沒有音高的聲音，所以不會和配樂打架）
 //   地縫的嘶嘶聲（底噪）、吸氣、鐵鏈、撞進鼻腔、冷脹的吱嘎、長刺、遠遠的鼓、裝填、往上爬、沒擊發的喀、悶悶的一口煙、導流、神經的劈啪
 //   const snd = createSound(); snd.start()（要在點擊之類的使用者動作裡呼叫一次）；snd.play(event, pan)
 export function createSound(on0 = true) {
@@ -51,7 +51,7 @@ export function createSound(on0 = true) {
   return {
     start, play, get on() { return on; },
     setOn(v) { on = v; if (v) start(); if (ctx) master.gain.setTargetAtTime(v ? VOL * low : 0, ctx.currentTime, 0.05); },
-    duck(v) { low = v ? 0.3 : 1; if (ctx && on) master.gain.setTargetAtTime(VOL * low, ctx.currentTime, 0.4); },   // 有歌在播（別件作品的）：放小聲
+    duck(v) { low = v ? 0.3 : 1; if (ctx && on) master.gain.setTargetAtTime(VOL * low, ctx.currentTime, 0.4); },   // 有歌在播：放小聲
     destroy() { if (ctx) { const c = ctx; ctx = null; master.gain.setTargetAtTime(0, c.currentTime, 0.08); setTimeout(() => c.close(), 400); } },
   };
 }
