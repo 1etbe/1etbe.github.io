@@ -2,7 +2,6 @@
 //   const ui = mountUI({ core, THREE, camera, controls, onExit, setTime });
 //   每幀 ui.update(dt)；視窗大小改變時 ui.resize()；離開時 ui.destroy()
 //   這件沒有獨立頁（config 寫 page: false），只在世界裡進入。
-//   這篇原文沒有寫曲名，所以沒有配樂（沒有曲名按鈕、沒有音符分頁）；正在播別件作品的歌時，播放器照樣停靠在面板最上方。
 import { VIEWS } from './core.js?v=__BUILD__';
 import { createSound } from './sound.js?v=__BUILD__';
 import * as player from '../../player.js?v=__BUILD__';
@@ -11,6 +10,14 @@ import { titleBar } from '../../panel-kit.js?v=__BUILD__';
 const CSS = `
 .sm{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
 .sm *{box-sizing:border-box;min-width:0}
+.sm .sm-mic.hint{animation:sm-hint 1.3s ease-in-out 2}
+@keyframes sm-hint{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,0)}50%{box-shadow:0 0 16px 3px rgba(242,193,78,.5);color:#fff3c4}}
+@media(prefers-reduced-motion:reduce){.sm .sm-mic.hint{animation:none}}
+.sm .sm-mic{position:absolute;left:-44px;top:calc(50% + 68px);width:44px;height:48px;min-height:48px;display:grid;place-items:center;border-radius:12px 0 0 12px;border:1px solid rgba(255,255,255,.14);border-right:0;background:var(--plate);backdrop-filter:blur(8px);color:var(--acc);padding:0}
+.sm .sm-mic[aria-pressed=true]{background:var(--acc);color:#241a05}
+.sm .sm-mic svg{width:20px;height:20px}
+.sm .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
+.sm .song svg{width:14px;height:14px;flex:none}
 .sm .sm-bar{position:fixed;left:calc((100% - var(--pw,0px))/2);transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;width:max-content;max-width:calc(100vw - 20px - var(--pw,0px));z-index:4}
 .sm button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
 .sm button[aria-pressed=true]{background:var(--acc);color:#241a05;border-color:transparent}
@@ -50,14 +57,17 @@ const STANZAS = [
   '又或許 它成了個人病症\n已成慣性的神經傳導',
 ];
 const NUM = '0020', TITLE = '憤怒的氣味';
+// 配樂：網站主人 2026-12-28 指定的
+const SONG = { id: '0F5CSjcRZxU', url: 'https://music.youtube.com/watch?v=0F5CSjcRZxU', name: 'Kanye West - No More Parties In LA' };
 let origUrl = null, origLoaded = null;
+const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.4L9 8.9z"/></svg>';
 
 export function mountUI({ core, THREE, camera, controls, onExit, setTime }) {
   if (!document.getElementById('sm-css')) { const s = document.createElement('style'); s.id = 'sm-css'; s.textContent = CSS; document.head.append(s); }
   const reduce = core.reduce, s = core.scale;
   const root = document.createElement('div'); root.className = 'sm';
   root.innerHTML = `
-<aside class="sm-story" aria-label="原文"><button class="sm-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="sm-tab" aria-expanded="false">文字</button><div class="sm-pcard" hidden></div><div class="sm-inner"><div class="sm-tag">${NUM} · writing</div><h2></h2><div class="sm-body"></div></div></aside>
+<aside class="sm-story" aria-label="原文"><button class="sm-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="sm-tab" aria-expanded="false">文字</button><button class="sm-mic" aria-pressed="false" aria-label="播放配樂"></button><div class="sm-pcard" hidden></div><div class="sm-inner"><div class="sm-tag">${NUM} · writing</div><h2></h2><button class="song" type="button"></button><div class="sm-body"></div></div></aside>
 <div class="sm-bar" role="toolbar" aria-label="場景控制">
 <button class="b-sniff">聞一下</button><button class="b-fire">試著擊發</button><button class="b-view">看流星錘</button><button class="b-time" aria-pressed="false">入夜</button><button class="b-snd" aria-pressed="true">聲音</button><button class="b-spin" aria-pressed="false">自動環繞</button>
 </div>`;
@@ -72,13 +82,26 @@ export function mountUI({ core, THREE, camera, controls, onExit, setTime }) {
   const orig = document.createElement('a'); orig.className = 'orig'; orig.textContent = `閱讀原文 ${NUM} →`; orig.hidden = true; body.append(orig);
   if (!origLoaded) origLoaded = fetch('/writing/index.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) for (const p of j.pages) if (String(p.number).slice(0, 4) === NUM) origUrl = p.url; }).catch(() => {});
   origLoaded.then(() => { if (origUrl) { orig.href = origUrl; orig.hidden = false; } });
+  const mic = q('.sm-mic'), songBtn = q('.song');
+  mic.innerHTML = NOTE; mic.title = SONG.name; mic.setAttribute('aria-label', '播放 ' + SONG.name);
+  songBtn.innerHTML = NOTE; songBtn.append(`《${SONG.name}》`);
 
   // 聲音：從點擊進來時就能出聲；不行的話，第一次按下畫面時再開。有歌在播時風聲與鐵聲放小聲，不蓋過歌
   const snd = createSound(), sb = q('.b-snd'); snd.start();
   sb.setAttribute('aria-pressed', snd.on); sb.onclick = () => { snd.setOn(!snd.on); sb.setAttribute('aria-pressed', snd.on); };
 
-  // 這件沒有自己的歌；別件作品的歌還在播的話，播放器停靠在面板最上方，這裡的聲音放小聲
-  const undock = player.dock(q('.sm-pcard')), syncDuck = () => snd.duck(!!player.current()), offSong = player.onChange(syncDuck); syncDuck();
+  // 配樂
+  const undock = player.dock(q('.sm-pcard')), mine = () => player.current()?.id === SONG.id;
+  const syncMic = () => { mic.setAttribute('aria-pressed', String(mine())); snd.duck(!!player.current()); };
+  const offSong = player.onChange(syncMic); syncMic();
+  // 正在播別件作品的歌：不換歌，只讓音符分頁輕輕亮兩下，提示這件有自己的歌
+  let hintT = 0;
+  function hintMic() { clearTimeout(hintT); hintT = setTimeout(() => { if (!mic.isConnected) return; mic.classList.remove('hint'); void mic.offsetWidth; mic.classList.add('hint'); }, 1200); }
+  mic.addEventListener('animationend', () => mic.classList.remove('hint'));
+  if (player.current() && !mine()) hintMic();
+  function play() { player.play(SONG); if (!open) setOpen(true); }
+  mic.onclick = () => (mine() ? player.stop() : play());
+  songBtn.onclick = () => (mine() ? null : play());
 
   // 文字面板（打開時把畫面中心挪開）
   let open = false, offT = 0, offC = 0;
@@ -164,7 +187,7 @@ export function mountUI({ core, THREE, camera, controls, onExit, setTime }) {
     },
     resize() { layoutOffset(); offC = offT; applyView(); },
     destroy() {
-      undock(); offSong(); snd.destroy(); removeEventListener('keydown', onKey, true);
+      undock(); offSong(); clearTimeout(hintT); snd.destroy(); removeEventListener('keydown', onKey, true);
       cv.removeEventListener('pointerdown', onDown); cv.removeEventListener('pointerup', onUp); cv.removeEventListener('pointermove', onMove);
       root.remove(); controls.autoRotate = false; controls.autoRotateSpeed = spd0; cv.style.cursor = '';
       camera.near = near0; camera.far = far0; camera.clearViewOffset(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
