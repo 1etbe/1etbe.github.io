@@ -57,8 +57,8 @@ const STANZAS = [
   '又或許 它成了個人病症\n已成慣性的神經傳導',
 ];
 const NUM = '0020', TITLE = '憤怒的氣味';
-// 配樂：網站主人 2026-12-28 指定的
-const SONG = { id: '0F5CSjcRZxU', url: 'https://music.youtube.com/watch?v=0F5CSjcRZxU', name: 'Kanye West - No More Parties In LA' };
+// 配樂：網站主人 2026-12-28 指定的（這個是沒有消音的版本）
+const SONG = { id: 'NnMuFqsmYSE', url: 'https://music.youtube.com/watch?v=NnMuFqsmYSE', name: 'Kanye West - No More Parties In LA' };
 let origUrl = null, origLoaded = null;
 const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.4L9 8.9z"/></svg>';
 
