@@ -30,7 +30,7 @@ export const OUTFITS = {
   big:    { paint: 4, sx: 0.125, make: (b) => { b.torso([[0.655, 0.165], [0.76, 0.18], [0.92, 0.19], [1.08, 0.17], [1.17, 0.145]], 2, 0.94); b.sleeves(2, 0.86, 3, 1.12); b.trousers(4, 0, 1.12); b.collar(1.25); } },
   coat:   { paint: 5, make: (b) => { b.torso([[0.34, 0.186], [0.6, 0.16], [0.8, 0.123], [0.95, 0.107], [1.12, 0.118]], 2); b.sleeves(2, 0.92); b.legs(5, 0.46); b.scarf(); b.beanie(); } },
   trench: { paint: 6, make: (b) => { b.torso([[0.38, 0.19], [0.6, 0.165], [0.8, 0.128], [0.95, 0.11], [1.12, 0.121]], 2); b.sleeves(2, 0.9); b.trousers(4, 0, 1, 0.5); b.collar(1.3, 2); b.phones(); } },
-  hoodie: { paint: 7, make: (b) => { b.torso([[0.72, 0.112], [0.76, 0.13], [0.92, 0.126], [1.12, 0.121]], 2); b.sleeves(2, 0.9, 2, 1.06); b.trousers(4); b.hood(); b.backpack(); b.cap(); } },
+  hoodie: { paint: 7, make: (b) => { b.torso([[0.705, 0.16], [0.75, 0.164], [0.92, 0.137], [1.12, 0.121]], 2, 0.92); b.sleeves(2, 0.9, 2, 1.06); b.trousers(4); b.hood(); b.backpack(); b.cap(); } },
   vest:   { paint: 8, make: (b) => { b.torso([[0.74, 0.111], [0.95, 0.102], [1.12, 0.109]], 2); b.sleeves(3, 0.86); b.trousers(4); b.collar(); b.fedora(); } },
   knit:   { paint: 9, make: (b) => { b.torso([[0.68, 0.146], [0.8, 0.124], [0.94, 0.103], [1.12, 0.111]], 2, 0.95); b.sleeves(2, 0.9, 2); b.skirt([[0.2, 0.19], [0.42, 0.168], [0.68, 0.13], [0.84, 0.095]]); b.legs(0, 0); } },
 };
@@ -62,7 +62,7 @@ export function figure(THREE, key, lo = 0) {
     torso(keys, m, zs = ZS) { const [y1, r1] = keys[keys.length - 1], P = [], N = 1, h = TOP + 0.004 - y1, c = lo ? 2 : 4;
       for (let i = 0; i < keys.length - 1; i++) for (let k = 0; k < N; k++) { const t = k / N; P.push([keys[i][0] + (keys[i + 1][0] - keys[i][0]) * t, keys[i][1] + (keys[i + 1][1] - keys[i][1]) * ss(0, 1, t)]); }
       for (let i = 0; i <= c; i++) { const a = i / c * Math.PI / 2; P.push([y1 + Math.sin(a) * h, 0.04 + (r1 - 0.04) * Math.cos(a)]); }
-      P.push([TOP + 0.004, 0.0005]); add(lathe(P, lo ? 9 : 15), m, (x, y) => (y > HIP + 0.12 ? [1, 1, 0] : y > 0.7 ? [0, 1, ss(HIP - 0.06, HIP + 0.12, y)] : skirtBone(x, y)), undefined, undefined, [1.1, 1, zs]); },
+      P.push([TOP + 0.004, 0.0005]); add(lathe(P, lo ? 12 : 15), m, (x, y) => (y > HIP + 0.12 ? [1, 1, 0] : y > 0.7 ? [0, 1, ss(HIP - 0.06, HIP + 0.12, y)] : skirtBone(x, y)), undefined, undefined, [1.1, 1, zs]); },
     // 袖子：end 袖口在前臂的幾成；cuff 袖口露出來的襯衫（材質）；手臂末端露出身體的顏色
     sleeves(m, end, cuff, k = 1.0) { const r = S.arm * 1.13 * k, yE = SHY - UA; for (const s of [1, -1]) {
       add(capsule(r, yE - r * 0.7, SHY + r * 0.9), m, side(3, s), at(s)); const yC = yE - FA * end, p = [];

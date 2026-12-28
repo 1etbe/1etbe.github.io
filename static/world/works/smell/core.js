@@ -13,7 +13,7 @@
 //   五根管只有管子（像管風琴），不是槍的模型；名字只出現在狀態列，照搬原文。
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { carve } from './nose.js?v=__BUILD__';
-import { figure, BODY_COLOR } from '../../stickman.js?v=__BUILD__';
+import { figure, BODY_COLOR, HEAD_Y, S as STICK } from '../../stickman.js?v=__BUILD__';
 
 // 鏡頭（作品座標）
 export const VIEWS = {
@@ -80,6 +80,25 @@ float glowK(){return mix(1.9,1.15,uDay);}   // 自己會亮的東西：夜裡亮
 const VS = (attr = '', body = '', out = '') => `${attr}varying vec3 vP,vN;${LIT}
 void main(){vec3 p=position,n=normal;${body}vP=p;vN=n;${out}gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`;
 
+// 路人的帽子：磚紅底、一圈黃色的尖角（下面一塊大的、尖角朝上，上面一片扁的小三角，兩個尖角相對）
+//   這個圖案原本是意外：手機版的帽子面太少，頭從帽子裡戳出來。網站主人喜歡那個樣子（2026-12-28），但不要穿模，
+//   所以把當時的形狀算出來畫在完整的帽子上：帽子是轉 7 面、3 圈的多邊形，頭是 11 × 7 的球，頭比帽子外面的地方就是黃色。
+//   貼圖：橫的是繞一圈的角度、直的是從頭頂往下的角度，存的是「頭比帽子凸出多少」，shader 在交界切一條清楚的邊。不增加面數。
+const CAP_LA = 1.5, CAP_K = 6;
+function capTexture(THREE) {
+  const R = 1.05, P = [0, 1, 2, 3].map((i) => { const a = 0.1 + i / 3 * (Math.PI / 2 - 0.1); return new THREE.Vector2(Math.cos(a) * R + 0.0034, Math.sin(a) * R); }), W = 384, H = 96, D = new Uint8Array(W * H);
+  // 凸多面體：從中心往某個方向走，最先碰到的那一面就是表面
+  const planes = (g) => { const p = g.attributes.position, ix = g.index, out = [], a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(); for (let i = 0; i < ix.count; i += 3) { a.fromBufferAttribute(p, ix.getX(i)); b.fromBufferAttribute(p, ix.getX(i + 1)).sub(a); c.fromBufferAttribute(p, ix.getX(i + 2)).sub(a); b.cross(c); if (b.length() < 1e-5) continue; b.normalize(); const d = b.dot(a); out.push(d < 0 ? [-b.x, -b.y, -b.z, -d] : [b.x, b.y, b.z, d]); } g.dispose(); return out; };
+  const dist = (F, x, y, z) => { let t = 9; for (const [a, b, c, d] of F) { const n = a * x + b * y + c * z; if (n > 0.02 && d < t * n) t = d / n; } return t; };
+  const cap = planes(new THREE.LatheGeometry(P, 7)), head = planes(new THREE.SphereGeometry(1, 11, 7).rotateX(0.1));   // 帽子往前斜 0.1，這裡用帽子的座標，所以頭反過來轉
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const la = (j + 0.5) / H * CAP_LA, a = ((i + 0.5) / W - 0.5) * TAU, x = Math.sin(la) * Math.sin(a), y = Math.cos(la), z = Math.sin(la) * Math.cos(a); D[j * W + i] = 255 * clamp(0.5 + CAP_K * (dist(head, x, y, z) - dist(cap, x, y, z)), 0, 1); }
+  const t = new THREE.DataTexture(D, W, H, THREE.RedFormat); t.wrapS = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
+}
+const CAP_GLSL = /* glsl */`uniform sampler2D uCap;
+float capMark(vec3 p){vec3 d=normalize(p);float la=acos(clamp(d.y,-1.,1.)),v=texture2D(uCap,vec2(atan(d.x,d.z)/6.283185+.5,la/${CAP_LA.toFixed(2)})).r-.5,w=max(fwidth(v)*.7,.004);
+ return smoothstep(-w,w,v)*(1.-smoothstep(1.395,1.405,la));}   // 最下面留一圈磚紅的帽緣，才看得出是帽子上的花樣
+`;
+
 export function createSmell(THREE, opts = {}) {
   const V3 = THREE.Vector3, scale = opts.scale ?? 1;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -92,7 +111,7 @@ export function createSmell(THREE, opts = {}) {
     uFlare: { value: 0 }, uSwell: { value: 0 }, uFrost: { value: 0 }, uMem: { value: 0 }, uFrame: { value: 0 }, uSuck: { value: 0 }, uFlow: { value: 0 }, uHabit: { value: 0.1 }, uBreath: { value: 0 },
     uBall: { value: new THREE.Vector4(...BALL_0, 0.15) }, uSpike: { value: 0 }, uHot: { value: 0 },
     uSlot: { value: TUBES.map((t) => new V3(...t.slot)) }, uCh: { value: TUBES.map(() => new THREE.Vector2(0, 0)) }, uFeed: { value: TUBES.map(() => new THREE.Vector2(-1, 0)) }, uPul: { value: TUBES.map(() => new THREE.Vector2(-1, 0)) },
-    uMuz: { value: new THREE.Vector4(0, 0, 0, -1) }, uPaint: { value: null }, uMap: { value: null }, uMan: { value: 0 },
+    uMuz: { value: new THREE.Vector4(0, 0, 0, -1) }, uPaint: { value: null }, uMap: { value: null }, uMan: { value: 0 }, uCap: { value: null },
   };
   const mat = (vs, fs, o = {}) => track(new THREE.ShaderMaterial({ uniforms: U, defines: { OCT: phone ? 2 : 3 }, vertexShader: vs, fragmentShader: fs, ...o }));
   const add = (geo, m, o = {}) => { const x = new THREE.Mesh(track(geo), m); Object.assign(x, o); group.add(x); return x; };
@@ -365,10 +384,12 @@ export function createSmell(THREE, opts = {}) {
   const man = (() => {
     const { geo, J } = figure(THREE, 'hoodie', phone ? 1 : 0), PAR = [-1, 0, 1, 1, 1, 3, 4, 0, 0, 7, 8], n = geo.attributes.position.count, bo = geo.attributes.aBo, am = geo.attributes.aM, col = new THREE.Color();
     const SI = new Uint8Array(n * 4), SW = new Float32Array(n * 4), C = new Float32Array(n * 3), H = new Float32Array(n), PAL = [BODY_COLOR, '#e8e2d2', '#d8cdb4', '#efeadc', '#2a2b33', '#17161a', '#8a3b1c', '#f2c14e'].map((c) => new THREE.Color(c));
-    for (let i = 0; i < n; i++) { const w = bo.getZ(i) / 255; SI.set([bo.getX(i), bo.getY(i), 0, 0], i * 4); SW.set([1 - w, w, 0, 0], i * 4); col.copy(PAL[am.getX(i)]).multiplyScalar(bo.getW(i) / 255).toArray(C, i * 3); H[i] = bo.getX(i) === 2 && am.getX(i) === 0 ? 1 : 0; }
+    const bv = new V3(), bq = new THREE.Euler(-0.14, 0, 0), brim = (i) => { bv.fromBufferAttribute(geo.attributes.position, i).sub(new V3(0, HEAD_Y + 0.03, STICK.head * 0.98)).applyEuler(bq).divide(new V3(0.105, 0.009, 0.1)); const l = bv.length(); return l > 0.93 && l < 1.07; };   // 帽簷：stickman.js 的 cap() 裡那片壓扁的球
+    for (let i = 0; i < n; i++) { const w = bo.getZ(i) / 255; SI.set([bo.getX(i), bo.getY(i), 0, 0], i * 4); SW.set([1 - w, w, 0, 0], i * 4); col.copy(PAL[am.getX(i)]).multiplyScalar(bo.getW(i) / 255).toArray(C, i * 3); H[i] = bo.getX(i) !== 2 ? 0 : am.getX(i) === 0 ? 1 : am.getX(i) === 6 && !brim(i) ? 2 : 0; }   // aH：1 頭（會亮）、2 帽子（畫花樣；帽簷是素的）
     geo.deleteAttribute('aBo'); geo.deleteAttribute('aM'); geo.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4)); geo.setAttribute('color', new THREE.BufferAttribute(C, 3)); geo.setAttribute('aH', new THREE.BufferAttribute(H, 1));
     const m = track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, side: THREE.DoubleSide }));
-    m.onBeforeCompile = (s) => { s.uniforms.uMan = U.uMan; s.vertexShader = 'attribute float aH;varying float vHd;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvHd=aH;'); s.fragmentShader = 'varying float vHd;uniform float uMan;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.52,.03)*vHd*uMan;'); };
+    m.onBeforeCompile = (s) => { s.uniforms.uMan = U.uMan; s.uniforms.uCap = U.uCap; s.uniforms.uCapCol = { value: new THREE.Color(BODY_COLOR) }; s.vertexShader = 'attribute float aH;varying float vHd,vHt;varying vec3 vCap;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+vHd=aH==1.?1.:0.;vHt=aH==2.?1.:0.;vCap=position-vec3(0.,${HEAD_Y.toFixed(4)},0.);vCap.yz=mat2(.995,.0998,-.0998,.995)*vCap.yz;`); s.fragmentShader = 'varying float vHd,vHt;varying vec3 vCap;uniform float uMan;uniform vec3 uCapCol;\n' + CAP_GLSL + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif(vHt>.5)diffuseColor.rgb=mix(diffuseColor.rgb,uCapCol,capMark(vCap));').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(1.,.52,.03)*vHd*uMan;'); };
     const bones = PAR.map(() => new THREE.Bone()); PAR.forEach((p, i) => { const j = J[i], q = p < 0 ? [0, 0, 0] : J[p]; bones[i].position.set(j[0] - q[0], j[1] - q[1], j[2] - q[2]); if (p >= 0) bones[p].add(bones[i]); });
     const mesh = new THREE.SkinnedMesh(track(geo), m); mesh.add(bones[0]); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones)); mesh.frustumCulled = false; mesh.raycast = none; mesh.scale.setScalar(0.94); group.add(mesh);
     return { mesh, bones, hip: bones[0].position.y, x: -6.4, dir: 1, yaw: Math.PI / 2, ph: 0, walk: 1, stop: 0, wave: 0, sm: 0, look: 0, smelt: 0 };
@@ -379,16 +400,17 @@ export function createSmell(THREE, opts = {}) {
     const go = m.stop > 0 || m.wave > 0 ? 0 : 1; m.walk += (go - m.walk) * Math.min(1, dt * 7);
     if (m.x * m.dir > MAN_X) m.dir = -m.dir;
     const want = m.wave > 0 ? 0.35 : m.dir > 0 ? Math.PI / 2 : -Math.PI / 2; m.yaw += (want - m.yaw) * Math.min(1, dt * 5); const facing = Math.max(0, Math.sin(m.yaw) * m.dir);
-    const sp = 0.98 * m.walk * facing; m.x += m.dir * sp * dt; m.ph += (sp * dt) / 1.18 * TAU;
+    const sp = 0.98 * m.walk * facing; m.x += m.dir * sp * dt; m.ph += (sp * dt) / 1.06 * TAU;
     const w = m.walk * facing, s = Math.sin(m.ph), c = Math.cos(m.ph), sm = (m.sm += ((m.smelt > 0 && m.wave <= 0 ? 1 : 0) - m.sm) * Math.min(1, dt * 9)), wv = ss(0, 0.4, m.wave) , t = U.uT.value;
     m.mesh.position.set(m.x, -0.012, MAN_Z); m.mesh.rotation.y = m.yaw;
     const toNose = clamp(Math.atan2(-m.x, -MAN_Z) - m.yaw + TAU * 2, 0, TAU * 3); let look = ((toNose + Math.PI) % TAU) - Math.PI; look = clamp(look, -1.1, 1.1);
     B[0].position.y = m.hip - 0.022 * w * Math.abs(s); B[0].rotation.set(0.03 * w - 0.10 * sm, 0.06 * w * s, 0); B[1].rotation.set(0.05 * w - 0.20 * sm, -0.12 * w * s, 0.012 * Math.sin(t * 1.3));
     m.look += ((sm > 0.3 ? look * 0.75 : 0) - m.look) * Math.min(1, dt * 4); B[2].rotation.set(0.02 + 0.10 * sm, m.look + 0.06 * Math.sin(t * 0.5), 0);
-    B[7].rotation.x = -0.44 * w * s; B[8].rotation.x = 0.44 * w * s; B[9].rotation.x = w * (0.12 + 0.62 * Math.max(0, c)); B[10].rotation.x = w * (0.12 + 0.62 * Math.max(0, -c));
+    B[7].rotation.x = -0.39 * w * s; B[8].rotation.x = 0.39 * w * s; B[9].rotation.x = w * (0.12 + 0.62 * Math.max(0, c)); B[10].rotation.x = w * (0.12 + 0.62 * Math.max(0, -c));
     // 手：走路擺動；聞到時一隻手捂到臉前；被點到時揮手
-    B[3].rotation.set(0.42 * w * s, 0, 0.09); B[4].rotation.set(lerp(-0.42 * w * s, -1.25, sm), 0, lerp(-0.09, 0.32, sm)); B[5].rotation.x = -0.28 * w - 0.08; B[6].rotation.set(lerp(-0.28 * w - 0.08, -1.95, sm), 0, lerp(0, 0.25, sm));
-    if (wv > 0) { B[3].rotation.set(lerp(B[3].rotation.x, -0.25, wv), 0, lerp(0.09, 2.45, wv)); B[5].rotation.set(lerp(B[5].rotation.x, 0, wv), 0, wv * (0.45 + 0.4 * Math.sin(t * 9))); }
+    B[3].rotation.set(0.36 * w * s, 0, 0.2); B[4].rotation.set(lerp(-0.36 * w * s, -1.25, sm), 0, lerp(-0.2, 0.32, sm));   // 手臂張開一點，不會穿過背帶
+    B[5].rotation.x = -0.28 * w - 0.08; B[6].rotation.set(lerp(-0.28 * w - 0.08, -1.95, sm), 0, lerp(0, 0.25, sm));
+    if (wv > 0) { B[3].rotation.set(lerp(B[3].rotation.x, -0.25, wv), 0, lerp(0.2, 2.45, wv)); B[5].rotation.set(lerp(B[5].rotation.x, 0, wv), 0, wv * (0.45 + 0.4 * Math.sin(t * 9))); }
     U.uMan.value += ((m.smelt > 0 ? 1.1 : 0.0) - U.uMan.value) * Math.min(1, dt * (m.smelt > 0 ? 4 : 0.12));
   }
 
@@ -463,7 +485,7 @@ export function createSmell(THREE, opts = {}) {
   }
 
   // ── 遠近分級：2 全部；1 粗的鼻子、沒有煙；0 只剩鼻子、地面、管子（三次繪製）──
-  let lod = -1; function setDetail(l) { if (l === lod) return; lod = l; if (l > 0 && !U.uPaint.value) U.uPaint.value = paint(); nose.geometry = l === 2 && fineG ? fineG : roughG; for (const o of [cry, nerves, ball, links, man.mesh]) o.visible = l > 0; cloud.visible = l === 2; if (l === 0) slug.visible = false; }
+  let lod = -1; function setDetail(l) { if (l === lod) return; lod = l; if (l > 0 && !U.uPaint.value) { U.uPaint.value = paint(); U.uCap.value = track(capTexture(THREE)); } nose.geometry = l === 2 && fineG ? fineG : roughG; for (const o of [cry, nerves, ball, links, man.mesh]) o.visible = l > 0; cloud.visible = l === 2; if (l === 0) slug.visible = false; }
   // 走近才切細的鼻子，分很多幀做（每幀約 5 毫秒）
   function refine() { if (fineG) return; if (!job) job = carve(phone ? 0.115 : 0.085, BOX); const t = performance.now(); let s; do { s = job.next(); } while (!s.done && performance.now() - t < 5); if (s.done) { fineG = track(noseGeo(s.value)); fineG.computeBoundingSphere(); job = null; if (lod === 2) nose.geometry = fineG; } }
   setDetail(0); placeBall(0.016); moveMan(0.016);
