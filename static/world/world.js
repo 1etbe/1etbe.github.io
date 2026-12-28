@@ -47,7 +47,7 @@ async function loadPosts() {
 }
 function groupIslands(posts) {
   const isl = new Map();
-  const mk = (s) => ({ id: s.id, name: s.name, pos: s.pos, order: s.order, size: s.size || 1, stretch: s.stretch || 1, axis: s.axis || 0, grass: s.grass, posts: [], works: [] });
+  const mk = (s) => ({ id: s.id, name: s.name, pos: s.pos, order: s.order, size: s.size || 1, stretch: s.stretch || 1, axis: s.axis || 0, grass: s.grass, soil: s.soil, posts: [], works: [] });
   for (const s of SERIES) isl.set(s.id, mk(s));
   isl.set(MISC.id, mk(MISC));
   // 已經長成「活在世界裡的作品」（有 at）的文章，不再當石碑；它們住在作品裡
@@ -230,7 +230,7 @@ function buildIsland(i) {
   geo.computeVertexNormals();
   const rock = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x8a8170, roughness: 1, flatShading: true }));
   rock.position.y = -0.5;
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(i.R * 0.78, i.R * 0.86, 0.6, seg), new THREE.MeshStandardMaterial({ color: 0x4f5f46, roughness: 1, flatShading: true }));
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(i.R * 0.78, i.R * 0.86, 0.6, seg), new THREE.MeshStandardMaterial({ color: i.soil ?? 0x4f5f46, roughness: 1, flatShading: true }));
   top.position.y = 1.65; top.rotation.y = r() * 3;
   // 島的形狀：沿 axis 方向拉長 stretch 倍（石碑仍排在中間的圓上）
   const body = new THREE.Group();

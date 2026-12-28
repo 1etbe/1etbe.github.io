@@ -18,6 +18,7 @@
 |---|---|
 | 臉（0015） | Dither、TECHNOLOGICAL GEOMETRY、Pixel lacing |
 | 排隊的人潮（0018） | SteamPunk（主調）、Tenebrism；隊伍裡每個人各用一種：Graffiti／Spray（最多）、Brutalism、Dither、Pop Art、Holographic iridescence、Y2K 的鉻、Risograph、Memphis、Op Art、Gzhel、Kintsugi、Stained glass、Synthwave、Dirty Gradient、Claymorphism、Pixel art、Aurora |
+| 憤怒的氣味（0020） | Surrealism（主調）、Dirty Gradient；鼻子側面是洞穴壁畫 |
 
 ## 第一批（2026-12-25）
 
