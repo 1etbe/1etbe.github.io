@@ -55,9 +55,8 @@ const STANZAS = [
   'Bill Burr曾說過一個我很喜歡的比喻\n"瓶裝火焰"\n我覺得他更像是\n情緒的反熵鍊金師\n他把當下巨大無比的\n爆裂\n燒燃\n能量\n裝進瓶子裡\n反向的\n把它們反凝建成\n類似火藥或C4的化合物\n能量間重構\n架接上了化學鍵\n然後...\n他把這些東西\n放在架子上',
 ];
 const NUM = '0023', TITLE = '憤怒';
-// 這篇原文沒有寫曲名，所以先沒有配樂（曲名按鈕和音符分頁不出現；正在播別件作品的歌時，播放器照樣停靠在面板最上方）。
-// 之後要加：把 null 換成 { id: 'YouTube 影片編號', url: 'https://music.youtube.com/watch?v=…', name: '歌手 - 歌名' } 就好，其他都接好了
-const SONG = null;
+// 配樂：網站主人 2026-12-30 指定的（C 大調，100 BPM；汽笛和玻璃瓶的聲音跟著它的調，見 sound.js）
+const SONG = { id: 'hQC8COGQ4BM', url: 'https://music.youtube.com/watch?v=hQC8COGQ4BM', name: 'KIDS SEE GHOSTS - Reborn' };
 let origUrl = null, origLoaded = null;
 const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.4L9 8.9z"/></svg>';
 
