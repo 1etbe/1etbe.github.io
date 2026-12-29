@@ -636,9 +636,9 @@ export function createSundial(THREE, opts = {}) {
       #include <colorspace_fragment>
     }`,
   });
-  let flags;
+  let flags, flagNear, flagFar;
   function buildFlags() {
-    if (flags) { group.remove(flags); flags.geometry.dispose(); }
+    if (flags) { group.remove(flags); flagNear.dispose(); flagFar.dispose(); }
     // 一支旗＝一條桿（面向鏡頭的細長片）＋一面布（5×2 格）
     const uv = [], part = [], idx = [];
     const push = (u, v, p) => { uv.push(u, v); part.push(p); return part.length - 1; };
@@ -684,7 +684,11 @@ export function createSundial(THREE, opts = {}) {
     geo.setAttribute('iData', new THREE.InstancedBufferAttribute(dat.subarray(0, k * 4), 4));
     geo.instanceCount = k;
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 5, 0), R + 5);
-    flags = new THREE.Mesh(geo, flagMat); flags.renderOrder = 2; group.add(flags);
+    // 遠看用的旗子：同一批位置，桿一片、布只剩一片（4 個三角形，近看是 22 個）；遠到一面布不到兩三個像素時換上，看不出差別
+    const far = new THREE.InstancedBufferGeometry(), fuv = [0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 0, 1, 1, 1];
+    far.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(24), 3)); far.setAttribute('aUV', new THREE.Float32BufferAttribute(fuv, 2)); far.setAttribute('aPart', new THREE.Float32BufferAttribute([0, 0, 0, 0, 1, 1, 1, 1], 1)); far.setIndex([0, 1, 2, 0, 2, 3, 4, 6, 5, 6, 7, 5]);
+    for (const a of ['iPos', 'iData']) far.setAttribute(a, geo.attributes[a]); far.instanceCount = k; far.boundingSphere = geo.boundingSphere;
+    flagNear = geo; flagFar = far; flags = new THREE.Mesh(geo, flagMat); flags.renderOrder = 2; group.add(flags);
   }
   buildFlags();
 
@@ -810,7 +814,8 @@ export function createSundial(THREE, opts = {}) {
   // 遠近：旗子的順序本來就是隨機的，畫前面一部分就是均勻變稀
   // birds／breakfast：太遠時只有一兩個像素的小東西（鳥、草地上的早餐）整組不畫，也不用算牠們的動作
   function setProps(birds, breakfast) { bluebird.visible = birds; for (const b of foragers) b.visible = birds; picnic.visible = breakfast; }
-  function setDetail(f) { flags.geometry.instanceCount = Math.max(64, Math.floor(allFlags * f)); }
+  // far：換成遠看用的旗子（4 個三角形）
+  function setDetail(f, far = false) { flags.geometry = far ? flagFar : flagNear; flags.geometry.instanceCount = Math.max(64, Math.floor(allFlags * f)); }
 
   // ───────── 各段的鏡頭（作品座標） ─────────
   const views = {
@@ -823,6 +828,7 @@ export function createSundial(THREE, opts = {}) {
   const toWorld = (a) => group.localToWorld(new THREE.Vector3(...a));
 
   function dispose() {
+    flagNear.dispose(); flagFar.dispose();
     group.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];

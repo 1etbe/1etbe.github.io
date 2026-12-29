@@ -14,10 +14,11 @@ export function mount(THREE, world) {
   sd.group.scale.setScalar(SCALE);
   sd.group.position.y = TOP;
   const sh = world.shared;
-  let ui = null, env = null, detail = 1;
+  let ui = null, env = null, level = 0;
   // LOD：旗子很細，遠了就只畫一部分（地面那層珠光會補上整片的感覺）
-  const LOD = [[140, 1], [320, 0.45], [700, 0.2], [Infinity, 0.08]];
-  const detailAt = (d) => LOD.find(([max]) => d < max)[1];
+  // 第三個數：換成遠看用的旗子（每支 4 個三角形，近看 22 個）。50 單位外一面布只有兩三個像素；從散篇島看過來（約 100）不到 1.5 個像素
+  const LOD = [[50, 1, false], [90, 1, true], [140, 0.8, true], [320, 0.35, true], [700, 0.15, true], [Infinity, 0.06, true]];
+  const levelAt = (d) => LOD.findIndex(([max]) => d < max);
   const rel = (a) => sd.toWorld(a).sub(sd.group.position).toArray();
   return {
     object: sd.group,
@@ -33,15 +34,15 @@ export function mount(THREE, world) {
       if (ui) {
         const hour = sd.step(dt);
         if (env.setTime) env.setTime(hour);
-        if (detail !== 1) sd.setDetail((detail = 1));
+        if (level !== 0) { level = 0; sd.setDetail(1); }
         sd.setProps(true, true);
         sd.light(sh.uSun.value);
         sd.update(dt, env.camera, hour);
         ui.update(dt);
         return;
       }
-      const f = detailAt(ctx.dist);
-      if (f !== detail) sd.setDetail((detail = f));
+      const l = levelAt(ctx.dist);
+      if (l !== level) { level = l; sd.setDetail(LOD[l][1], LOD[l][2]); }
       sd.setProps(ctx.dist < 100, ctx.dist < 190);   // 鳥在 100 外不到 2 像素、早餐在 190 外約 2 像素
       sd.light(sh.uSun.value);
       if (ctx.inView) sd.update(dt, ctx.camera, ctx.time);
