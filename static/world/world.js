@@ -47,7 +47,7 @@ async function loadPosts() {
 }
 function groupIslands(posts) {
   const isl = new Map();
-  const mk = (s) => ({ id: s.id, name: s.name, pos: s.pos, order: s.order, size: s.size || 1, stretch: s.stretch || 1, axis: s.axis || 0, grass: s.grass, soil: s.soil, posts: [], works: [] });
+  const mk = (s) => ({ id: s.id, name: s.name, pos: s.pos, order: s.order, size: s.size || 1, stretch: s.stretch || 1, axis: s.axis || 0, grass: s.grass, soil: s.soil, ring: s.ring, labelY: s.labelY, posts: [], works: [] });
   for (const s of SERIES) isl.set(s.id, mk(s));
   isl.set(MISC.id, mk(MISC));
   // 已經長成「活在世界裡的作品」（有 at）的文章，不再當石碑；它們住在作品裡
@@ -244,7 +244,7 @@ function buildIsland(i) {
   // 島的卡片只從名牌（字）打開。沒有作品住著的島照舊，點島就打開島的卡片。
   if (!living.length) pickables.push(rock, top);
   const posts = i.posts;   // groupIslands 已經排好（order 或編號）
-  const ring = i.R * (onIsland.length ? 0.62 : 0.5);
+  const ring = i.R * (i.ring ?? (onIsland.length ? 0.62 : 0.5));
   // 石碑的角度；島上有路（clear）時，石碑排在路的兩側，不擋路
   const strip = living.find((w) => w.clear);
   const angleOf = (n, N) => {
@@ -292,7 +292,7 @@ function buildIsland(i) {
 
   const n3d = onIsland.length + living.length;
   const lab = label(i.name, `${i.posts.length} 篇文字` + (n3d ? ` · ${n3d} 件 3D` : ''), n3d ? 'live' : '', () => focusIsland(i));
-  lab.position.set(0, onIsland.length ? 16 : living.length ? 10 : 8, 0);
+  lab.position.set(0, i.labelY ?? (onIsland.length ? 16 : living.length ? 10 : 8), 0);
   g.add(lab);
   scene.add(g);
 }
