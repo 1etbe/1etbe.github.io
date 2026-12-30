@@ -37,7 +37,7 @@ export function createFence(THREE, opts = {}) {
   const U = {
     uG: { value: 0 }, uV: { value: V }, uAge: { value: AGE }, uTime: { value: 0 }, uWind: { value: 0 },
     uTouchP: { value: new THREE.Vector3(0, -99, 0) }, uTouchA: { value: 0 }, uRing: { value: new THREE.Vector4(0, -99, 0, 99) },
-    uScale: { value: 500 }, uSize: { value: 1 }, uPass: { value: 99 }, uDir: { value: 1 }, uDay: { value: 1 },
+    uScale: { value: 500 }, uSize: { value: 1 }, uPass: { value: 99 }, uDir: { value: 1 }, uDay: { value: 1 }, uFat: { value: 0 },
     ...(opts.shared || {}),
   };
 
@@ -69,9 +69,9 @@ export function createFence(THREE, opts = {}) {
       const y0 = Math.max(0, -half - cA), x0 = cA + y0;               // 從瀝青或左端柱長出來
       const toPost = cA + H > half + 1e-6;
       const y1 = toPost ? half - cA : H, x1 = cA + y1;
-      const pts = []; line(x0, y0, x1, y1, pts);
+      const pts = []; line(x0, y0, x1, y1, pts); const ns = pts.length;   // ns：直的部分有幾個點，後面是捲起來的
       if (!toPost) curl(pts, Math.PI / 4, -1);
-      bars.push({ fam: 'A', c: cA, y0, y1, pts, post: y0 > 0 });
+      bars.push({ fam: 'A', c: cA, y0, y1, pts, ns, post: y0 > 0 });
     }
     // B 族（鏡像）
     const cB = half - k * S;
@@ -79,13 +79,13 @@ export function createFence(THREE, opts = {}) {
       const y0 = Math.max(0, cB - half), x0 = cB - y0;
       const toPost = cB - H < -half - 1e-6;
       const y1 = toPost ? cB + half : H, x1 = cB - y1;
-      const pts = []; line(x0, y0, x1, y1, pts);
+      const pts = []; line(x0, y0, x1, y1, pts); const ns = pts.length;
       if (!toPost) curl(pts, Math.PI * 3 / 4, 1);
-      bars.push({ fam: 'B', c: cB, y0, y1, pts, post: y0 > 0 });
+      bars.push({ fam: 'B', c: cB, y0, y1, pts, ns, post: y0 > 0 });
     }
   }
   // 兩端的柱子（最先長）
-  const posts = [-half, half].map((x) => { const pts = []; line(x, 0, x, H + 0.4, pts); return { fam: 'P', pts, start: 0, post: true }; });
+  const posts = [-half, half].map((x) => { const pts = []; line(x, 0, x, H + 0.4, pts); return { fam: 'P', pts, ns: pts.length, start: 0, post: true }; });
 
   // 生長順序：從瀝青竄出的一條一條、隨機錯開；從柱子長出的，等柱子長到那個高度才開始
   const fromGround = bars.filter((b) => !b.post);
@@ -330,12 +330,18 @@ transformed.x+=sin(ph)*sw;transformed.z+=cos(ph*.8+1.)*sw*.6;`);
   }
 
   // 鐵條：全部合成一個網格（一次繪製）
+  //   pts 取樣很密（「摸」要用），但網格不用：直的部分每約 0.9 切一節就夠（風的擺動在頂點上算，要有幾節才彎得起來），捲的部分照原樣。
+  //   索引有兩份：近看六邊形；離遠了（setNear(false)）只用三個角、節數再少，另外在 shader 裡加粗一點點，補回三角形比六邊形瘦的部分。
   const RAD = 6;
-  const pos = [], nor = [], aS = [], aSt = [], idx = [];
+  const pos = [], nor = [], aS = [], aSt = [], idx = [], idxFar = [];
   const t3 = new THREE.Vector3(), n1 = new THREE.Vector3(), n2 = new THREE.Vector3(), up = new THREE.Vector3(0, 0, 1);
   for (const b of all) {
     const r = (b.fam === 'P' ? R_POST : R_BAR) * KR, P = b.pts, base = pos.length / 3;
-    for (let i = 0; i < P.length; i++) {
+    const cut = Math.max(2, 2 * Math.round(b.pts[b.ns - 1][3] / 1.8)), rings = [];   // 直的部分切幾節（偶數，遠看用一半）
+    for (let i = 0; i <= cut; i++) rings.push(Math.round((i / cut) * (b.ns - 1)));
+    for (let i = b.ns; i < P.length; i++) rings.push(i);
+    const farRing = rings.map((_, q) => (q <= cut ? q % 2 === 0 : (q - cut) % 3 === 0 || q === rings.length - 1)); let last = -1;
+    rings.forEach((i, q) => {
       const a = P[Math.max(0, i - 1)], c = P[Math.min(P.length - 1, i + 1)];
       t3.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]).normalize();
       n1.crossVectors(t3, up).normalize(); n2.crossVectors(n1, t3).normalize();
@@ -345,29 +351,34 @@ transformed.x+=sin(ph)*sw;transformed.z+=cos(ph*.8+1.)*sw*.6;`);
         pos.push(CX + K * (P[i][0] + nx * r), Y0 + K * (P[i][1] + ny * r), ZF + K * (P[i][2] + nz * r)); nor.push(nx, ny, nz);
         aS.push(P[i][3]); aSt.push(b.start);
       }
-      if (i) for (let j = 0; j < RAD; j++) {
-        const p0 = base + (i - 1) * RAD + j, p1 = base + (i - 1) * RAD + (j + 1) % RAD, q0 = p0 + RAD, q1 = p1 + RAD;
+      if (q) for (let j = 0; j < RAD; j++) {
+        const p0 = base + (q - 1) * RAD + j, p1 = base + (q - 1) * RAD + (j + 1) % RAD, q0 = p0 + RAD, q1 = p1 + RAD;
         idx.push(p0, p1, q1, p0, q1, q0);
       }
-    }
+      if (farRing[q]) {
+        if (last >= 0) for (let j = 0; j < RAD; j += 2) { const p0 = base + last * RAD + j, p1 = base + last * RAD + (j + 2) % RAD, q0 = base + q * RAD + j, q1 = base + q * RAD + (j + 2) % RAD; idxFar.push(p0, p1, q1, p0, q1, q0); }
+        last = q;
+      }
+    });
   }
+  const NEAR_N = idx.length, FAR_N = idxFar.length;
   const barGeo = track(new THREE.BufferGeometry());
   barGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   barGeo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   barGeo.setAttribute('aS', new THREE.Float32BufferAttribute(aS, 1));
   barGeo.setAttribute('aStart', new THREE.Float32BufferAttribute(aSt, 1));
-  barGeo.setIndex(idx);
+  barGeo.setIndex(idx.concat(idxFar));   // 前半近看、後半遠看，用 setDrawRange 切換
   barGeo.computeBoundingSphere();
   // 灰鐵：新長出來的部分先是白鐵的亮光，再慢慢黯淡、硬化成灰
   // 淺灰色（RGB 225, 223, 217）；金屬感調低一點，沒有環境貼圖時金屬面才不會變暗
   const barMat = track(new THREE.MeshStandardMaterial({ color: 0xe1dfd9, metalness: 0.25, roughness: 0.45 }));
   barMat.onBeforeCompile = (sh) => {
-    for (const k of ['uG', 'uV', 'uAge', 'uTime', 'uWind', 'uTouchP', 'uTouchA', 'uRing']) sh.uniforms[k] = U[k];
+    for (const k of ['uG', 'uV', 'uAge', 'uTime', 'uWind', 'uTouchP', 'uTouchA', 'uRing', 'uFat']) sh.uniforms[k] = U[k];
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-attribute float aS,aStart;uniform float uTime,uWind;varying float vS,vStart;varying vec3 vLoc;`)
+attribute float aS,aStart;uniform float uTime,uWind,uFat;varying float vS,vStart;varying vec3 vLoc;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vS=aS;vStart=aStart;vLoc=transformed;
+vS=aS;vStart=aStart;vLoc=transformed;transformed+=normal*uFat;
 float hy=clamp((transformed.y-${Y0.toFixed(2)})/${(H * K).toFixed(3)},0.,1.3);
 transformed.z+=uWind*(.075*sin(uTime*2.3+transformed.x*${(0.35 / K).toFixed(3)})+.02*sin(uTime*17.+transformed.x*${(1.3 / K).toFixed(3)}))*hy*hy*${K.toFixed(3)};`);
     sh.fragmentShader = sh.fragmentShader
@@ -473,6 +484,14 @@ float rd=abs(distance(vLoc,uRing.xyz)/${K.toFixed(3)}-uRing.w*3.5);totalEmissive
     fence.visible = sparks.visible = exhaust.visible = grassGroup.visible = f > 0;
   }
 
+  // 近看六邊形、遠看三角形的細桿（世界裡依鏡頭到柵欄的距離切換；獨立頁一直是近看）
+  let near = null;
+  function setNear(v) { if (v === near) return; near = v; barGeo.setDrawRange(v ? 0 : NEAR_N, v ? NEAR_N : FAR_N); U.uFat.value = v ? 0 : 0.16 * R_BAR * KR * K; }
+  setNear(true);
+  // 鏡頭離柵欄最近的地方多遠（世界單位）
+  const cp = new THREE.Vector3();
+  function distTo(p) { group.worldToLocal(cp.copy(p)); return scale * Math.hypot(Math.max(0, Math.abs(cp.x - CX) - K * half), Math.max(0, cp.y - Y0 - K * H, Y0 - cp.y), cp.z - ZF); }
+
   function update(dt) {
     const k = reduce ? 0.5 : 1;
     const g0 = state.G;
@@ -514,5 +533,5 @@ float rd=abs(distance(vLoc,uRing.xyz)/${K.toFixed(3)}-uRing.w*3.5);totalEmissive
     if (opts.view) { views.side = opts.view.from; aim = opts.view.at; }
   }
   // scale：給介面算「摸」的容許距離與聲音的遠近，用柵欄座標（含 k）
-  return { views, aim, group, U, state, update, regrow, setGrown, setDetail, nearBar, toFence, setTouch, ring, hitPlane, events, doneT, reduce, dispose, scale: scale * K, toWorld, SOIL, Y0, L };
+  return { views, aim, group, U, state, update, regrow, setGrown, setDetail, setNear, distTo, nearBar, toFence, setTouch, ring, hitPlane, events, doneT, reduce, dispose, scale: scale * K, toWorld, SOIL, Y0, L };
 }

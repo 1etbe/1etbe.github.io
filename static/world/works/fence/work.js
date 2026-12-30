@@ -33,7 +33,7 @@ export function mount(THREE, world) {
   const fe = createFence(THREE, { grown: true, island: !!isl, scale: s, roadLength, k, cx, fenceLength, view, shared: { uDay: world.shared.uDay } });
   // 土面比島的草地高一點點，路緣沉下去就像埋進土裡
   if (isl) fe.group.position.y = isl.top + 0.03 - fe.SOIL * s;
-  let ui = null, cam = null, fov0 = 0;
+  let ui = null, cam = null, fov0 = 0, isNear = false;
   // LOD：鐵線和草很細，太遠只會閃爍，所以遠處只留路面
   const far = isl ? 420 : 700;
   const rel = (a) => fe.toWorld(a).sub(fe.group.position).toArray();
@@ -53,6 +53,7 @@ export function mount(THREE, world) {
     },
     update(dt, ctx) {
       fe.U.uScale.value = ctx.pointScale;
+      const d = fe.distTo(ctx.camera.position); isNear = isNear ? d < 9 : d < 7.5; fe.setNear(isNear);   // 鐵條的粗細網格：約 5 個像素寬以下就用三角形的細桿
       if (ui) { if (fe.state.detail !== 1) fe.setDetail(1); ui.update(dt, fe.update(dt)); return; }
       const f = ctx.dist < far ? 1 : 0;
       if (f !== fe.state.detail) fe.setDetail(f);
