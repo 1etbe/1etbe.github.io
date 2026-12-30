@@ -250,7 +250,7 @@ function buildIsland(i) {
   const angleOf = (n, N) => {
     if (!strip) return (n / N) * Math.PI * 2 + 0.3;
     const phi = -((strip.angle || 0) * Math.PI) / 180, d = Math.asin(Math.min(0.95, (strip.clear + 0.9) / ring)), arc = Math.PI - 2 * d;
-    const t = ((n + 0.5) / N) * 2 * arc;
+    const t = N === 1 ? arc / 2 : ((n + 0.5) / N) * 2 * arc;   // 只有一塊時站在南側正中間（不然會落在路口）
     return t < arc ? phi + d + t : phi + Math.PI + d + (t - arc);
   };
   posts.forEach((p, n) => {
