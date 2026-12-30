@@ -21,7 +21,7 @@ export const joints = (sx = SX) => {
   both((s) => [s * S.spread, S.leg, 0]); both((s) => [s * sx, SHY - UA - FA + S.arm, 0]); return j;
 };
 
-// 各種衣服。sx 肩寬；paint 是 shader 要畫在身體正面的圖樣（1 西裝＋領帶、2 西裝外套、3 襯衫、4 敞開的西裝、5 雙排扣大衣、6 風衣、7 連帽衣、8 背心、9 針織外套、10 長袍＋圍裙）
+// 各種衣服。sx 肩寬；paint 是 shader 要畫在身體正面的圖樣（1 西裝＋領帶、2 西裝外套、3 襯衫、4 敞開的西裝、5 雙排扣大衣、6 風衣、7 連帽衣、8 背心、9 針織外套、10 長袍＋圍裙、11 晚宴短外套）
 export const OUTFITS = {
   suit:   { paint: 1, make: (b) => { b.torso([[0.655, 0.122], [0.74, 0.112], [0.93, 0.1], [1.12, 0.113]], 2); b.sleeves(2, 0.86, 3); b.trousers(4); b.collar(); b.briefcase(1); } },
   blazer: { paint: 2, make: (b) => { b.torso([[0.7, 0.118], [0.8, 0.108], [0.94, 0.093], [1.12, 0.109]], 2); b.sleeves(2, 0.86, 3); b.skirt([[0.42, 0.142], [0.56, 0.147], [0.72, 0.133], [0.84, 0.098]]); b.legs(0, 0); b.collar(); b.tote(1); } },
@@ -34,6 +34,8 @@ export const OUTFITS = {
   vest:   { paint: 8, make: (b) => { b.torso([[0.74, 0.111], [0.95, 0.102], [1.12, 0.109]], 2); b.sleeves(3, 0.86); b.trousers(4); b.collar(); b.fedora(); } },
   // 鍊金師：長袍（到小腿）、寬袖、護目鏡推在額頭上；圍裙由作品的 shader 畫（paint 10，憤怒 works/iceberg 用）
   alchemist: { paint: 10, make: (b) => { b.torso([[0.3, 0.198], [0.6, 0.168], [0.8, 0.13], [0.95, 0.112], [1.12, 0.12]], 2); b.sleeves(2, 0.86, 3); b.legs(5, 0.46); b.collar(1.25, 3); b.goggles(); } },
+  // 表演者：到腰的晚宴短外套、寬腰封、領結（跑步時沒有會飄起來穿模的下襬；翻領由作品的 shader 畫，害怕別人嫉妒的心情 works/envy 用）
+  dinner: { paint: 11, make: (b) => { b.torso([[0.79, 0.115], [0.93, 0.105], [1.12, 0.114]], 2); b.sleeves(2, 0.86, 3); b.trousers(4); b.sash(); b.collar(1, 3); b.bow(); } },
   knit:   { paint: 9, make: (b) => { b.torso([[0.68, 0.146], [0.8, 0.124], [0.94, 0.103], [1.12, 0.111]], 2, 0.95); b.sleeves(2, 0.9, 2); b.skirt([[0.2, 0.19], [0.42, 0.168], [0.68, 0.13], [0.84, 0.095]]); b.legs(0, 0); } },
 };
 
@@ -81,6 +83,8 @@ export function figure(THREE, key, lo = 0) {
     skirt(keys, m = 4) { const P = []; keys.forEach(([y, r], i) => { P.push([y, r]); if (!lo && keys[i + 1]) P.push([(y + keys[i + 1][0]) / 2, (r + keys[i + 1][1]) / 2 + 0.002]); }); add(lathe(P, lo ? 9 : 15), m, skirtBone, undefined, undefined, [1.1, 1, 0.92]); },
     collar(k = 1, m = 3) { add(ring(0.047 * k, 0.014 * k), m, 1, [0, TOP - 0.004, 0.002], [0.12, 0, 0], [1.1, 1, 0.95]); },
     belt() { add(lathe([[0.775, 0.1065], [0.808, 0.1065]], lo ? 9 : 15), 5, 0, undefined, undefined, [1.1, 1, ZS]); add(box(0.034, 0.03, 0.008), 7, 0, [0, 0.792, 0.092]); },
+    sash() { add(lathe([[0.752, 0.085], [0.752, 0.1085], [0.826, 0.1085]], lo ? 9 : 15), 7, 0, undefined, undefined, [1.1, 1, ZS]); },
+    bow() { for (const s of [1, -1]) add(new THREE.ConeGeometry(0.026, 0.052, lo ? 4 : 6), 7, 1, [s * 0.026, TOP - 0.03, 0.083], [0, 0, s * Math.PI / 2], [1, 1, 0.6]); add(new THREE.SphereGeometry(0.0125, 6, 4), 7, 1, [0, TOP - 0.03, 0.087]); },
     badge() { add(box(0.05, 0.066, 0.008), 3, 1, [0, 0.95, 0.0905]); },
     briefcase(s) { const h = SHY - UA - FA, B = side(5, s); add(box(0.05, 0.185, 0.27), 6, B, [s * sx, h - 0.115, 0]); add(new THREE.TorusGeometry(0.036, 0.0085, lo ? 3 : 5, lo ? 5 : 8, Math.PI), 5, B, [s * sx, h - 0.022, 0], [0, Math.PI / 2, 0]); add(box(0.054, 0.014, 0.274), 7, B, [s * sx, h - 0.075, 0]); },
     tote(s) { add(box(0.055, 0.19, 0.23), 6, 0, [s * 0.185, 0.76, -0.03]); add(new THREE.TorusGeometry(0.2, 0.0085, lo ? 3 : 5, lo ? 7 : 12, Math.PI), 6, 1, [s * 0.128, 0.85, -0.03], [0, 0, s * 0.2], [0.42, 2.18, 1]); },
