@@ -1,5 +1,5 @@
 // 憤怒的氣味 · 放進世界的版本（格式見 typhoon/work.js 與技能說明）
-// 住在憤怒島上（config：onIsland）：島中央半埋在地裡的巨大鼻子、前面的地縫、後面五根管。
+// 住在情緒島上（config：onIsland）：半埋在地裡的巨大鼻子、前面的地縫、後面五根管。
 import { createSmell, VIEWS } from './core.js?v=__BUILD__';
 import { mountUI } from './ui.js?v=__BUILD__';
 

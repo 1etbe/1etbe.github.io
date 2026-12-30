@@ -1,5 +1,5 @@
 // 害怕別人嫉妒的心情 · 放進世界的版本（格式見 typhoon/work.js 與技能說明）
-// 住在散篇島上（config：onIsland）：路南側右半邊的草地上，一個鏡子做的倉鼠輪和五盞像眼睛的探照燈。
+// 住在情緒島的最左邊（config：onIsland）：一個鏡子做的倉鼠輪和五盞像眼睛的探照燈。
 import { createEnvy, VIEWS } from './core.js?v=__BUILD__';
 import { mountUI } from './ui.js?v=__BUILD__';
 

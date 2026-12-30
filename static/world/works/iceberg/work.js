@@ -1,5 +1,5 @@
 // 憤怒 · 放進世界的版本（格式見 typhoon/work.js 與技能說明）
-// 住在憤怒島中央（config：onIsland）：左邊是憤怒的氣味，右邊留給憤怒的聲音。
+// 住在情緒島上（config：onIsland）：左邊是憤怒的氣味，右邊留給憤怒的聲音。
 import { createIceberg, VIEWS } from './core.js?v=__BUILD__';
 import { mountUI } from './ui.js?v=__BUILD__';
 
