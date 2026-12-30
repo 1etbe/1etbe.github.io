@@ -58,8 +58,8 @@ const STANZAS = [
   '我想一頭撞破\n或是用榔頭錘破\n這個禁錮我的牢籠',
 ];
 const NUM = '0025', TITLE = '害怕別人嫉妒的心情';
-// 配樂：原文沒有寫曲名，網站主人指定後填 { id, url, name: '歌手 - 歌名' }；sound.js 的聲音都沒有音高，換什麼歌都不用改
-const SONG = null;
+// 配樂：網站主人 2026-12-30 指定的；sound.js 的聲音都沒有音高，不用跟著調性
+const SONG = { id: '8HA6kS5WeYw', url: 'https://music.youtube.com/watch?v=8HA6kS5WeYw', name: 'M83 - Solitude' };
 let origUrl = null, origLoaded = null;
 const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.4L9 8.9z"/></svg>';
 
