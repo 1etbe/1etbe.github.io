@@ -48,7 +48,7 @@ export function earPoint(ex, ey, ez = 0) { const c = Math.cos(EAR.yaw), s = Math
 export const LOBE = taper(earPoint(-0.05, -0.47, 0.06)), HOLE = taper(earPoint(CANAL[0], CANAL[1], 0.02)), MOUTH = taper(LIP.c);
 
 // 壺嘴的中線
-const SP = [[-2.35, 2.75, 0.1], [-3.35, 2.95, 0.15], LIP.c.map((v, i) => v - LIP.d[i] * 1.25), LIP.c];   // 最後一段順著嘴的朝向
+const SP = [[-2.47, 2.75, 0.1], [-3.35, 2.95, 0.15], LIP.c.map((v, i) => v - LIP.d[i] * 1.25), LIP.c];   // 最後一段順著嘴的朝向；根部藏在牆裡（再往裡面會戳進房間）
 function spoutAt(t) { const i = 1 - t, a = i * i * i, b = 3 * i * i * t, c = 3 * i * t * t, d = t * t * t; return [0, 1, 2].map((k) => a * SP[0][k] + b * SP[1][k] + c * SP[2][k] + d * SP[3][k]); }
 
 export function kettle(THREE, lo = 0) {   // lo：0 細、1 手機、2 遠看

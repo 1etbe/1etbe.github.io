@@ -7,7 +7,7 @@
 // 設計（風格詞：Brutalism 為主，混 Rebus 畫謎）
 //   原文第一句「憤怒的聲音像燒開的水壺」，後面整段發生在一個房間裡。這裡把兩個合成一個：水壺就是那個房間，所以不用另外做房間。
 //   畫謎：壺嘴＝嘴、壺耳＝耳。聲音從嘴出來、從耳垂劃過、從耳道鑽進壺身，在裡面出不去。
-//   頻率越低、聲音越大：同一個形狀從刀尖長成長矛、再長成彈頭，後面拖的波也越來越長、越來越寬（全部是同一個網格在 shader 裡變形）。
+//   頻率越低、聲音越大：同一個形狀從刀尖長成長矛、再長成彈頭（全部是同一個網格在 shader 裡變形）。後面本來各拖著一條波，網站主人 2026-12-31 說不用，拿掉了。
 //   正面的窗繃著一片透膜：聲波、血絲、血粉色都長在上面。
 //   混凝土的凸窗、壁柱、格柵在變成鐵的時候全部縮進牆裡（「完全是平的」「沒有地方可以躲」）；鐵牆共振時，沙子排成克拉德尼圖形。
 //   轟、轟、轟之後正面那道牆裂開，所有聲音從裂口衝出去，剩下鐵片一塊一塊掉下來。最後混凝土重新灌上來，水又開始燒。
@@ -141,8 +141,8 @@ export function createKettle(THREE, opts = {}) {
      if(uCrk>0.){float w=crkLine(vQ,cr),hot=smoothstep(.34,0.,cr.x)*uTear;vec3 e=ember(1.1+.3*uHeat)*glowK();col=mix(col,e,w*(1.-uTear)*.95);al=max(al,w*(1.-uTear));col+=ember(.24+.95*uHeat)*hot*glowK();al=max(al,hot);}
      gl_FragColor=vec4(tone(col),clamp(al,0.,1.));}`, { transparent: true, depthWrite: false, side: THREE.DoubleSide }), { renderOrder: 4, frustumCulled: false });
 
-  // ── 聲音：刀尖 → 長矛 → 彈頭，後面拖著自己的波。每一個沿著一條會在牆上反彈的路走（路在 shader 裡摺回來，不用每幀算）──
-  const NS = phone ? 18 : 28, NU = phone ? 58 : 84, NA = phone ? 5 : 7;
+  // ── 聲音：刀尖 → 長矛 → 彈頭。每一個沿著一條會在牆上反彈的路走（路在 shader 裡摺回來，不用每幀算）；本身是硬的，不會跟著路彎，撞牆時整支轉過去 ──
+  const NS = phone ? 18 : 28, NU = phone ? 30 : 44, NA = phone ? 6 : 9;
   const sounds = (() => {
     const P = [], I = []; for (let i = 0; i <= NU; i++) for (let j = 0; j <= NA; j++) P.push(i / NU, j / NA, 0); for (let i = 0; i < NU; i++) for (let j = 0; j < NA; j++) { const a = i * (NA + 1) + j; I.push(a, a + 1, a + NA + 2, a, a + NA + 2, a + NA + 1); }
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.instanceCount = NS;
@@ -151,8 +151,8 @@ export function createKettle(THREE, opts = {}) {
       const m = hero ? -1 : [0, 1, 2, 2, 1][i % 5] + 0; S.push(hero ? -1 : (i - 0.5) / (NS - 1), m, hero ? 1 : 0.36 + 0.34 * r(), r());
       const az = (i % 2 ? 1 : -1) * (0.16 + 0.85 * r()), el = 0.02 + 0.55 * r() * r(); G.push(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); }
     const inst = (n, a, k) => g.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(a), k)); inst('aP', A, 4); inst('aD', D, 4); inst('aS', S, 4); inst('aG', G, 3);
-    const m = mat(`attribute vec4 aP,aD,aS;attribute vec3 aG;uniform float uTravel,uTb,uOut,uCrowd,uHero,uPitch,uAmp;uniform vec3 uGate;varying vec3 vP,vN;varying vec4 vS;varying vec2 vF;${LIT}
-      vec3 fold(vec3 x){const vec3 H=vec3(1.95,1.42,1.12);vec3 z=mod(x/H+1.,4.);return vec3(0.,3.30,.05)+H*(1.-abs(z-2.));}
+    const m = mat(`attribute vec4 aP,aD,aS;attribute vec3 aG;uniform float uTravel,uTb,uOut,uCrowd,uHero,uPitch;uniform vec3 uGate;varying vec3 vP,vN;varying vec4 vS;varying vec2 vF;${LIT}
+      vec3 fold(vec3 x){const vec3 H=vec3(1.90,1.40,1.00);vec3 z=mod(x/H+1.,4.);return vec3(0.,3.20,.25)+H*(1.-abs(z-2.));}
       vec3 path(float s){float e=aP.w+aD.w*uTb;if(uOut<=0.||s<e)return fold(aP.xyz+aD.xyz*s);
        vec3 a=fold(aP.xyz+aD.xyz*e),g=uGate+vec3(aG.x*.35,(aS.w-.5)*.9,0.);float v=s-e,l=distance(a,g);return v<l?mix(a,g,v/l):g+aG*(v-l);}
       float mix3(vec3 v,float m){return m<1.?mix(v.x,v.y,m):mix(v.y,v.z,m-1.);}
@@ -161,30 +161,28 @@ export function createKettle(THREE, opts = {}) {
        float b=.105*pow(clamp(w/.30,0.,1.),.62)*(1.-.10*w);vec2 k=vec2(b,b*.16);
        float c=.010+.105*min(w/.8,1.);if(w>.78)c=mix(c,.27,smoothstep(.78,.80,w)*(1.-smoothstep(.855,.875,w)));if(w>.86)c=mix(c,.050,smoothstep(.86,.875,w));vec2 j=vec2(c);
        float s=.34*pow(sin(min(w/.56,1.)*1.5708),.72);if(w>.60)s*=.92+.10*step(.80,w)*step(w,.88);s*=1.-smoothstep(.975,1.,w);vec2 t=vec2(s);
-       return m<1.?mix(k,j,smoothstep(0.,1.,m)):mix(j,t,smoothstep(0.,1.,m-1.));}
+       return (m<1.?mix(k,j,smoothstep(0.,1.,m)):mix(j,t,smoothstep(0.,1.,m-1.)))*(1.-step(.999,w));}   // 尾端封起來
       void main(){float u=position.x,a=position.y*6.2831853,hero=step(aS.x,-.5),m=hero>.5?uPitch:aS.y,sz=aS.z*mix(smoothstep(0.,.10,uCrowd-aS.x*.92),uHero,hero);
-       float LP=mix3(vec3(1.35,2.3,1.35),m)*sz,LT=mix3(vec3(1.3,1.9,2.9),m)*sz,hd=step(u,.44),w=hd>.5?u/.44:(u-.44)/.56,off=hd>.5?w*LP:LP+w*LT;
-       float v=max(0.,uOut-(aS.x<0.?0.:aS.x)*7.)*(.8+.5*aS.w),head=aP.w+aD.w*uTravel+(uOut>0.?v:0.),s=head-off;
-       vec3 c=path(s),c2=path(s+.05),T=c2-c;T=length(T)>1e-4?normalize(T):aD.xyz;vec3 N=vec3(0.,1.,0.)-T*T.y;N=length(N)>.05?normalize(N):vec3(1.,0.,0.);vec3 B=cross(T,N);
-       vec2 R;float am=0.;
-       if(hd>.5){R=prof(w,m)*sz;c+=N*(m<1.?(1.-m)*.30*w*w*sz:0.);}   // 刀有一點弧度
-       else{R=vec2(mix3(vec3(.015,.024,.036),m)*mix(1.,.40,w)*(.35+.65*sz));float lam=mix3(vec3(.20,.42,1.05),m)*(.45+.55*sz);am=mix3(vec3(.045,.11,.23),m)*(.55+.75*uAmp)*sz*smoothstep(0.,.14,w)*(1.-.35*w);
-        c+=N*(sin(off/lam*6.2832+uT*9.)*am+(m<1.?(1.-m)*.30*sz*(1.-smoothstep(0.,.3,w)):0.));}
-       vec3 n=normalize(N*cos(a)/max(R.x,.002)+B*sin(a)/max(R.y,.002));if(hd>.5){vec2 R2=prof(min(w+.02,1.),m)*sz;n=normalize(n+T*(R2.x-R.x)/(.02*max(LP,.1)));}
-       vec3 p=c+N*cos(a)*R.x+B*sin(a)*R.y;float far=distance(c,uGate);p=mix(p,c,uOut>0.?smoothstep(26.,44.,far):0.);if(sz<.004)p=vec3(0.,3.2,0.);
-       vP=p;vN=n;vS=vec4(hd>.5?w:-1.-w,a,m,aS.w);vF=vec2(sz,uOut>0.?smoothstep(0.,2.,far):0.);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`, `
+       float LP=mix3(vec3(1.35,2.3,1.35),m)*sz,w=u;
+       float v=max(0.,uOut-(aS.x<0.?0.:aS.x)*7.)*(.8+.5*aS.w),head=aP.w+aD.w*uTravel+(uOut>0.?v:0.);
+       // 中心在路上，方向＝頭尾兩點的連線：反彈時整支轉過去
+       vec3 M=path(head-LP*.5),T=path(head)-path(head-LP);T=length(T)>1e-3?normalize(T):aD.xyz;vec3 N=vec3(0.,1.,0.)-T*T.y;N=length(N)>.05?normalize(N):vec3(1.,0.,0.);vec3 B=cross(T,N);
+       // 碰到牆就沿著牆滑過去：兩端都不會戳進牆、壁柱、樑和透膜（衝出裂口時放開）
+       vec3 e=max(vec3(1.79,1.60,1.16)-abs(T)*LP*.5-.36*sz*sqrt(max(1.-T*T,0.)),0.);const vec3 Cb=vec3(0.,3.11,.26);M=mix(clamp(M,Cb-e,Cb+e),M,smoothstep(0.,1.2,v));
+       vec2 R=prof(w,m)*sz,R2=prof(min(w+.02,.998),m)*sz;vec3 c=M+T*LP*(.5-w)+N*(m<1.?(1.-m)*.30*(w*w-.33)*sz:0.);   // 刀有一點弧度
+       vec3 n=normalize(N*cos(a)/max(R.x,.002)+B*sin(a)/max(R.y,.002));n=w>.998?-T:normalize(n+T*(R2.x-R.x)/(.02*max(LP,.1)));
+       vec3 p=c+N*cos(a)*R.x+B*sin(a)*R.y;float far=distance(M,uGate);p=mix(p,M,uOut>0.?smoothstep(26.,44.,far):0.);if(sz<.004)p=vec3(0.,3.2,0.);
+       vP=p;vN=n;vS=vec4(w,a,m,aS.w);vF=vec2(sz,uOut>0.?smoothstep(0.,2.,far):0.);gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);}`, `
       varying vec3 vP,vN;varying vec4 vS;varying vec2 vF;uniform float uVein,uBlood,uHeat,uIron;${LIT}
       void main(){vec3 N=normalize(vN),V=normalize(uEye-vP),R=reflect(-V,N);if(dot(N,V)<0.)N=-N;float w=vS.x,a=vS.y,m=vS.z,out_=vF.y,nv=max(dot(N,V),0.);
        vec3 l=mix(ambient(N)*.55+uGl*.55+.10,ambient(N)+sunCol()*max(dot(N,uSunL),0.),out_),col;vec3 hot=mix(vec3(.88,.95,1.),vec3(1.,.13,.12),clamp(uVein*.75+uBlood*.4+m*.22,0.,1.));
-       if(w<0.){ // 波：破音的地方斷斷續續
-        float g=vn(vec3(vP*34.+uT*3.));if(m<.8&&g<.26*(1.-m))discard;col=hot*(.62+.5*glowK()*(.6+.4*nv));}
-       else{
+       {
         float edge=smoothstep(.20,.75,-cos(a)),ha=smoothstep(.02,-.02,cos(a)+.30+.10*sin(w*40.)+.05*sin(w*97.));   // 刀：刃口一條白、刃文
         vec3 bl=mix(vec3(.20,.23,.27),vec3(.80,.86,.92),ha)*l+ambient(R)*.55+sunCol()*pow(max(dot(R,uSunL),0.),40.)*.8+edge*.12;
         float sp=smoothstep(.46,.50,abs(fract(w*5.+a/6.2832)-.5)*2.);vec3 lc=w>.785&&w<.865?vec3(.34,.36,.40):w>.865?vec3(.16,.08,.045):mix(vec3(.80,.74,.62),vec3(.56,.035,.045),sp);vec3 la=lc*l*1.25+ambient(R)*pow(1.-nv,3.)*.5;   // 長矛：紅白螺旋、護手盤
         vec3 sc=w<.12?vec3(.62,.42,.14):w>.80&&w<.88?vec3(.58,.24,.09):vec3(.075,.080,.085);vec3 sh=sc*l*1.3+ambient(R)*(.16+.5*pow(1.-nv,3.))+sunCol()*pow(max(dot(R,uSunL),0.),30.)*.7;   // 彈頭：黃銅尖、銅帶
         col=m<1.?mix(bl,la,smoothstep(.25,.75,m)):mix(la,sh,smoothstep(.25,.75,m-1.));col+=hot*pow(1.-nv,2.2)*(.20+.35*uBlood)*glowK();}
-       {float h=(.34+.26*uHeat)*out_*(w<0.?1.+w*.0-.7*(-w-1.):1.);col=col*(1.-.45*out_*step(0.,w))+ember(h)*.85*glowK();}
+       col=col*(1.-.45*out_)+ember((.34+.26*uHeat)*out_)*.85*glowK();
        gl_FragColor=vec4(tone(col),1.);}`, { side: THREE.DoubleSide });
     return add(g, m, { frustumCulled: false, raycast: none });
   })();
