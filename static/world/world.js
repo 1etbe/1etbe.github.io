@@ -291,7 +291,7 @@ function buildIsland(i) {
   });
 
   const n3d = onIsland.length + living.length;
-  const lab = label(i.name, `${i.posts.length} 篇文字` + (n3d ? ` · ${n3d} 件 3D` : ''), n3d ? 'live' : '', () => focusIsland(i));
+  const lab = label(i.name, [i.posts.length || !n3d ? `${i.posts.length} 篇文字` : '', n3d ? `${n3d} 件 3D` : ''].filter(Boolean).join(' · '), n3d ? 'live' : '', () => focusIsland(i));
   lab.position.set(0, i.labelY ?? (onIsland.length ? 16 : living.length ? 10 : 8), 0);
   g.add(lab);
   scene.add(g);
@@ -442,7 +442,7 @@ function showCard(kind, data, island) {
   card.replaceChildren();
   const x = h('button', { className: 'x', textContent: '關閉', onclick: closeCard });
   if (kind === 'island') {
-    card.append(x, h('div', { className: 'tag', textContent: `島 · ${data.posts.length} 篇文字` }), h('h2', { textContent: data.name }));
+    card.append(x, h('div', { className: 'tag', textContent: '島' + (data.posts.length ? ` · ${data.posts.length} 篇文字` : '') }), h('h2', { textContent: data.name }));
     if (data.works.length) {
       const acts = h('div', { className: 'acts' });
       data.works.forEach((w) => acts.append(enterBtn(w, `進入〈${w.title}〉`)));
