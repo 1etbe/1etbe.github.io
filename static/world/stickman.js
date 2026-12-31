@@ -36,6 +36,8 @@ export const OUTFITS = {
   alchemist: { paint: 10, make: (b) => { b.torso([[0.3, 0.198], [0.6, 0.168], [0.8, 0.13], [0.95, 0.112], [1.12, 0.12]], 2); b.sleeves(2, 0.86, 3); b.legs(5, 0.46); b.collar(1.25, 3); b.goggles(); } },
   // 表演者：到腰的晚宴短外套、寬腰封、領結（跑步時沒有會飄起來穿模的下襬；翻領由作品的 shader 畫，害怕別人嫉妒的心情 works/envy 用）
   dinner: { paint: 11, make: (b) => { b.torso([[0.79, 0.115], [0.93, 0.105], [1.12, 0.114]], 2); b.sleeves(2, 0.86, 3); b.trousers(4); b.sash(); b.collar(1, 3); b.bow(); } },
+  // 戴著紅色耳機的短袖襯衫（憤怒的聲音 works/kettle 用：手按在耳機上）
+  listener: { paint: 3, make: (b) => { b.torso([[0.785, 0.104], [0.95, 0.1], [1.12, 0.109]], 3); b.sleeves(3, 0.12); b.trousers(4); b.belt(); b.collar(); b.phones(); } },
   knit:   { paint: 9, make: (b) => { b.torso([[0.68, 0.146], [0.8, 0.124], [0.94, 0.103], [1.12, 0.111]], 2, 0.95); b.sleeves(2, 0.9, 2); b.skirt([[0.2, 0.19], [0.42, 0.168], [0.68, 0.13], [0.84, 0.095]]); b.legs(0, 0); } },
 };
 
