@@ -25,43 +25,46 @@ export function createGuppy(THREE, opts = {}) {
   const group = new THREE.Group(); group.scale.setScalar(scale);
   const tank = new THREE.Group(); tank.position.y = opts.stand ? STAND_H : 0; group.add(tank);
 
+  // 不會動的零件：同一種材質合成一個網格，一次畫完（2026-12-31；以前一塊一塊畫，進入後光這件就 85 次）
+  const merged = (list, m) => { const g = mergeGeometries(list); list.forEach((x) => x.dispose()); return new THREE.Mesh(g, m); };
+
   // ── 木櫃（世界裡魚缸放在上面）──
   if (opts.stand) {
     const wood = new THREE.MeshStandardMaterial({ color: 0x3b2a1f, roughness: 0.75 }), dark = new THREE.MeshStandardMaterial({ color: 0x1c140e, roughness: 0.8 }), metal = new THREE.MeshStandardMaterial({ color: 0x9a9286, roughness: 0.35, metalness: 0.8 });
-    const add = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; group.add(o); return o; };
+    const parts = new Map(), add = (w, h, d, m, x, y, z) => { if (!parts.has(m)) parts.set(m, []); parts.get(m).push(new THREE.BoxGeometry(w, h, d).translate(x, y, z)); };
     add(0.64, 0.58, 0.34, wood, 0, 0.31, 0);                 // 櫃身
     add(0.66, 0.025, 0.36, wood, 0, STAND_H - 0.0125, 0);    // 檯面
     add(0.6, 0.03, 0.3, dark, 0, 0.015, 0);                  // 踢腳
     add(0.003, 0.5, 0.004, dark, 0, 0.32, 0.171);            // 兩扇門的縫
     for (const sx of [-1, 1]) add(0.012, 0.06, 0.01, metal, sx * 0.03, 0.4, 0.175);   // 把手
+    for (const [m, l] of parts) group.add(merged(l, m));   // 同一種材質合成一塊
   }
 
   // ── 魚缸：玻璃、邊緣的綠、黑色上框、燈架；水面、水的顏色 ──
-  const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xeefcf8, transparent: true, opacity: 0.1, roughness: 0.03, metalness: 0, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.4 * ENVK });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0xeefcf8, transparent: true, opacity: 0.1, roughness: 0.03, metalness: 0, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.4 * ENVK });
   const edgeMat = new THREE.MeshStandardMaterial({ color: 0x8fd6c8, transparent: true, opacity: 0.55, roughness: 0.1 });
   const blackMat = new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.4 });
   const gT = 0.006;
-  for (const [w, h, x, y, z, ry] of [[TW, TH, 0, TH / 2, TD / 2 + gT / 2, 0], [TW, TH, 0, TH / 2, -TD / 2 - gT / 2, 0], [TD, TH, -TW / 2 - gT / 2, TH / 2, 0, Math.PI / 2], [TD, TH, TW / 2 + gT / 2, TH / 2, 0, Math.PI / 2]]) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glassMat); m.position.set(x, y, z); m.rotation.y = ry; m.renderOrder = 3; tank.add(m);
-  }
-  const box = (w, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); tank.add(m); return m; };
+  // 四片玻璃的正面都朝外：雙面透明會分兩次畫（先背面、再正面），剛好就是先遠的、再近的
+  const glass = merged([[TW, 0, TD / 2 + gT / 2, 0], [TW, 0, -TD / 2 - gT / 2, Math.PI], [TD, -TW / 2 - gT / 2, 0, -Math.PI / 2], [TD, TW / 2 + gT / 2, 0, Math.PI / 2]].map(([w, x, z, ry]) => new THREE.PlaneGeometry(w, TH).rotateY(ry).translate(x, TH / 2, z)), glassMat); glass.renderOrder = 3; tank.add(glass);
+  const edges = [], frame = [], box = (w, h, d, mat, x, y, z) => { (mat === edgeMat ? edges : frame).push(new THREE.BoxGeometry(w, h, d).translate(x, y, z)); };
   box(TW + 2 * gT, gT, TD + 2 * gT, edgeMat, 0, -gT / 2, 0);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(gT, TH, gT, edgeMat, sx * (TW / 2 + gT / 2), TH / 2, sz * (TD / 2 + gT / 2));
+  for (const sz of [-1, 1]) for (const sx of [-1, 1]) box(gT, TH, gT, edgeMat, sx * (TW / 2 + gT / 2), TH / 2, sz * (TD / 2 + gT / 2));
   for (const sz of [-1, 1]) box(TW + 2 * gT, 0.008, 0.012, blackMat, 0, TH + 0.004, sz * (TD / 2 + 0.003));
   for (const sx of [-1, 1]) box(0.012, 0.008, TD, blackMat, sx * (TW / 2 + 0.003), TH + 0.004, 0);
   for (const sx of [-1, 1]) { box(0.006, 0.1, 0.006, blackMat, sx * 0.28, TH + 0.05, -0.12); box(0.006, 0.006, 0.05, blackMat, sx * 0.28, TH + 0.1, -0.1); }
   box(0.58, 0.006, 0.03, blackMat, 0, TH + 0.1, -0.075);
-  const led = box(0.55, 0.002, 0.022, new THREE.MeshBasicMaterial({ color: 0xf4fbff }), 0, TH + 0.0965, -0.075); led.castShadow = false;
+  tank.add(merged(edges, edgeMat), merged(frame, blackMat));
+  const led = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.002, 0.022).translate(0, TH + 0.0965, -0.075), new THREE.MeshBasicMaterial({ color: 0xf4fbff })); tank.add(led);
   // 水面（淺淺的波）與水的顏色（從玻璃外看進去有一點青綠）
-  const surf = new THREE.Mesh(new THREE.PlaneGeometry(TW, TD, 48, 24).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: 0xcfeeee, transparent: true, opacity: 0.35, roughness: 0.04, metalness: 0, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2 * ENVK }));
+  const surf = new THREE.Mesh(new THREE.PlaneGeometry(TW, TD, 48, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xcfeeee, transparent: true, opacity: 0.35, roughness: 0.04, metalness: 0, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, envMapIntensity: 1.2 * ENVK }));
   envMats.push(glassMat, surf.material);
   surf.position.y = WY; surf.renderOrder = 2;
   surf.material.onBeforeCompile = (sh) => { sh.uniforms.uT = U.uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.y += .0012*sin(position.x*60.+uT*1.7)+.0008*sin(position.z*80.-uT*2.3);').replace('#include <beginnormal_vertex>', 'vec3 objectNormal=normalize(vec3(-.072*cos(position.x*60.+uT*1.7),1.,-.064*cos(position.z*80.-uT*2.3)));\n#ifdef USE_TANGENT\nvec3 objectTangent=vec3(tangent.xyz);\n#endif'); };
   tank.add(surf);
-  const tintMat = (side, k) => new THREE.MeshBasicMaterial({ color: 0x2f7f86, transparent: true, opacity: P.tint * k, depthWrite: false, side });
-  const waterBox = new THREE.BoxGeometry(TW - 0.002, WY, TD - 0.002).translate(0, WY / 2, 0);
-  const tintBack = new THREE.Mesh(waterBox, tintMat(THREE.BackSide, 1.6)), tintFront = new THREE.Mesh(waterBox, tintMat(THREE.FrontSide, 0.6));
-  tintBack.renderOrder = 1; tintFront.renderOrder = 2; tank.add(tintBack, tintFront);
+  // 水的顏色很淡（tint 0.01）：前後兩層合成一層，少鋪一次畫面，看起來差不到一級亮度
+  const water = new THREE.Mesh(new THREE.BoxGeometry(TW - 0.002, WY, TD - 0.002).translate(0, WY / 2, 0), new THREE.MeshBasicMaterial({ color: 0x2f7f86, transparent: true, opacity: P.tint * 2.2, depthWrite: false, side: THREE.BackSide }));
+  water.renderOrder = 1; tank.add(water);
   // ── 底沙（高低起伏、細砂顆粒、水面的光紋）──
   {
     const g = new THREE.PlaneGeometry(TW, TD, 90, 45).rotateX(-Math.PI / 2), p = g.attributes.position, col = new Float32Array(p.count * 3), rnd = mulberry(5);
@@ -104,10 +107,10 @@ float grain(vec2 p){return fract(sin(dot(floor(p*900.),vec2(12.9898,78.233)))*43
       }
       for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, sideMat); m.receiveShadow = true; tank.add(m);
+      return g;
     };
     const hx = TW / 2 - e, hz = TD / 2 - e;
-    wall(-hx, hz, hx, hz); wall(-hx, -hz, hx, -hz); wall(-hx, -hz, -hx, hz); wall(hx, -hz, hx, hz);
+    tank.add(merged([wall(-hx, hz, hx, hz), wall(-hx, -hz, hx, -hz), wall(-hx, -hz, -hx, hz), wall(hx, -hz, hx, hz)], sideMat));
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(TW - 2 * e, TD - 2 * e).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 1, side: THREE.DoubleSide }));
     floor.position.y = 0.0006; tank.add(floor);
   }
@@ -248,31 +251,46 @@ void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d);if(r>.25)discard;gl_FragCol
     for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aT', new THREE.Float32BufferAttribute(at, 1)); g.setIndex(idx); g.computeVertexNormals(); return g;
   }
-  const BODY = bodyGeo(false), BODY_F = bodyGeo(true), DORSAL = dorsalGeo(); let TAIL = tailGeo(false), TAIL_F = tailGeo(true);
   // 眼睛：像日晷那隻鳥，只是一顆貼在頭側的小圓黑點（沒有眼白、沒有反光）
   const EYE = new THREE.SphereGeometry(0.00085, 12, 8);
   const eyeMat = new THREE.MeshStandardMaterial({ color: 0x040405, roughness: 0.65, metalness: 0 });
   // 擺尾：身體從頭到尾越擺越大，尾鰭接著同一個波，再加一點旗子般的波紋
-  const bend = (m, u, fin) => { m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u, U);
-    sh.vertexShader = 'uniform float uPh,uAmp,uT;attribute float aT;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  const bend = (m, fin) => { m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'uniform float uT;attribute float aT;attribute vec2 aBe;\n#define uPh aBe.x\n#define uAmp aBe.y\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
  float wv=sin(uPh-aT*4.6)*uAmp*(.12+aT*aT*1.25);transformed.z+=wv;` + (fin ? `
  transformed.z+=sin(uT*7.+aT*9.+position.y*600.)*.0007*max(aT-1.,0.)*uAmp/.0015;` : ''));
   }; return m; };
-  const fish = [];
+  // 魚群：公、母各一組，身體一次、鰭一次，眼睛全部一次（instancing；以前一條魚 7 次，六條 42 次）
+  //   每條魚自己的擺尾（相位、幅度）放在 aBe；鰭是半透明的，每幀照離鏡頭的遠近由遠到近排
+  const fish = [], HOLD = new THREE.Sphere(new V3(0, TH / 2, 0), 0.4), NF = [Math.ceil(P.count / 2), Math.floor(P.count / 2)];
+  const swarm = (geo, mat, n, order) => { const m = new THREE.InstancedMesh(geo, mat, n); m.boundingSphere = HOLD; m.renderOrder = order; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); tank.add(m); return m; };
+  const schools = [0, 1].map((k) => {
+    const fem = k === 1, aBe = new THREE.InstancedBufferAttribute(new Float32Array(NF[k] * 2), 2).setUsage(THREE.DynamicDrawUsage);
+    const bodyMat = bend(new THREE.MeshPhysicalMaterial({ color: fem ? P.fbody : P.body, vertexColors: true, map: scaleTex, metalness: fem ? 0.35 : 0.55, roughness: fem ? 0.4 : 0.32, iridescence: P.irid * (fem ? 0.4 : 1), iridescenceIOR: 1.6, iridescenceThicknessRange: [380, 480], sheen: 1, sheenColor: new THREE.Color(0x2a4dff), sheenRoughness: 0.35, clearcoat: 0.9, clearcoatRoughness: 0.12, envMapIntensity: ENVK }), false);
+    const finMat = bend(new THREE.MeshPhysicalMaterial({ color: fem ? P.ftail : P.tail, map: finTex, transparent: true, opacity: fem ? 0.8 : 1, side: THREE.DoubleSide, forceSinglePass: true, roughness: 0.35, metalness: 0.1, iridescence: P.irid * (fem ? 0.25 : 0.6), iridescenceIOR: 1.5, depthWrite: false, envMapIntensity: ENVK }), true);
+    const body = bodyGeo(fem), dors = dorsalGeo(); if (fem) dors.scale(0.75, 0.6, 1); const tail = tailGeo(fem), fins = mergeGeometries([tail, dors]); tail.dispose(); dors.dispose();   // 尾鰭和背鰭同一種材質，合成一塊
+    body.setAttribute('aBe', aBe); fins.setAttribute('aBe', aBe); envMats.push(bodyMat, finMat);
+    return { aBe, list: [], body: swarm(body, bodyMat, NF[k], 0), fins: swarm(fins, finMat, NF[k], 1) };
+  });
+  const eyes = swarm(EYE, eyeMat, P.count * 2, 0), eyeM = [0, 1].map((k) => [-1, 1].map((s) => new THREE.Matrix4().makeScale(1, 1, 0.45).setPosition(L * 0.262, 0.001, s * (k ? 0.002 : 0.00165))));
   function makeFish(i) {
     const rnd = mulberry(100 + i * 13), fem = i % 2 === 1;
     const u = { uPh: { value: rnd() * 6 }, uAmp: { value: 0.0012 } };
-    const bodyMat = bend(new THREE.MeshPhysicalMaterial({ color: fem ? P.fbody : P.body, vertexColors: true, map: scaleTex, metalness: fem ? 0.35 : 0.55, roughness: fem ? 0.4 : 0.32, iridescence: P.irid * (fem ? 0.4 : 1), iridescenceIOR: 1.6, iridescenceThicknessRange: [380, 480], sheen: 1, sheenColor: new THREE.Color(0x2a4dff), sheenRoughness: 0.35, clearcoat: 0.9, clearcoatRoughness: 0.12, envMapIntensity: ENVK }), u, false);
-    const finMat = bend(new THREE.MeshPhysicalMaterial({ color: fem ? P.ftail : P.tail, map: finTex, transparent: true, opacity: fem ? 0.8 : 1, side: THREE.DoubleSide, roughness: 0.35, metalness: 0.1, iridescence: P.irid * (fem ? 0.25 : 0.6), iridescenceIOR: 1.5, depthWrite: false, envMapIntensity: ENVK }), u, true);
-    const g = new THREE.Group(); g.rotation.order = 'YZX';
-    const body = new THREE.Mesh(fem ? BODY_F : BODY, bodyMat); body.castShadow = true;
-    const tail = new THREE.Mesh(fem ? TAIL_F : TAIL, finMat), dors = new THREE.Mesh(DORSAL, finMat);
-    if (fem) dors.scale.set(0.75, 0.6, 1); tail.renderOrder = dors.renderOrder = 1;
-    g.add(body, tail, dors);
-    for (const s of [-1, 1]) { const e = new THREE.Mesh(EYE, eyeMat); e.position.set(L * 0.262, 0.001, s * (fem ? 0.002 : 0.00165)); e.scale.set(1, 1, 0.45); g.add(e); }
-    const F = { i, fem, k: fem ? 1.25 : 1, g, u, bodyMat, finMat, tail, pos: new V3((rnd() - 0.5) * 0.4, 0.12 + rnd() * 0.15, (rnd() - 0.5) * 0.16), dir: new V3(rnd() - 0.5, 0, rnd() - 0.5).normalize(), sp: 0.03, target: new V3(), tT: 0, mode: 'wander', mT: 2 + rnd() * 4, panic: 0, roll: 0, food: null, rnd };
-    pickT(F); tank.add(g); fish.push(F); envMats.push(bodyMat, finMat); return F;
+    const g = new THREE.Object3D(); g.rotation.order = 'YZX';   // 只拿來算位置和方向，不放進場景
+    const F = { i, fem, k: fem ? 1.25 : 1, g, u, head: new V3(), depth: 0, pos: new V3((rnd() - 0.5) * 0.4, 0.12 + rnd() * 0.15, (rnd() - 0.5) * 0.16), dir: new V3(rnd() - 0.5, 0, rnd() - 0.5).normalize(), sp: 0.03, target: new V3(), tT: 0, mode: 'wander', mT: 2 + rnd() * 4, panic: 0, roll: 0, food: null, rnd };
+    pickT(F); schools[fem ? 1 : 0].list.push(F); fish.push(F); return F;
+  }
+  const cl = new V3(), em = new THREE.Matrix4();
+  function drawFish(camera) {
+    tank.worldToLocal(cl.copy(camera.position)); let n = 0;
+    schools.forEach((S, k) => {
+      for (const F of S.list) { F.g.updateMatrix(); F.depth = F.pos.distanceToSquared(cl); }
+      S.list.sort((a, b) => b.depth - a.depth);
+      S.list.forEach((F, i) => { S.body.setMatrixAt(i, F.g.matrix); S.fins.setMatrixAt(i, F.g.matrix); S.aBe.setXY(i, F.u.uPh.value, F.u.uAmp.value); for (const e of eyeM[k]) eyes.setMatrixAt(n++, em.multiplyMatrices(F.g.matrix, e)); });
+      S.body.instanceMatrix.needsUpdate = S.fins.instanceMatrix.needsUpdate = S.aBe.needsUpdate = true;
+    });
+    eyes.instanceMatrix.needsUpdate = true;
   }
   const BOUND = { x: TW / 2 - 0.035, z: TD / 2 - 0.03, top: WY - 0.02 };
   function pickT(F) { const x = (F.rnd() - 0.5) * 2 * BOUND.x, z = (F.rnd() - 0.5) * 2 * BOUND.z, lo = sandY(x, z) + 0.03; F.target.set(x, lo + F.rnd() * (BOUND.top - lo), z); F.tT = 3 + F.rnd() * 5; }
@@ -348,11 +366,11 @@ void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d);if(r>.25)discard;gl_FragCol
     }
   }
   function updateSpecks(dt, T) {
-    const a = specks.geometry.attributes.position.array;
+    const a = specks.geometry.attributes.position.array; for (const F of fish) F.head.set(L * 0.3 * P.size, 0, 0).applyEuler(F.g.rotation).add(F.pos);   // 魚頭的位置：每條魚算一次就好（以前每顆小點都重算）
     sp.forEach((s, i) => {
       if (s.s === 0) {   // 飄著
         s.p.x += Math.sin(T * 0.21 + i) * 0.0009 * dt; s.p.z += Math.cos(T * 0.17 + i * 1.7) * 0.0009 * dt; s.p.y += Math.sin(T * 0.13 + i * 2.3) * 0.0006 * dt;
-        for (const F of fish) { tmp.set(L * 0.3 * P.size, 0, 0).applyEuler(F.g.rotation).add(F.pos); if (tmp.distanceToSquared(s.p) < (0.0045 * P.size) ** 2) { s.s = 1; s.f = F; s.off.subVectors(s.p, F.pos); s.t = 0; break; } }
+        for (const F of fish) { if (F.head.distanceToSquared(s.p) < (0.0045 * P.size) ** 2) { s.s = 1; s.f = F; s.off.subVectors(s.p, F.pos); s.t = 0; break; } }
       } else if (s.s === 1) {   // 黏在黑鐵的頭上，魚停下來就掉
         s.p.copy(s.f.pos).add(s.off); s.t += dt; if (s.f.sp < 0.012 || s.t > 6) { s.s = 2; s.t = 0; }
       } else if (s.s === 2) {   // 緩緩掉到底部
@@ -381,7 +399,7 @@ void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d);if(r>.25)discard;gl_FragCol
     for (const m of envMats) { m.envMap = envTex; m.needsUpdate = true; }
   };
 
-  // ── 遠看的樣子：整件在畫面裡只有十幾個像素寬時，84 次繪製換成 4 次（三個網格），什麼都不動 ──
+  // ── 遠看的樣子：整件在畫面裡只有十幾個像素寬時，換成 4 次繪製（三個網格），什麼都不動 ──
   //   受光的（木櫃、黑框、底沙）、不受光的（水草，跟著 setLight 亮暗）、透明的（玻璃、水面、燈條；透明度寫在頂點顏色的第四個數）
   let far = null, farDots = null;
   function buildFar() {
@@ -400,9 +418,8 @@ void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d);if(r>.25)discard;gl_FragCol
     for (let i = 0; i < P0.count; i++) { const k = at(P0.getX(i) / TW + 0.5, NX) + NX * (at(P0.getY(i) / WY, NY) + NY * at(P0.getZ(i) / TD + 0.5, NZ)), q = 0.55 + 0.75 * Math.min(1, Math.max(0, (P0.getY(i) - 0.03) / 0.25)); let b = bin.get(k); if (!b) bin.set(k, (b = [0, 0, 0, 0])); b[0]++; b[1] += C0.getX(i) * q; b[2] += C0.getY(i) * q; b[3] += C0.getZ(i) * q; }
     const cw = TW / NX, ch = WY / NY, cd = TD / NZ, full = P0.count / bin.size;
     for (const [k, b] of bin) { const f = Math.min(1, Math.cbrt(b[0] / full)); if (f > 0.35) cube(dots, cw * f, ch * Math.min(1, f + 0.15), cd * f, (k % NX + 0.5) * cw - TW / 2, Y + (Math.floor(k / NX) % NY + 0.5) * ch, (Math.floor(k / NX / NY) + 0.5) * cd - TD / 2, new THREE.Color(b[1] / b[0], b[2] / b[0], b[3] / b[0])); }
-    const mesh = (list, m) => { const g = mergeGeometries(list); list.forEach((x) => x.dispose()); return new THREE.Mesh(g, m); };
     farDots = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color().setScalar(PU.uGain.value) });
-    far = new THREE.Group(); far.add(mesh(lit, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })), mesh(dots, farDots), mesh(clear, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }))); far.children[2].renderOrder = 3; group.add(far);
+    far = new THREE.Group(); far.add(merged(lit, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })), merged(dots, farDots), merged(clear, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }))); far.children[2].renderOrder = 3; group.add(far);
   }
   const near = group.children.slice(); let detail = 1;
   function setDetail(d) {
@@ -422,7 +439,7 @@ void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d);if(r>.25)discard;gl_FragCol
     // 小點不到一個像素時，顯示卡還是會畫滿一個像素，遠一點整缸就變成白的；所以越遠畫越少顆（貼近看、進入後照樣全部）
     const px = 0.0011 * scale * pointScale / Math.max(0.01, camera.position.distanceTo(tank.getWorldPosition(cp)));
     specks.geometry.setDrawRange(0, Math.ceil(P.specks * Math.min(1, (px / 0.5) ** 2)));
-    updateFish(dt); updateSpecks(dt, T); updateFood(dt, T);
+    updateFish(dt); drawFish(camera); updateSpecks(dt, T); updateFood(dt, T);
   }
   // 天色（世界裡）：粒子水草、小點、飼料不受燈照，跟著亮暗
   const speckCol = new THREE.Color(0xe8efe8), foodCol = new THREE.Color(0xc8742e);
@@ -434,7 +451,7 @@ void main(){vec2 d=gl_PointCoord-.5;float r=dot(d,d);if(r>.25)discard;gl_FragCol
   }
   const tankBox = new THREE.Box3(new V3(-TW / 2, 0, -TD / 2), new V3(TW / 2, TH, TD / 2));
   function dispose() {
-    group.traverse((o) => { if (o.geometry) o.geometry.dispose(); const ms = o.material ? [].concat(o.material) : []; for (const m of ms) { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose(); } });
+    group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry) o.geometry.dispose(); const ms = o.material ? [].concat(o.material) : []; for (const m of ms) { for (const k in m) if (m[k] && m[k].isTexture) m[k].dispose(); m.dispose(); } });
     if (envTex) envTex.dispose();
   }
   return {
