@@ -56,9 +56,8 @@ const STANZAS = [
   '”轟” ”轟” ”轟”\n原本的冷鐵加熱\n熱\n轟鳴\n抖動\n三者加成下讓其中一面牆裂了一道裂口\n所有憤怒聲高速衝離了房間\n然後一切都……破碎的鐵聲',
 ];
 const NUM = '0026', TITLE = '憤怒的聲音';
-// 這篇原文沒有寫曲名，所以先沒有配樂（曲名按鈕和音符分頁不出現；正在播別件作品的歌時，播放器照樣停靠在面板最上方）。
-// 之後要加（sound.js 的 KEY 也要跟著改成那首歌的主音）：把 null 換成 { id: 'YouTube 影片編號', url: 'https://music.youtube.com/watch?v=…', name: '歌手 - 歌名' } 就好，其他都接好了
-const SONG = null;
+// 配樂：網站主人 2026-12-31 指定的（作品裡聲音的音高跟著這首歌，見 sound.js 的 KEY）
+const SONG = { id: 'ZVtpax8gJGU', url: 'https://music.youtube.com/watch?v=ZVtpax8gJGU', name: 'Death - Symbolic' };
 let origUrl = null, origLoaded = null;
 const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.4L9 8.9z"/></svg>';
 
