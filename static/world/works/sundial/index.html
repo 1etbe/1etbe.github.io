@@ -164,7 +164,7 @@ renderer.setAnimationLoop(() => {
   if (!window.__ok) { window.__ok = true; msg.style.display = 'none'; }
 });
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ui.resize(); });
-addEventListener('keydown', (e) => { if (e.key === '1' || e.key === '2' || e.key === '3') ui.setStage(+e.key); });
+addEventListener('keydown', (e) => { if (e.key >= '1' && e.key <= '6') ui.setStage(+e.key); });
 window.__sd = sd; window.__ui = ui; window.__cam = camera; window.__controls = controls;
 } catch (e) { console.error(e); msg.textContent = '場景沒有載入成功：' + e.message; }
 </script>

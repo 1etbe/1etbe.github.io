@@ -50,7 +50,7 @@ const CSS = `
 @media(prefers-reduced-motion:reduce){.sd .sd-story,.sd .sd-bar,.sd .sd-chev svg{transition:none!important}}
 `;
 
-// 原文照搬（0028／0031／0032），不可改寫；《曲名》那一行做成音符按鈕
+// 原文照搬（朝 0028／0031／0032、午 0051／0053／0055），不可改寫；《曲名》那一行做成音符按鈕，一律放在開頭
 export const TEXT = {
  "0028": [
   "《The Beatles - Here Comes The Sun》",
@@ -76,12 +76,49 @@ export const TEXT = {
   "風吹時做出俐落的甩動\n風動時產生的曲面 有著一瞬的虹彩\n虹彩隨旗布消失在旗尾\n材料上像極薄的虹彩膜 因薄膜干涉而產生了\n要仔細看才能抓到的亮",
   "單面的虹彩幻動著\n整片旗海\n（或是說山？因為日晷是像巨型大山的）\n則在風吹拂下 相互呼應\n閃動了數億道小小虹彩",
   "風\n好像是低空的飛滑過 背躺在這些旗上 旗子們則一路把風運到遙遠的地平線外"
+ ],
+ "0051": [
+  "《Towa - Move Mf》",
+  "時至正午，太陽與地球之面達到了一天中所最能垂直的程度",
+  "唯一較溫熱的熱影拖曳到了盤面 12:00 的刻度\n正午，除了這片熱影外，廣場上完全沒有活物的蹤跡，除了一些為了確認時間而抵達的視線外",
+  "它們快速掃過，免得熱力旗過強的灼射力暫時也印上他們的標記",
+  "旗子從「朝」時，透著霓虹黃的桿子，帶著透明，透明上又炫著泡沫般的虹彩，轉為了別的型態。",
+  "受熱後的旗布，具有形狀記憶合金的特性，旗布因高熱塑型",
+  "先是變成完全直平的狀態\n接著旗尾不再自由的飄揚，接過指令，上半部變得水平，陽光彷彿大雨般，有重力性的作用，使旗布 360 度轉動。",
+  "每轉 60 度會開展出一扇如雨傘部分的軟膜。\n一開始是軟的，接觸熱後隨即硬化。\n其中也受旗轉的張力作用，拉緊了 60 度，便由軟膜轉成硬板，能聽到膠膜受張力拉緊的聲音，接著無阻的硬化。"
+ ],
+ "0053": [
+  "《Moby - My Weakness》",
+  "旗布每向左轉動60度，膠膜就會延展，硬化後再轉動，延展出新的膠膜",
+  "陽光的熱力穩定的在作用，如落雲般慢，落至旗子上時散出的熱力卻又有巨大的能量，讓它總完成六次轉動。",
+  "完成的階段看起來像是接收信號的衛星圓盤，也像暴風中被吹翻轉的傘",
+  "遠看的話，這樣的接收器有數以億支，每一支都是垂直的插在地上，且整齊的排列著，間隔全都一樣，分成六等分的盤。",
+  "在完成開展的指令後，要做的就是將太陽傾瀉的熱能傳導至地上、至日晷上、至整個中央廣場上。",
+  "六等分盤的中心，也就是旗桿的部分最熱\n桿子從「朝」的螢光黃，深化成紅，最後被烤成了白，一種代表了絕對權力的白。",
+  "熱能由白桿底接地處向下散射，土地、石材、磚紅色磁磚，無一倖免的轉收了這種如白噪音般的純熱。"
+ ],
+ "0055": [
+  "《Massive Attack - Angel》",
+  "\u200b中午時段的增溫還在持續。",
+  "陽光仍如落雪般降落著，降到了六等分盤上便化成水滴，往旗桿中心集中。",
+  "導向地面的熱太多，地底接收不住，便在桿子與地表接觸的那層溢出。",
+  "一樣是中心最高溫，而高溫延地表發散。\n旗之間排列是正方形。\n發散的熱烤出的弧線是圓形。\n兩者的邊剛好相碰。",
+  "所有的旗子整支都是白色，它們卻不留下讓人遮陰的影子。",
+  "這時的日晷，在精神上全被熱、旗子、與重力填滿，它感覺要吐了，但尖角還是標出了時間。\n12：15 分。",
+  "聽得出來有電吉它 Fuzz 的破音。\n如工業機吼叫，刮磨出熱鐵顆粒，顆粒本身也是燙的，聽久了會麻，接著是耳鳴，分貝可能有過 80。",
+  "我不禁懷疑，聖經裡的天使降下時也是這種聲音嗎？",
+  "分貝顆粒飛往空中，其中一粒穿過了我的胸膛，在我的後背處擊打我，從內而外的，內收的一陣震動。",
+  "我的身體吸了一部分的聲音，肺有點停住的感覺，接著顆粒就以較小的形態穿離我的後背口。",
+  "那不是我能待的地方，我得離開。"
  ]
 };
 export const POSTS = [
   { num: '0028', title: '日晷 朝', song: 'xUNqsfFUwhY' },
   { num: '0031', title: '日晷 朝 2', song: 'xVsa7whnDfU' },
   { num: '0032', title: '日晷 朝 3', song: 'DxdKr5PmlPw' },
+  { num: '0051', title: '日晷 午', song: 'kofrPBBmpqU' },
+  { num: '0053', title: '日晷 午 2', song: '8miMg3xBN2s' },
+  { num: '0055', title: '日晷 午 3', song: 'hbe3CQamF8k' },
 ];
 const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.4L9 8.9z"/></svg>';
 const SONG_RE = /^《\s*(.+?)\s*》$/;
@@ -96,11 +133,11 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   root.innerHTML = `
 <aside class="sd-story" aria-label="原文"><button class="sd-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="sd-tab" aria-expanded="false">文字</button><button class="sd-mic" type="button" aria-pressed="false">${NOTE}</button><div class="sd-pcard" hidden></div><div class="sd-inner"></div></aside>
 <div class="sd-bar" role="toolbar" aria-label="日晷控制">
-<button data-stage="1">朝</button><button data-stage="2">朝 2</button><button data-stage="3">朝 3</button><button class="b-all">全景</button><button class="b-bird">看鳥</button><button class="b-air" aria-pressed="false">空氣聲</button>
+<button data-stage="1">朝</button><button data-stage="2">朝 2</button><button data-stage="3">朝 3</button><button data-stage="4">午</button><button data-stage="5">午 2</button><button data-stage="6">午 3</button><button class="b-all">全景</button><button class="b-bird">看鳥</button><button class="b-air" aria-pressed="false">空氣聲</button>
 </div>`;
   document.body.append(root);
   const q = (s) => root.querySelector(s);
-  const lv = titleBar(root, { id: 'sundial', title: '日晷', note: '0028 · 0031 · 0032 · writing\n天亮之前的廣場。等那道光，看熱力旗一面一面插滿。', host, onExit });   // 左上的小標題列；lv 是下面那行狀態
+  const lv = titleBar(root, { id: 'sundial', title: '日晷', note: '0028 · 0031 · 0032 · 0051 · 0053 · 0055 · writing\n朝：天亮之前的廣場。等那道光，看熱力旗一面一面插滿。\n午：旗布受熱轉開六次，張成六等分的圓盤，把太陽導到地上。', host, onExit });   // 左上的小標題列；lv 是下面那行狀態
   const story = q('.sd-story'), inner = q('.sd-inner'), tab = q('.sd-tab'), pcard = q('.sd-pcard'), mic = q('.sd-mic');
   // 世界裡要能貼近旗子和早餐：暫時把相機的 near 調小，離開時還原
   const near0 = camera.near;
@@ -181,18 +218,25 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
   function flyTo(key, instant) {
     const v = core.views[key]();
-    if (innerWidth < innerHeight && (key === 1 || key === 'all')) { // 直式手機：退遠一點
-      const d = new THREE.Vector3(...v.pos).sub(new THREE.Vector3(...v.aim)); v.pos = new THREE.Vector3(...v.aim).addScaledVector(d, 1.5).toArray();
+    if (innerWidth < innerHeight && (key === 1 || key === 'all' || key === 5)) { // 直式手機：退遠一點
+      const d = new THREE.Vector3(...v.pos).sub(new THREE.Vector3(...v.aim)); v.pos = new THREE.Vector3(...v.aim).addScaledVector(d, key === 5 ? 1.25 : 1.5).toArray();
     }
     const p1 = core.toWorld(v.pos), a1 = core.toWorld(v.aim);
     if (instant || reduce) { camera.position.copy(p1); controls.target.copy(a1); fly = null; return; }
     fly = { t: 0, p0: camera.position.clone(), a0: controls.target.clone(), p1, a1 };
   }
+  // 午：這一刻對應的原文
+  function noonLine() {
+    const N = core.NOON_T, t = S.t;
+    if (S.stage === 4) return t < N.grid + .9 ? '時至正午' : t < N.level ? '先是變成完全直平的狀態' : t < N.turn ? '上半部變得水平' : S.open < 7.9 ? '每轉 60 度會開展出一扇如雨傘部分的軟膜。' : '接著無阻的硬化。';
+    if (S.stage === 5) return S.open < 8 ? '讓它總完成六次轉動。' : t < 11 ? '像是接收信號的衛星圓盤' : t < 15 ? '深化成紅' : t < 21 ? '最後被烤成了白' : '無一倖免的轉收了這種如白噪音般的純熱。';
+    return S.hero >= 0 ? '其中一粒穿過了我的胸膛' : t < 4 ? '陽光仍如落雪般降落著' : t < 8 ? '兩者的邊剛好相碰。' : t < 12 ? '所有的旗子整支都是白色' : t < 15 ? '12：15 分。' : '聽得出來有電吉它 Fuzz 的破音。';
+  }
   let lastHi = '';
   function highlight() {
     // 每一段（朝、朝 2、朝 3）都整篇一起亮，不照時間一段一段換；只有左上的狀態字跟著朝的畫面走
     const T = core.T, num = cur().num, on = TEXT[num].map((_, i) => [num, i]);
-    const lvT = S.stage === 1 ? (S.t < T.night ? '凌晨的時分' : S.t < T.sweep ? '一道微光從地平射出' : S.sweep < Math.PI * 2 ? '線在掃動後，擴展了領地' : '熱力旗插滿了廣場') : S.stage === 2 ? '風的形狀被拓印在旗海上' : '從我坐著的草地上';
+    const lvT = S.stage === 1 ? (S.t < T.night ? '凌晨的時分' : S.t < T.sweep ? '一道微光從地平射出' : S.sweep < Math.PI * 2 ? '線在掃動後，擴展了領地' : '熱力旗插滿了廣場') : S.stage === 2 ? '風的形狀被拓印在旗海上' : S.stage === 3 ? '從我坐著的草地上' : noonLine();
     const key = JSON.stringify(on) + lvT; if (key === lastHi) return; lastHi = key;
     for (const num in paraEls) paraEls[num].forEach((el) => el.classList.remove('on'));
     for (const [num, i] of on) paraEls[num][i].classList.add('on');
@@ -230,14 +274,31 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     }
     audio.on = !audio.on; audio.ctx.resume(); bAir.setAttribute('aria-pressed', String(audio.on));
   };
-  let tAir = 0;
+  let tAir = 0, nA = null, lastStep = 0, lastHit = 0;
+  // 午的聲音（同一顆「空氣聲」按鈕）：膠膜拉緊、硬化（沒有音高）；熱像白噪音；午 3 的 Fuzz 破音跟著《Massive Attack - Angel》的主音 C（Hooktheory：C Phrygian、Klang：C 小調），只用 C 和五度 G
+  function noonSound() {
+    const c = audio.ctx, now = c.currentTime, on = audio.on ? 1 : 0;
+    if (!nA) {
+      if (S.stage < 4) return; nA = { heat: c.createGain(), fuzz: c.createGain(), ring: c.createGain() }; nA.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = nA.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource(); src.buffer = nA.noise; src.loop = true; const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900; src.connect(hp).connect(nA.heat).connect(c.destination); src.start();
+      const ws = c.createWaveShaper(), lp = c.createBiquadFilter(), cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.sign(x) * (1 - Math.exp(-Math.abs(x) * 9)); } ws.curve = cv; lp.type = 'lowpass'; lp.frequency.value = 1900; lp.Q.value = .8; ws.connect(lp).connect(nA.fuzz).connect(c.destination);
+      for (const [f, a] of [[32.703, .5], [65.406, .5], [65.8, .35], [98.1, .3]]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.value = f; g.gain.value = a; o.connect(g).connect(ws); o.start(); } const gr = c.createBufferSource(), gg = c.createGain(); gr.buffer = nA.noise; gr.loop = true; gg.gain.value = .10; gr.connect(gg).connect(ws); gr.start();
+      const o = c.createOscillator(); o.frequency.value = 4186; o.connect(nA.ring).connect(c.destination); o.start();   // 耳鳴：很高的 C
+      for (const k of ['heat', 'fuzz', 'ring']) nA[k].gain.value = 0; lastStep = S.steps; lastHit = S.hits;
+    }
+    const song = player.current() ? .35 : 1, sw = .75 + .25 * Math.sin(now * .7); nA.heat.gain.setTargetAtTime(on * song * .030 * Math.min(1, S.heat * .5) * (S.stage === 6 ? .5 : 1) * sw, now, .3); nA.fuzz.gain.setTargetAtTime(on * song * .070 * S.fuzz * (.8 + .2 * Math.sin(now * 2.1)), now, .3); nA.ring.gain.setTargetAtTime(on * song * .004 * S.fuzz * Math.max(0, Math.sin(now * .23)), now, .6);
+    const hit = (f0, f1, dur, q, g, at = 0, type = 'bandpass') => { const t = now + at, s = c.createBufferSource(), b = c.createBiquadFilter(), e = c.createGain(); s.buffer = nA.noise; s.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + dur); e.gain.setValueAtTime(.0001, t); e.gain.linearRampToValueAtTime(g * song, t + Math.min(.02, dur * .3)); e.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(b).connect(e).connect(c.destination); s.start(t, Math.random()); s.stop(t + dur + .05); };
+    if (S.steps !== lastStep) { if (on && S.steps > lastStep) { for (let i = 0; i < 9; i++) hit(300 + 60 * i, 480 + 90 * i, .09, 7, .16, i * .07); hit(1900, 1200, .05, 2, .22, .72); hit(260, 120, .16, 1, .35, .72, 'lowpass'); } lastStep = S.steps; }   // 膠膜拉緊 → 硬化
+    if (S.hits !== lastHit) { if (on) { hit(2400, 300, .5, .9, .30); hit(110, 45, .6, .8, .9, .03, 'lowpass'); } lastHit = S.hits; }   // 一粒穿過胸膛
+  }
 
   // 開場：獨立頁直接跳到朝的鏡頭；世界裡由世界飛過來
   setStage(1, { instant: true, flyCam: host !== 'world' });
 
   return {
     update(dt) {
-      if (S.stage === 1) highlight();
+      if (S.stage === 1 || S.stage >= 4) highlight();
+      if (audio) noonSound(dt);
       if (audio) {
         tAir += dt;
         const t = tAir, w = Math.max(0.15, core.P.wind), now = audio.ctx.currentTime;
