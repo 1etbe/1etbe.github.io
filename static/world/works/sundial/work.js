@@ -1,6 +1,6 @@
 // 日晷 · 放進世界的版本（格式見 typhoon/work.js 與技能說明）
 // 整座島就是日晷廣場：作品自己帶著島（地面、岩壁、日晷、邊樹與鳥），用 config 的 at 放在海上，不挖海洞。
-// 之後的午、夕、夜也做在這件作品裡（core.js 的段落時間軸、ui.js 的原文與按鈕）。
+// 朝、午都在這裡，之後的夕、夜也做在這件作品裡（core.js 的段落時間軸、ui.js 的原文與按鈕）。
 // 進入後，整個世界的時間跟著段落走（朝：凌晨 → 日出 → 早上），離開時還給世界。
 import { createSundial, R } from './core.js?v=__BUILD__';
 import { mountUI } from './ui.js?v=__BUILD__';
