@@ -38,6 +38,8 @@ export const OUTFITS = {
   dinner: { paint: 11, make: (b) => { b.torso([[0.79, 0.115], [0.93, 0.105], [1.12, 0.114]], 2); b.sleeves(2, 0.86, 3); b.trousers(4); b.sash(); b.collar(1, 3); b.bow(); } },
   // 戴著紅色耳機的短袖襯衫（憤怒的聲音 works/kettle 用：手按在耳機上）
   listener: { paint: 3, make: (b) => { b.torso([[0.785, 0.104], [0.95, 0.1], [1.12, 0.109]], 3); b.sleeves(3, 0.12); b.trousers(4); b.belt(); b.collar(); b.phones(); } },
+  // 短袖＋太陽眼鏡（日晷 夕 works/sundial 用：坐在草地上看夕陽的人）
+  dusk: { paint: 0, make: (b) => { b.torso([[0.77, 0.108], [0.95, 0.101], [1.12, 0.11]], 3); b.sleeves(3, 0.1); b.trousers(4); b.shades(); } },
   // 公版本人，沒有衣服：圓球頭、膠囊身體、兩節手腳（自由落體 鵝毛 works/feather 用，畫成空氣做的人）
   bare: { paint: 0, make: (b) => { b.torso([[0.69, 0.001], [0.706, 0.052], [0.745, 0.082], [0.8, 0.094], [0.95, 0.092], [1.12, 0.1]], 0); b.sleeves(0, 0.04, 0, 0.885); b.legs(0, 0.79); } },
   knit:   { paint: 9, make: (b) => { b.torso([[0.68, 0.146], [0.8, 0.124], [0.94, 0.103], [1.12, 0.111]], 2, 0.95); b.sleeves(2, 0.9, 2); b.skirt([[0.2, 0.19], [0.42, 0.168], [0.68, 0.13], [0.84, 0.095]]); b.legs(0, 0); } },
@@ -99,6 +101,8 @@ export function figure(THREE, key, lo = 0) {
     phones() { add(new THREE.TorusGeometry(S.head * 1.07, 0.0105, lo ? 3 : 5, lo ? 9 : 14, Math.PI), 7, 2, [0, HEAD_Y, 0]); for (const s of [1, -1]) add(new THREE.CylinderGeometry(0.052, 0.052, 0.036, lo ? 8 : 16), 7, 2, [s * S.head * 1.05, HEAD_Y - 0.005, 0], [0, 0, Math.PI / 2]); },
     // 護目鏡：一圈皮帶、兩個圓筒鏡框和鏡片，推在額頭上
     goggles() { const r = S.head * (lo ? 1.075 : 1.02), y = HEAD_Y + 0.062; add(lathe([[-0.019, r * 0.9], [-0.019, r * 1.0], [0.017, r * 0.965], [0.017, r * 0.85]], lo ? 14 : 22), 6, 2, [0, y, 0], [-0.12, 0, 0]); for (const s of [1, -1]) { add(new THREE.CylinderGeometry(0.043, 0.047, 0.045, lo ? 9 : 16), 5, 2, [s * 0.05, y + 0.012, S.head * 0.92], [Math.PI / 2 - 0.3, 0, -s * 0.3]); add(new THREE.CylinderGeometry(0.033, 0.033, 0.006, lo ? 9 : 16), 7, 2, [s * 0.0575, y + 0.0195, S.head * 0.92 + 0.0235], [Math.PI / 2 - 0.3, 0, -s * 0.3]); } },
+    // 太陽眼鏡：兩片圓鏡片、一圈繞過臉前面、貼在頭外面的細框（鼻橋和鏡腳）
+    shades() { const r = S.head, y = HEAD_Y + 0.022; for (const s of [1, -1]) { add(new THREE.CylinderGeometry(0.044, 0.044, 0.012, lo ? 9 : 16), 7, 2, [s * 0.052, y, r * 0.95], [Math.PI / 2, 0, -s * 0.34]); } add(new THREE.TorusGeometry(r * 1.03, 0.0075, lo ? 3 : 5, lo ? 12 : 20, Math.PI), 7, 2, [0, y + 0.012, 0], [Math.PI / 2, 0, 0]); },
     // 帽子是多邊形，每一面的中間會往內縮：粗的（手機）切細一點、再大一點點，頭才不會從帽子裡露出來
     beanie() { const r = S.head * (lo ? 1.1 : 1.045), P = []; for (let i = 0; i <= (lo ? 4 : 6); i++) { const a = 0.14 + i / (lo ? 4 : 6) * (Math.PI / 2 - 0.14); P.push([Math.sin(a) * r * 1.06, Math.cos(a) * r + 0.0005]); } add(lathe(P, 11), 6, 2, [0, HEAD_Y, 0], [-0.16, 0, 0]); add(ring(r * 0.985, 0.019), 6, 2, [0, HEAD_Y + 0.026, 0.004], [-0.16, 0, 0]); add(new THREE.SphereGeometry(0.036, lo ? 6 : 10, lo ? 4 : 7), 6, 2, [0, HEAD_Y + r * 1.13, -0.028]); },
     cap() { const r = S.head * (lo ? 1.1 : 1.05), P = []; for (let i = 0; i <= (lo ? 4 : 6); i++) { const a = 0.1 + i / (lo ? 4 : 6) * (Math.PI / 2 - 0.1); P.push([Math.sin(a) * r, Math.cos(a) * r + 0.0005]); } add(lathe(P, 11), 6, 2, [0, HEAD_Y, 0], [-0.1, 0, 0]); add(new THREE.SphereGeometry(0.1, seg, lo ? 4 : 6), 6, 2, [0, HEAD_Y + 0.03, S.head * 0.98], [0.14, 0, 0], [1.05, 0.09, 1.0]); },

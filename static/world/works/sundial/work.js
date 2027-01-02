@@ -1,7 +1,7 @@
 // 日晷 · 放進世界的版本（格式見 typhoon/work.js 與技能說明）
 // 整座島就是日晷廣場：作品自己帶著島（地面、岩壁、日晷、邊樹與鳥），用 config 的 at 放在海上，不挖海洞。
-// 朝、午都在這裡，之後的夕、夜也做在這件作品裡（core.js 的段落時間軸、ui.js 的原文與按鈕）。
-// 進入後，整個世界的時間跟著段落走（朝：凌晨 → 日出 → 早上），離開時還給世界。
+// 朝、午、夕都在這裡，之後的夜也做在這件作品裡（core.js 的段落時間軸、ui.js 的原文與按鈕；夕專用的東西在 dusk.js）。
+// 進入後，整個世界的時間跟著段落走（朝：凌晨 → 日出 → 早上；夕：日落前一小時 → 日落），離開時還給世界。
 import { createSundial, R } from './core.js?v=__BUILD__';
 import { mountUI } from './ui.js?v=__BUILD__';
 
@@ -34,10 +34,11 @@ export function mount(THREE, world) {
       if (ui) {
         const hour = sd.step(dt);
         if (env.setTime) env.setTime(hour);
+        if (env.setWarm) env.setWarm(sd.state.eve);   // 夕：天空和海變成昔橘
         if (level !== 0) { level = 0; sd.setDetail(1); }
         sd.setProps(true, true);
         sd.light(sh.uSun.value);
-        sd.update(dt, env.camera, hour);
+        sd.update(dt, env.camera, hour, ui.aspect());
         ui.update(dt);
         return;
       }
@@ -55,6 +56,7 @@ export function mount(THREE, world) {
     exit() {
       if (ui) { ui.destroy(); ui = null; }
       if (env && env.setTime) env.setTime(null);
+      if (env && env.setWarm) env.setWarm(0);
       env = null;
       sd.setStage(0);
     },

@@ -61,7 +61,7 @@ function groupIslands(posts) {
   for (const w of WORKS) {
     const i = isl.get(w.series) || isl.get(MISC.id);
     i.works.push(w); w.island = i;
-    w.postObjs = posts.filter((p) => w.posts.includes(p.num));
+    w.postObjs = w.posts.map((n) => posts.find((p) => p.num === n)).filter(Boolean);   // 照 config 寫的順序（日晷：朝、午、夕）
   }
   const list = [...isl.values()].filter((i) => i.posts.length || i.works.some((w) => !w.at));
   let k = 0;
@@ -102,15 +102,24 @@ if (BG) { controls.enabled = false; controls.autoRotate = !reduce; controls.auto
 
 const U = {
   uSun: { value: new THREE.Vector3(0, 1, 0) }, uDay: { value: 1 }, uDusk: { value: 0 }, uTime: { value: 0 },
+  uWarm: { value: 0 },   // 0–1：天空變成昔橘的黃昏（作品用 env.setWarm 打開；平常 0）
   uHoles: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] },
 };
 // 天空：和日晷獨立頁同一套（日出前的紫、地平線那一圈暖光、星星、乾刷的白雲），
 // 在 shader 裡自己做 ACES 色調與 sRGB 轉換，所以世界其他地方不受影響。
 // skyCol(v) 回傳「已經可以直接顯示」的顏色；颱風等作品用它畫海的倒影與遠方，所以和天空一致。
 const SKY = /* glsl */`
-uniform vec3 uSun; uniform float uDay, uDusk;
+uniform vec3 uSun; uniform float uDay, uDusk, uWarm;
 float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 vec3 skySunCol(){ float low=1.-smoothstep(.02,.45,uSun.y); return vec3(1.,.9-.38*low,.8-.55*low); }
+// 昔橘的黃昏（uWarm 0–1）：地平線的橘 → 桃 → 灰紫；只有作品要求時才有（日晷的夕），平常是 0，天空照舊
+vec3 skyEve(vec3 d){
+  float h=max(d.y,0.),t=max(dot(normalize(d.xz+1e-5),normalize(uSun.xz+1e-5)),0.);
+  vec3 c=mix(vec3(.80,.30,.085),vec3(.60,.27,.20),smoothstep(0.,.20,h));
+  c=mix(c,vec3(.17,.15,.25),smoothstep(.10,.78,h))*mix(.60,1.12,t*t);
+  c+=vec3(.95,.36,.06)*exp(-h*9.)*t*t*t*t;
+  return c*mix(.42,1.,smoothstep(-.06,.10,uSun.y));
+}
 vec3 skyRaw(vec3 d){
   float e=uSun.y, dayF=smoothstep(-.06,.32,e);
   float tw=smoothstep(-.28,-.02,e)*(1.-smoothstep(.08,.45,e));
@@ -123,8 +132,9 @@ vec3 skyRaw(vec3 d){
   float band=exp(-max(d.y,0.)*7.);
   c+=tw*band*(vec3(1.,.52,.22)*pow(toward,3.)*1.2+vec3(.55,.32,.5)*.35);
   c+=tw*exp(-max(d.y,0.)*2.5)*vec3(.25,.18,.35)*.4;
+  if(uWarm>0.)c=mix(c,skyEve(d),uWarm);
   float sd=max(dot(normalize(d),uSun),0.);
-  c+=skySunCol()*(pow(sd,220.)*1.2+pow(sd,12.)*.12)*smoothstep(-.03,0.,e);
+  c+=skySunCol()*mix(vec3(1.),vec3(1.,.55,.20),uWarm)*(pow(sd,220.)*1.2+pow(sd,12.)*.12)*smoothstep(-.03,0.,e);
   return c;
 }
 vec3 skyOut(vec3 c){
@@ -160,6 +170,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 24), new THREE.Sha
         float n=fbm(q*1.3+3.), streak=fbm(vec2(p.x*3.5,p.y*22.)+9.);
         float cl=smoothstep(.56,.78,n)*(.45+.55*streak)*smoothstep(.02,.25,d.y);
         vec3 cc=mix(vec3(.55,.45,.55),vec3(1.),dayF)+skySunCol()*.25*(1.-dayF*.6);
+        cc=mix(cc,mix(vec3(.72,.34,.20),vec3(.42,.30,.36),smoothstep(.1,.7,d.y)),uWarm);
         c=mix(c,cc,cl*.7*smoothstep(-.2,.05,e));
       }
       gl_FragColor=vec4(skyOut(c),1.);}`,
@@ -183,7 +194,7 @@ const sea = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400, 160, 160).rotateX
       float fr=.03+.97*pow(1.-max(dot(N,V),0.),5.);
       vec3 water=mix(vec3(.012,.03,.06),vec3(.02,.12,.24),uDay);
       vec3 col=mix(water*(.6+.4*max(uSun.y,0.)),skyCol(reflect(-V,N)),fr);
-      vec3 Hh=normalize(uSun+V);col+=vec3(1.,.85,.6)*pow(max(dot(N,Hh),0.),220.)*3.*smoothstep(-.05,.1,uSun.y);
+      vec3 Hh=normalize(uSun+V);col+=mix(vec3(1.,.85,.6),vec3(.62,.26,.06),uWarm)*pow(max(dot(N,Hh),0.),220.)*3.*smoothstep(-.05,.1,uSun.y);
       vec3 rd=normalize(vW-cameraPosition);
       col=mix(col,skyCol(normalize(vec3(rd.x,.01,rd.z))),smoothstep(300.,1000.,length(vW-cameraPosition)));
       gl_FragColor=vec4(col,1.);}`,
@@ -386,7 +397,7 @@ async function mountWorldWork(w) {
   // 作品自己決定縮放和高度；世界負責放到島的中心、轉到 angle。
   const isl = w.onIsland ? w.island : null;
   const inst = m.mount(THREE, {
-    skyGLSL: SKY, shared: { uSun: U.uSun, uDay: U.uDay, uDusk: U.uDusk }, cfg: w,
+    skyGLSL: SKY, shared: { uSun: U.uSun, uDay: U.uDay, uDusk: U.uDusk, uWarm: U.uWarm }, cfg: w,
     island: isl ? { R: isl.R, top: ISLAND_TOP, scale: w.scale || 1, angle: w.angle || 0, stretch: isl.stretch || 1, pos: isl.pos } : null,
   });
   let [x, z] = isl ? isl.pos : w.at;
@@ -543,13 +554,14 @@ function enterWork(w) {
     camera, controls, center: w.center, onExit: exitWork,
     setLite: (l) => { liteMode = l; applyPR(); resize(); },
     setTime: (h) => { timeOverride = h; },
+    setWarm: (k) => { U.uWarm.value = k; },   // 天空、海變成昔橘的黃昏（0–1）；離開時世界會歸零
   });
   history.replaceState(null, '', '#' + w.id + '/in');
 }
 function exitWork() {
   if (mode !== 'work') return;
   current.inst.exit();
-  timeOverride = null;
+  timeOverride = null; U.uWarm.value = 0;
   worldUI.forEach((e) => { e.style.display = ''; delete e.dataset.hide; });
   $('card').hidden = true; dir.hidden = true;
   liteMode = false; applyPR();
