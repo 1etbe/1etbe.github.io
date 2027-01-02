@@ -7,7 +7,7 @@ const CSS = `
 /* 介面和柵欄、盆栽統一（同一套顏色、字、面板、按鈕） */
 .sd{--ink:#eef1f6;--mute:#b8c2d6;--plate:rgba(8,10,14,.62);--acc:#f2c14e;color:var(--ink);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif}
 .sd *{box-sizing:border-box;min-width:0}
-.sd .sd-bar{position:fixed;left:calc((100% - var(--pw,0px))/2);transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;width:max-content;max-width:calc(100vw - 20px);z-index:4;transition:left .35s ease}
+.sd .sd-bar{position:fixed;left:calc((100% - var(--pw,0px))/2);transform:translateX(-50%);bottom:max(12px,2.5vh);display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px;background:var(--plate);backdrop-filter:blur(6px);border-radius:14px;width:max-content;max-width:calc(100vw - 20px - var(--pw,0px));z-index:4;transition:left .35s ease}
 .sd button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;white-space:nowrap}
 .sd button[aria-pressed=true]{background:var(--acc);color:#241a05;border-color:transparent}
 .sd button:focus-visible,.sd a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
@@ -41,7 +41,13 @@ const CSS = `
 
 @media(max-width:600px){.sd .sd-bar{gap:6px;padding:6px}.sd button{padding:0 10px;font-size:14px}}
 @media(prefers-reduced-motion:reduce){.sd .sd-story,.sd .st,.sd .sd-bar{transition:none}}
-/* 分享（標題卡裡、「回到世界」旁邊） */
+/* 夕：盯著太陽看久了的刺眼、移開後的殘影、太陽眼鏡（疊在畫面上的色片，不用後製） */
+.sd .sd-glare,.sd .sd-after,.sd .sd-shade{position:fixed;inset:0;pointer-events:none;opacity:0;z-index:1}
+.sd .sd-glare{background:radial-gradient(circle at var(--sx,50%) var(--sy,40%),rgba(255,246,220,.96) 0,rgba(255,214,140,.62) 16vmin,rgba(255,170,80,.25) 46vmin,rgba(255,150,60,.10) 100%)}
+.sd .sd-after{inset:auto;left:var(--ax,50%);top:var(--ay,40%);width:15vmin;height:15vmin;margin:-7.5vmin;border-radius:50%;background:radial-gradient(circle,rgba(40,120,110,.62) 0 52%,rgba(40,120,110,0) 72%);mix-blend-mode:multiply}
+.sd .sd-shade{background:linear-gradient(#4a2a14,#7d4b22 45%,#a8753f);mix-blend-mode:multiply;transition:opacity .5s ease}
+.sd.sd-shaded .sd-shade{opacity:.80}
+.sd button[hidden]{display:none}
 /* 窄螢幕（<760px）：側邊文字面板打開時蓋住大半個畫面，底部控制列先藏起來，收起面板再出現 */
 @media(max-width:759px){
 .sd .sd-bar{transition:opacity .25s ease,transform .3s ease,visibility 0s}
@@ -50,7 +56,7 @@ const CSS = `
 @media(prefers-reduced-motion:reduce){.sd .sd-story,.sd .sd-bar,.sd .sd-chev svg{transition:none!important}}
 `;
 
-// 原文照搬（朝 0028／0031／0032、午 0051／0053／0055），不可改寫；《曲名》那一行做成音符按鈕，一律放在開頭
+// 原文照搬（朝 0028／0031／0032、午 0051／0053／0055、夕 0034／0035／0038），不可改寫；《曲名》那一行做成音符按鈕，一律放在開頭
 export const TEXT = {
  "0028": [
   "《The Beatles - Here Comes The Sun》",
@@ -110,6 +116,31 @@ export const TEXT = {
   "分貝顆粒飛往空中，其中一粒穿過了我的胸膛，在我的後背處擊打我，從內而外的，內收的一陣震動。",
   "我的身體吸了一部分的聲音，肺有點停住的感覺，接著顆粒就以較小的形態穿離我的後背口。",
   "那不是我能待的地方，我得離開。"
+ ],
+ "0034": [
+  "《Joni Mitchell - Down to You》",
+  "太陽接近下山的時候\n“朝”的清亮\n“午”的摧白\n輪轉到了“夕”的昔橘\n又到了能出來散步、坐著的時候了",
+  "我坐回朝時的那片草地\n太陽正對著我\n明亮的大橘子\n仍然放著看久了會不適的光線\n眼睛真的別盯著太陽\n記得戴太陽眼鏡\n不過\n不直視太陽\n只看光照的地方\n就沒什麼關係吧？",
+  "此時的熱力旗型變回了\n原本軟旗布跟旗桿的型態\n風又從遠方溜了回來\n不過風沒有早上這麼大、順\n出力小了一點\n稍微多了點冷\n大概少一度而已\n所以我不至於把薄外套穿上\n又能聽到風聲\n空氣聲\n舒服得令人想睡覺\n不只是風捎來的皮膚觸感\n而是整幅景色\n以及這時候大家的狀態\n一天又結束了\n發生了很多事\n然後還會發生很多事吧？",
+  "風提供動態的壓覺\n不斷像爵士樂手般做令人驚喜的變換\n從一個調慢走到另一個\n然後又兜轉回來"
+ ],
+ "0035": [
+  "《Yes - Roundabout》",
+  "黃昏聽起來有吉他聲\n木吉他所彈出的泛音\n我覺得黃昏不知為何\n帶給人許多感覺\n它是日與夜的交接處\n開始的結束\n也是結束的開始",
+  "時間感因為\"夕\"是短暫的\n所以過的每一秒感覺都特別大\n說著\n太陽又跟地平線持續相切著\n一刀一刀的切著這顆大橘子\n噴濺的果汁\n化成光\n浸到了白雲上\n化成跟同學回家的路上\n化成那個說好的約定\n化成西部牛仔電影的結尾\n主角騎著馬背對著我們離開\n化成Kim在機車上吻著Kanye\n化成颱風來的前一天",
+  "紅可能代表危險\n但你加入黃\n它就變成了無害的橘",
+  "此時旗桿也是橘的\n桿子裡的空間：透明橘\n像是裝了橘子汁\n有幾顆圓圓的橘色彩蠟\n像熔岩燈飄浮著",
+  "旗桿沒影子\n但這些彩蠟球有\n每支旗桿的蠟球影堆疊成一個巨影\n影子隨著夕陽滾動越來越大\n也越靠近我",
+  "巨影有時分裂成幾塊\n在裂與裂間，球影互相快速移動\n然後隙縫就被黏合了\n邊邊、隙縫間\n影子本體造成的半影、全影\n都因巨大的數量\n及夕陽的逐漸消逝",
+  "在我的身邊及眼睛裡形成"
+ ],
+ "0038": [
+  "《Joni Mitchell - Car on a Hill》",
+  "一幅難以捉補的黑、灰、黃、橘，還有我說不明顏色的動態畫。",
+  "這幅畫則畫在\n光與影所能照到的地方\n畫在 風順過邊樹的 冷聲上\n畫在 鳥兒輕微的 睏倦感上\n球影群與光在我身上不斷變化，我也在畫中。",
+  "遠方的旗海，由旗布構成的光，我看得到\n但光沒有照到這來。\n旗布的虹彩增溫成了暖橘，布上的橘色又分成了暗橘、淡橘、亮橘、光橘\n風曲彎著旗布，背著我的曲面帶暗橘，隨著擺動轉淡、轉亮、又轉光\n而光只透過曲率最高的那條線通過，形成了一條直線。",
+  "旗海在遠方動態的分離、結合\n只是跟球影的分合不同，旗海間隙動得更快\n像海面上的波浪\n在快速返動間，承載著這段稍縱即逝的時間。",
+  "旗子之間的陰影與旗子本身互補，\n旗子的橘，陰影中的冷藍，共同迷幻著我。\n好像世界也覺得這是一個值得紀錄的時刻，用\n球影的黑，旗布的光\n圓與直線，寫下了存檔的二進制代碼。"
  ]
 };
 export const POSTS = [
@@ -119,6 +150,9 @@ export const POSTS = [
   { num: '0051', title: '日晷 午', song: 'kofrPBBmpqU' },
   { num: '0053', title: '日晷 午 2', song: '8miMg3xBN2s' },
   { num: '0055', title: '日晷 午 3', song: 'hbe3CQamF8k' },
+  { num: '0034', title: '日晷 夕', song: 'e62Jy4nkmm8' },
+  { num: '0035', title: '日晷 夕 2', song: 'cPCLFtxpadE' },
+  { num: '0038', title: '日晷 夕 3', song: 'WlAZ_eN7ymk' },
 ];
 const NOTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9 18.5a3 3 0 1 1-2-2.83V5l12-2v12.5a3 3 0 1 1-2-2.83V7.4L9 8.9z"/></svg>';
 const SONG_RE = /^《\s*(.+?)\s*》$/;
@@ -132,12 +166,14 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   root.className = 'sd';
   root.innerHTML = `
 <aside class="sd-story" aria-label="原文"><button class="sd-chev" type="button" aria-expanded="false" aria-label="打開文字" title="打開"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="sd-tab" aria-expanded="false">文字</button><button class="sd-mic" type="button" aria-pressed="false">${NOTE}</button><div class="sd-pcard" hidden></div><div class="sd-inner"></div></aside>
+<div class="sd-glare" aria-hidden="true"></div><div class="sd-after" aria-hidden="true"></div><div class="sd-shade" aria-hidden="true"></div>
 <div class="sd-bar" role="toolbar" aria-label="日晷控制">
-<button data-stage="1">朝</button><button data-stage="2">朝 2</button><button data-stage="3">朝 3</button><button data-stage="4">午</button><button data-stage="5">午 2</button><button data-stage="6">午 3</button><button class="b-all">全景</button><button class="b-bird">看鳥</button><button class="b-air" aria-pressed="false">空氣聲</button>
+${POSTS.map((p, i) => `<button data-stage="${i + 1}">${p.title.slice(3)}</button>`).join('')}<button class="b-cut" hidden>切一刀</button><button class="b-shade" aria-pressed="false" hidden>太陽眼鏡</button><button class="b-all">全景</button><button class="b-bird">看鳥</button><button class="b-air" aria-pressed="false">空氣聲</button>
 </div>`;
   document.body.append(root);
   const q = (s) => root.querySelector(s);
-  const lv = titleBar(root, { id: 'sundial', title: '日晷', note: '0028 · 0031 · 0032 · 0051 · 0053 · 0055 · writing\n朝：天亮之前的廣場。等那道光，看熱力旗一面一面插滿。\n午：旗布受熱轉開六次，張成六等分的圓盤，把太陽導到地上。', host, onExit });   // 左上的小標題列；lv 是下面那行狀態
+  core.setCode(new TextEncoder().encode(TEXT['0038'].slice(1).join('\n')));   // 夕 3 地上的 0 與 1：0038 的原文（UTF-8）
+  const lv = titleBar(root, { id: 'sundial', title: '日晷', note: '0028 · 0031 · 0032 · 0051 · 0053 · 0055 · 0034 · 0035 · 0038 · writing\n朝：天亮之前的廣場。等那道光，看熱力旗一面一面插滿。\n午：旗布受熱轉開六次，張成六等分的圓盤，把太陽導到地上。\n夕：坐在草地上看大橘子落下；旗桿裝滿橘子汁，彩蠟球的影子越來越靠近我。', host, onExit });   // 左上的小標題列；lv 是下面那行狀態
   const story = q('.sd-story'), inner = q('.sd-inner'), tab = q('.sd-tab'), pcard = q('.sd-pcard'), mic = q('.sd-mic');
   // 世界裡要能貼近旗子和早餐：暫時把相機的 near 調小，離開時還原
   const near0 = camera.near;
@@ -217,8 +253,8 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   let fly = null;
   const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
   function flyTo(key, instant) {
-    const v = core.views[key]();
-    if (innerWidth < innerHeight && (key === 1 || key === 'all' || key === 5)) { // 直式手機：退遠一點
+    const v = core.views[key]((innerWidth - offT) / innerHeight);
+    if (innerWidth < innerHeight && (key === 1 || (key === 'all' && S.stage < 7) || key === 5)) { // 直式手機：退遠一點
       const d = new THREE.Vector3(...v.pos).sub(new THREE.Vector3(...v.aim)); v.pos = new THREE.Vector3(...v.aim).addScaledVector(d, key === 5 ? 1.25 : 1.5).toArray();
     }
     const p1 = core.toWorld(v.pos), a1 = core.toWorld(v.aim);
@@ -232,11 +268,20 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     if (S.stage === 5) return S.open < 8 ? '讓它總完成六次轉動。' : t < 11 ? '像是接收信號的衛星圓盤' : t < 15 ? '深化成紅' : t < 21 ? '最後被烤成了白' : '無一倖免的轉收了這種如白噪音般的純熱。';
     return S.hero >= 0 ? '其中一粒穿過了我的胸膛' : t < 4 ? '陽光仍如落雪般降落著' : t < 8 ? '兩者的邊剛好相碰。' : t < 12 ? '所有的旗子整支都是白色' : t < 15 ? '12：15 分。' : '聽得出來有電吉它 Fuzz 的破音。';
   }
+  // 夕：同樣照搬原文
+  const DUSK2 = ['浸到了白雲上', '化成跟同學回家的路上', '化成那個說好的約定', '化成西部牛仔電影的結尾', '時間感因為"夕"是短暫的', '化成颱風來的前一天'];
+  const DUSK3 = ['我也在畫中', '球影群與光在我身上不斷變化', '旗海在遠方動態的分離、結合', '光只透過曲率最高的那條線通過', '寫下了存檔的二進制代碼', '旗子的橘，陰影中的冷藍', '稍縱即逝的時間'];
+  function duskLine() {
+    const t = S.t; if (shade && t - shadeT < 5 && t >= shadeT) return '記得戴太陽眼鏡';
+    if (S.stage === 7) return glare > .12 ? '眼睛真的別盯著太陽' : t < 4 ? '輪轉到了“夕”的昔橘' : t < 9 ? '太陽正對著我' : t < 14 ? '明亮的大橘子' : ['風又從遠方溜了回來', '從一個調慢走到另一個', '然後又兜轉回來', '舒服得令人想睡覺'][Math.floor((t - 14) / 7) % 4];
+    if (S.stage === 8) { const C = core.CUT, c = S.cut, i = Math.floor(c / C.every); return c < 0 ? '太陽又跟地平線持續相切著' : i >= C.n ? '它是日與夜的交接處' : c - i * C.every < 1.5 ? '一刀一刀的切著這顆大橘子' : DUSK2[i]; }
+    return DUSK3[Math.floor(t / 6) % DUSK3.length];
+  }
   let lastHi = '';
   function highlight() {
     // 每一段（朝、朝 2、朝 3）都整篇一起亮，不照時間一段一段換；只有左上的狀態字跟著朝的畫面走
     const T = core.T, num = cur().num, on = TEXT[num].map((_, i) => [num, i]);
-    const lvT = S.stage === 1 ? (S.t < T.night ? '凌晨的時分' : S.t < T.sweep ? '一道微光從地平射出' : S.sweep < Math.PI * 2 ? '線在掃動後，擴展了領地' : '熱力旗插滿了廣場') : S.stage === 2 ? '風的形狀被拓印在旗海上' : S.stage === 3 ? '從我坐著的草地上' : noonLine();
+    const lvT = S.stage === 1 ? (S.t < T.night ? '凌晨的時分' : S.t < T.sweep ? '一道微光從地平射出' : S.sweep < Math.PI * 2 ? '線在掃動後，擴展了領地' : '熱力旗插滿了廣場') : S.stage === 2 ? '風的形狀被拓印在旗海上' : S.stage === 3 ? '從我坐著的草地上' : S.stage >= 7 ? duskLine() : noonLine();
     const key = JSON.stringify(on) + lvT; if (key === lastHi) return; lastHi = key;
     for (const num in paraEls) paraEls[num].forEach((el) => el.classList.remove('on'));
     for (const [num, i] of on) paraEls[num][i].classList.add('on');
@@ -244,7 +289,11 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   }
   function setStage(n, { instant = false, flyCam = true } = {}) {
     core.setStage(n);
-    root.querySelectorAll('[data-stage]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.stage === n)));
+    // 朝、午、夕各一組：只攤開目前這一組（朝、朝 2、朝 3），其他組收成一顆，手機才不會排成好幾列
+    root.querySelectorAll('[data-stage]').forEach((b) => { const k = +b.dataset.stage; b.setAttribute('aria-pressed', String(k === n)); b.hidden = k % 3 !== 1 && Math.floor((k - 1) / 3) !== Math.floor((n - 1) / 3); });
+    q('.b-cut').hidden = n !== 8; q('.b-shade').hidden = n < 7; if (n < 7) setShade(false);
+    // 夕要仰頭看太陽和雲：鏡頭可以低於目標（碰到地面就停，見 update）
+    controls.maxPolarAngle = Math.PI * (n >= 7 ? 0.62 : 0.495);
     if (flyCam) flyTo(n, instant);
     highlight(); updateMic(); jumpToSong(instant);
     const pn = playingNum();
@@ -253,6 +302,19 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
   }
   root.querySelectorAll('[data-stage]').forEach((b) => (b.onclick = () => setStage(+b.dataset.stage)));
   q('.b-all').onclick = () => flyTo('all');
+  q('.b-cut').onclick = () => core.cutNow();
+  // 太陽眼鏡、盯著太陽看
+  let shade = false, shadeT = -99, gaze = 0, glare = 0, after = 0, sx = 0, sy = 0;
+  function setShade(v) { if (v && !shade) shadeT = S.t; shade = v; root.classList.toggle('sd-shaded', v); q('.b-shade').setAttribute('aria-pressed', String(v)); }
+  q('.b-shade').onclick = () => setShade(!shade);
+  const vS = new THREE.Vector3(), glareEl = q('.sd-glare'), afterEl = q('.sd-after');
+  function lookSun(dt) {
+    let on = false;
+    if (S.stage === 7 && !shade) { core.sunPos(vS).project(camera); const x = (vS.x * .5 + .5) * innerWidth, y = (.5 - vS.y * .5) * innerHeight; on = vS.z < 1 && Math.hypot(x - (innerWidth - offC) / 2, y - innerHeight / 2) < innerHeight * .13; if (on) { sx = x; sy = y; } }
+    gaze = on ? gaze + dt : 0; const g0 = glare, want = on ? Math.min(1, Math.max(0, (gaze - 3.5) / 5)) : 0; glare += (want - glare) * Math.min(1, dt * (on ? 2 : 5));
+    if (!on && g0 > .25 && after < .05) { after = Math.min(1, g0 * 1.2); afterEl.style.setProperty('--ax', sx + 'px'); afterEl.style.setProperty('--ay', sy + 'px'); } after = Math.max(0, after - dt / 4);
+    glareEl.style.opacity = glare < .01 ? 0 : (glare * .62).toFixed(3); afterEl.style.opacity = after < .01 ? 0 : (after * .8).toFixed(3); if (glare > .01) { glareEl.style.setProperty('--sx', sx + 'px'); glareEl.style.setProperty('--sy', sy + 'px'); }
+  }
   q('.b-bird').onclick = () => flyTo('bird');
   controls.addEventListener('start', stopFly);
   function stopFly() { fly = null; }
@@ -292,13 +354,33 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
     if (S.hits !== lastHit) { if (on) { hit(2400, 300, .5, .9, .30); hit(110, 45, .6, .8, .9, .03, 'lowpass'); } lastHit = S.hits; }   // 一粒穿過胸膛
   }
 
+  // 夕的聲音：夕 2 是木吉他的泛音，跟著《Yes - Roundabout》的 E 小調（Hooktheory），每一句都從 E 或 B 開始、落在 E；只用吉他第 12、7 格彈得出來的泛音，句子是自己排的，不是那首歌的前奏
+  //   切一刀＝一聲俐落的劃開加水珠；夕 3＝風順過邊樹的冷聲、寫 0 與 1 的輕響，都沒有音高
+  const HZ = { E3: 164.81, B3: 246.94, E4: 329.63, G4: 392, A4: 440, B4: 493.88, D5: 587.33, E5: 659.26, B5: 987.77 };
+  const PHRASE = [['E3', 'G4', 'B4', 0, 'E5'], ['B4', 'D5', 0, 'B4', 'G4', 'E4'], ['E4', 'B4', 'E5', 0, 'D5', 'B4', 'E4'], ['B3', 'A4', 'G4', 0, 0, 'E4'], ['E3', 'B5', 0, 'G4', 'B4', 'E5']];
+  let nD = null, tPh = 1.5, iPh = 0, lastCut = 0, lastBit = 0;
+  function duskSound(dt) {
+    const c = audio.ctx, now = c.currentTime, on = audio.on && S.stage >= 7 ? 1 : 0, song = player.current() ? .35 : 1;
+    if (!nD) {
+      if (S.stage < 7) return; nD = { leaf: c.createGain() }; nD.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = nD.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = c.createBufferSource(), bp = c.createBiquadFilter(); src.buffer = nD.noise; src.loop = true; bp.type = 'bandpass'; bp.frequency.value = 4300; bp.Q.value = .7; src.connect(bp).connect(nD.leaf).connect(c.destination); nD.leaf.gain.value = 0; src.start(); lastCut = S.cuts; lastBit = Math.floor(S.head);
+    }
+    const t = S.t; nD.leaf.gain.setTargetAtTime(on * song * (S.stage === 9 ? .020 : .007) * (.35 + .65 * Math.max(0, Math.sin(t * .6) * Math.sin(t * .23 + 1))) * (.4 + S.wind), now, .25);
+    const hit = (f0, f1, dur, Q, g, at = 0, type = 'bandpass') => { const t = now + at, s = c.createBufferSource(), b = c.createBiquadFilter(), e = c.createGain(); s.buffer = nD.noise; s.loop = true; b.type = type; b.Q.value = Q; b.frequency.setValueAtTime(f0, t); b.frequency.exponentialRampToValueAtTime(f1, t + dur); e.gain.setValueAtTime(.0001, t); e.gain.linearRampToValueAtTime(g * song, t + Math.min(.02, dur * .3)); e.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(b).connect(e).connect(c.destination); s.start(t, Math.random()); s.stop(t + dur + .05); };
+    const harm = (f, at, g) => { const t = now + at; for (const [k, a, d] of [[1, 1, 2.6], [2, .26, 1.1], [3, .09, .5]]) { const o = c.createOscillator(), e = c.createGain(); o.frequency.value = f * k; e.gain.setValueAtTime(.0001, t); e.gain.linearRampToValueAtTime(a * g * song, t + .005); e.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(e).connect(c.destination); o.start(t); o.stop(t + d + .05); } hit(2600, 1500, .018, 1.2, g * .5, at); };
+    if (S.stage === 8 && on) { tPh -= dt; if (tPh < 0) { const B = 60 / 132, P = PHRASE[iPh++ % PHRASE.length]; let at = .03; P.forEach((n, i) => { if (n) harm(HZ[n], at, i ? .050 : .062); at += B * (i % 2 ? .67 : 1.33); }); tPh = at + 2.4 + Math.random() * 2; } }
+    if (S.cuts !== lastCut) { if (on && S.cuts > lastCut) { hit(6800, 1300, .20, 1.1, .16); for (let i = 0; i < 11; i++) hit(1500 + Math.random() * 2600, 700, .05, 7, .07 * (1 - i / 13), .16 + i * .045 + Math.random() * .04); } lastCut = S.cuts; }
+    const b = Math.floor(S.head); if (b !== lastBit) { lastBit = b; if (on && S.stage === 9 && b % 2 === 0) (core.bitAt(b) ? hit(5200, 3800, .014, 2, .045) : hit(210, 120, .06, .8, .11, 0, 'lowpass')); }
+  }
+
   // 開場：獨立頁直接跳到朝的鏡頭；世界裡由世界飛過來
   setStage(1, { instant: true, flyCam: host !== 'world' });
 
   return {
     update(dt) {
       if (S.stage === 1 || S.stage >= 4) highlight();
-      if (audio) noonSound(dt);
+      if (audio) { noonSound(dt); duskSound(dt); }
+      lookSun(dt);
       if (audio) {
         tAir += dt;
         const t = tAir, w = Math.max(0.15, core.P.wind), now = audio.ctx.currentTime;
@@ -306,18 +388,21 @@ export function mountUI({ core, THREE, camera, controls, host = 'page', onExit }
         const gust = Math.pow(Math.max(0, Math.sin(t * 0.31) * Math.sin(t * 0.17 + 1.3)), 3);
         audio.out.gain.setTargetAtTime((audio.on ? 1 : 0) * 0.32, now, 0.4);
         audio.lp.frequency.setTargetAtTime(220 + 520 * swell + 500 * gust * w, now, 0.4);
-        audio.g1.gain.setTargetAtTime((0.08 + 0.5 * swell * swell) * (0.6 + w), now, 0.5);
-        audio.g2.gain.setTargetAtTime(gust * w * 0.35, now, 0.3);
+        const jz = S.stage >= 7 ? S.wind : 1;   // 夕的風照搖擺的節奏一下重一下輕
+        audio.g1.gain.setTargetAtTime((0.08 + 0.5 * swell * swell) * (0.6 + w) * (S.stage >= 7 ? .35 + .8 * jz : 1), now, 0.5);
+        audio.g2.gain.setTargetAtTime(gust * w * 0.35 + (S.stage >= 7 ? .05 * Math.max(0, jz - .6) : 0), now, 0.3);
       }
       if (fly) {
         fly.t = Math.min(1, fly.t + dt / 2.4); const k = ease(fly.t);
         camera.position.lerpVectors(fly.p0, fly.p1, k); controls.target.lerpVectors(fly.a0, fly.a1, k);
         if (fly.t >= 1) fly = null;
       }
+      if (S.stage >= 7) { const g = core.group, y = (camera.position.y - g.position.y) / g.scale.y; if (y < .7) camera.position.y = g.position.y + .7 * g.scale.y; }   // 仰頭時鏡頭碰到地面就停
       if (Math.abs(offT - offC) > 0.5) { offC += (offT - offC) * Math.min(1, dt * 6); applyView(); } else if (offC !== offT) { offC = offT; applyView(); }
     },
     resize() { layoutOffset(); offC = offT; applyView(); },
     setStage,
+    aspect: () => (innerWidth - offC) / innerHeight,   // 扣掉文字面板以後看得到的寬高比
     destroy() {
       undock(); offSong(); clearTimeout(hintT);
       removeEventListener('keydown', onKey, true);

@@ -2,10 +2,12 @@
 //   const sd = createSundial(THREE, { world, coarse, aniso, sunrise, beamFar });
 //   sd.group：整座島（地面、岩壁、日晷、邊樹與鳥、早餐、熱力旗⋯），座標單位是作品自己的（島半徑 R = 90）
 //   每幀：const hour = sd.step(dt)（段落的時間軸；回傳這一刻該是幾點）→ 依時間算好太陽 → sd.light(sunDir) → sd.update(dt, camera, hour)
-//   sd.setStage(0 閒置 | 1 朝 | 2 朝 2 | 3 朝 3 | 4 午 | 5 午 2 | 6 午 3)；sd.views[key]() 回傳各段的鏡頭（作品座標）
+//   sd.setStage(0 閒置 | 1 朝 | 2 朝 2 | 3 朝 3 | 4 午 | 5 午 2 | 6 午 3 | 7 夕 | 8 夕 2 | 9 夕 3)；sd.views[key](寬高比) 回傳各段的鏡頭（作品座標）
+//   夕專用的東西（大橘子、雲上的畫、草地上的人、彩蠟球的影子）在 dusk.js
 // 原文與配樂在 ui.js。
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sunDir, sunriseHour } from '../../sun.js?v=__BUILD__';
+import { createDusk, CUT, CODE, WAX_G, WAX_AT, DUSK_UNI, DUSK_GROUND, LAVA } from './dusk.js?v=__BUILD__';
 
 export const R = 90, DIAL = 40, DRUM = 42, TILE_OUT = 60, STONE_OUT = 74, TOP = 2.4, TILE = 2.4;
 export const DONE = Math.PI * 2 + 3;
@@ -18,6 +20,8 @@ export function createSundial(THREE, opts = {}) {
   // 今天的日出時刻與方位（高雄真實的太陽，sun.js）：朝的時間軸都從日出算起，光線從日出的方位射來
   const SR = opts.sunriseHour ?? sunriseHour();
   const sunrise = new THREE.Vector3(...sunDir(SR + .05)).setY(0).normalize();
+  // 日落：時刻和日出對稱；f 是日落的方向（水平）。夕的鏡頭坐在島的另一側，所以太陽正對著我
+  const SS = 24 - SR, f = new THREE.Vector3(...sunDir(SS - .05)).setY(0).normalize();
   const group = new THREE.Group();
   const P = {
     count: opts.count || (coarse ? 20000 : 30000), // 旗子數量（手機 2 萬）
@@ -31,6 +35,11 @@ export function createSundial(THREE, opts = {}) {
     sweep: { value: 0 }, cold: { value: 1 }, camL: { value: new THREE.Vector3(0, 50, 100) },
     // 午：noon 進入正午的程度、open 旗布轉開的進度（見 NOON_T）、heat 桿子的溫度（0 黃、1 紅、2 白）、over 熱從桿底溢出、snow 陽光像雪落下、fuzz 破音的顆粒
     noon: { value: 0 }, open: { value: 0 }, heat: { value: 0 }, over: { value: 0 }, snow: { value: 0 }, fuzz: { value: 0 }, hide: { value: 0 }, hero: { value: -1 },
+    // 夕：eve 進入黃昏的程度、lava 旗桿變成橘子汁、paint 夕 3 的畫；wax 彩蠟球的巨影（見 dusk.js）、sh 影子的方向；seat 坐的地方與面向、clr 那附近不插旗的橢圓；code／head 寫下的 0 與 1
+    eve: { value: 0 }, lava: { value: 0 }, paint: { value: 0 }, wax: { value: new THREE.Vector4(-90, 0, 0, 0) }, sh: { value: new THREE.Vector2(-f.x, -f.z) }, tail: { value: -200 },
+    seat: { value: new THREE.Vector4(0, 0, f.x, f.z) }, clr: { value: new THREE.Vector4(0, 0, 1, 1) }, code: { value: null }, codeN: { value: new THREE.Vector2(CODE.w, 1) }, head: { value: 0 },
+    // 風吹了多遠、旗布擺到哪（累加的；風向、風力會變的時候才不會跳）
+    flow: { value: new THREE.Vector2() }, flap: { value: 0 },
   };
   const GRID = 1.6;   // 午的旗子排成正方形的格子，間隔全都一樣；熱烤出的圓半徑是一半，邊剛好相碰
 
@@ -136,20 +145,21 @@ export function createSundial(THREE, opts = {}) {
     {
       float dc = length(uCamL - vWp);
       float planted = clamp((uSweep - th) / .5, 0., 1.);
-      vec2 wq = vWp.xz * .035 - uWDir * uTime * .9 * uGustS;
+      vec2 wq = vWp.xz * .035 - uFlowS;
       float gu = smoothstep(.2, .85, vnoiseS(wq) * .65 + vnoiseS(wq * 2.3 + 7.1) * .35);
       vec3 Vv = normalize(uCamL - vWp);
       float ph = .4 + gu * .9 + vnoiseS(vWp.xz * .12 + uTime * .05) * .5 + (1. - Vv.y) * .7;
       vec3 film = .5 + .5 * cos(6.28318 * (ph + vec3(0., .33, .67)));
       vec3 pearl = mix(vec3(.93, .94, 1.), film, .22) * (.78 + .3 * gu);
       vec2 cell = floor(vWp.xz * 5.);
-      float tw = step(.985, h21S(cell + floor(uTime * (2. + 3. * gu) + h21S(cell) * 10.)));
+      float tw = step(.985, h21S(cell + floor(uTime * 3.5 + 4. * gu + h21S(cell) * 10.)));
       float far = smoothstep(14., 90., dc);
       planted *= 1. - uNoon; float k = planted * far * uSheen * (.35 + .4 * uDayS);
       diffuseColor.rgb = mix(diffuseColor.rgb, pearl, min(k, .85));
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1., .8, .3), planted * uFluorS * .35 * smoothstep(8., 60., dc));
       totalEmissiveRadiance += vec3(1., .75, .15) * planted * uFluorS * (.15 + .3 * gu) * smoothstep(8., 60., dc);
       totalEmissiveRadiance += vec3(1., .95, .85) * tw * planted * far * uSheen * uDayS * 1.5 + pearl * k * .12;
+      if (uEve > .001) diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.95, .60, .38), uEve * min(k, .85)); // 夕：珠光也增溫
     }`;
   // 午的地面：熱從每一支桿子的底部往外散。中心最燙；像白噪音的細粒；午 3 溢出來時，一圈一圈的圓弧剛好和隔壁相碰
   const NOON_GROUND = `
@@ -164,12 +174,14 @@ export function createSundial(THREE, opts = {}) {
   `;
   function sheenify(mat) {
     mat.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uCamL: U.camL, uSweep: U.sweep, uCold: U.cold, uTime: U.time, uWDir: flagU.uWindDir, uGustS: flagU.uGust, uSheen: sheenU, uDayS: U.day, uFluorS: flagU.uFluor, uSunL: U.sunDir, uHeat: U.heat, uOver: U.over, ...shadowU });
+      Object.assign(sh.uniforms, { uCamL: U.camL, uSweep: U.sweep, uCold: U.cold, uTime: U.time, uFlowS: U.flow, uSheen: sheenU, uDayS: U.day, uFluorS: flagU.uFluor, uSunL: U.sunDir, uHeat: U.heat, uOver: U.over, uWax: U.wax, uSh: U.sh, uTail: U.tail, uEve: U.eve, uPaint: U.paint, uSeat: U.seat, uCode: U.code, uCodeN: U.codeN, uHead: U.head, ...shadowU });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvWp = transformed; // 作品自己的座標（世界裡會縮放、平移）');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vWp; uniform vec3 uCamL, uSunL; uniform float uSweep, uCold, uTime, uGustS, uSheen, uDayS, uFluorS, uHeat, uOver; uniform vec2 uWDir;
+        varying vec3 vWp; uniform vec3 uCamL, uSunL; uniform float uSweep, uCold, uTime, uSheen, uDayS, uFluorS, uHeat, uOver; uniform vec2 uFlowS; ${DUSK_UNI}
         ${SHADOW_GLSL}
+        ${WAX_G}
+        ${WAX_AT}
         float h21S(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
         float vnoiseS(vec2 p){ vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.-2.*f);
           return mix(mix(h21S(i),h21S(i+vec2(1,0)),u.x), mix(h21S(i+vec2(0,1)),h21S(i+vec2(1,1)),u.x), u.y); }`)
@@ -182,7 +194,8 @@ export function createSundial(THREE, opts = {}) {
           float gsh = gnShadow(vWp, normalize(uSunL));
           diffuseColor.rgb *= 1. - .55 * gsh; // 晷針的影子
           totalEmissiveRadiance *= 1. - .5 * gsh;
-          if (uNoon > .001) { ${NOON_GROUND} }`);
+          if (uNoon > .001) { ${NOON_GROUND} }
+          if (uEve > .001) { ${DUSK_GROUND} }`);
     };
   }
   const groundMat = new THREE.MeshStandardMaterial({ map: groundTexture(), roughness: .95 });
@@ -227,7 +240,7 @@ export function createSundial(THREE, opts = {}) {
       m.compose(new THREE.Vector3(x, -s * 0.15, z), q.setFromEuler(e.set(rnd() * .4, rnd() * 7, rnd() * .4)), new THREE.Vector3(s, s, s));
       im.setMatrixAt(i, m);
     }
-    im.castShadow = im.receiveShadow = true; group.add(im);
+    im.castShadow = im.receiveShadow = true; group.add(im); rocks.mesh = im;
   }
 
   // ───────── 日晷 ─────────
@@ -521,7 +534,8 @@ export function createSundial(THREE, opts = {}) {
     const saucer = new THREE.Mesh(new THREE.CylinderGeometry(.11, .08, .012, 24), white); saucer.position.set(.2, .03, .1);
     const plate = new THREE.Mesh(new THREE.CylinderGeometry(.16, .12, .012, 24), white); plate.position.set(-.18, .03, -.05);
     g.add(cloth, cup, tea, saucer, plate);
-    for (let i = 0; i < 3; i++) { const ck = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .014, 14), new THREE.MeshStandardMaterial({ color: 0xc08a4a, roughness: .9 })); ck.position.set(-.18 + (i - 1) * .07, .045 + i * .006, -.05 + (i % 2) * .04); g.add(ck); }
+    g.userData.eaten = [tea]; g.userData.mats = [[cloth.material, .62], [white, .5]];   // 夕：餐墊、杯盤也照到一點橘
+    for (let i = 0; i < 3; i++) { const ck = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, .014, 14), new THREE.MeshStandardMaterial({ color: 0xc08a4a, roughness: .9 })); ck.position.set(-.18 + (i - 1) * .07, .045 + i * .006, -.05 + (i % 2) * .04); g.add(ck); g.userData.eaten.push(ck); }
     g.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
   }
 
@@ -553,22 +567,28 @@ export function createSundial(THREE, opts = {}) {
     uCamL: U.camL, uTime: U.time, uSweep: U.sweep, uSunDir: U.sunDir, uSunCol: U.sunCol, uSky: U.sky, uHor: U.hor, uDay: U.day,
     uWind: { value: P.wind }, uWindDir: { value: new THREE.Vector2(1, 0) }, uGust: { value: P.gustSpeed }, uFlutter: { value: P.flutter },
     uSize: { value: P.flagSize }, uIri: { value: P.iri }, uAlpha: { value: P.alpha }, uGlow: { value: P.poleGlow }, uFluor: { value: 0 }, uHide: U.hide,
+    uFlow: U.flow, uFlap: U.flap, uEve: U.eve, uLava: U.lava, uPaint: U.paint, uClr: U.clr, uWax: U.wax, uSh: U.sh, uTail: U.tail,
     ...shadowU,
   };
   const flagMat = new THREE.ShaderMaterial({
     uniforms: flagU, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     vertexShader: `
-    uniform vec3 uCamL; uniform float uTime, uSweep, uWind, uGust, uFlutter, uSize, uFluor, uHide; uniform vec2 uWindDir;
+    uniform vec3 uCamL; uniform float uTime, uSweep, uWind, uFlutter, uSize, uFluor, uHide, uFlap, uEve, uLava, uPaint; uniform vec2 uWindDir, uFlow; uniform vec4 uClr;
     attribute vec2 aUV; attribute float aPart; attribute vec3 iPos; attribute vec4 iData;
-    varying vec2 vUV; varying float vPart, vGust, vRnd, vCurv, vGrow, vWide; varying vec3 vN, vW;
+    varying vec2 vUV; varying float vPart, vGust, vRnd, vCurv, vGrow, vWide; varying vec3 vN, vW; varying vec3 vE;   // vE：夕用（旗布的相位、巨影、橘子汁的程度）
     ${GLSL_NOISE}
+    ${WAX_G}
     void main(){
       float rnd = iData.x, sc = iData.z * uSize;
       float g = clamp((uSweep - iData.w) / .45 - rnd * .9, 0., 1.);
       if (uHide > 0.) g *= clamp((1. - uHide) * 1.7 - rnd * .7, 0., 1.); // 午：朝的旗子收起來，換成排成格子的
       vGrow = g;
       float gm = g - 1.; float grow = g <= 0. ? 0. : 1. + 2.70158 * gm*gm*gm + 1.70158 * gm*gm;
-      vec2 wp = iPos.xz * .035 - uWindDir * uTime * .9 * uGust;
+      vE = vec3(0.);
+      if (uEve > 0.) { // 夕：我坐的地方不插旗（餐墊、鏡頭前面、寫 0 與 1 的那塊）
+        vec2 cd = iPos.xz - uClr.xy; float ce = length(vec2(dot(cd, uSh.yx * vec2(1., -1.)), dot(cd, uSh)) / uClr.zw); grow *= mix(1., smoothstep(.92, 1.06, ce), uEve); vE.y = uWax.z > .001 ? waxG(iPos.xz) * uWax.z : 0.;
+      }
+      vec2 wp = iPos.xz * .035 - uFlow;
       float gust = vnoise(wp) * .65 + vnoise(wp * 2.3 + 7.1) * .35;
       gust = smoothstep(.2, .85, gust);
       vGust = gust; vRnd = rnd; vWide = 1.;
@@ -582,12 +602,14 @@ export function createSundial(THREE, opts = {}) {
         vec3 side = normalize(vec3(-toCam.z, 0., toCam.x) + 1e-5);
         // 朝 2 的螢光暈：只有近處的桿子加寬（遠處太細看不出來，交給地面的暖黃光），省填色
         vWide = 1. + 5. * uFluor * (1. - smoothstep(12., 40., length(toCam)));
+        if (uLava > 0.) { vE.z = uLava * (1. - smoothstep(16., 52., length(toCam))); vWide = max(vWide, 1. + 5.6 * vE.z); }   // 夕 2：近處的旗桿是一支裝著橘子汁的管子
         p = iPos + vec3(0., aUV.y * H, 0.) + wd * w * .05 * sc * aUV.y * aUV.y + side * (aUV.x * 2. - 1.) * .007 * sc * vWide;
         n = normalize(toCam + vec3(0., 1e-3, 0.));
         vCurv = 0.;
       } else {
         float u = aUV.x, v = aUV.y;
-        float t = uTime * (4. + 8. * w) * uFlutter + rnd * 40.;
+        // 擺動的相位：平均的快慢累加在 uFlap，陣風只讓它快一點點（以前是時間 × 陣風，待越久旗子抖得越快，十分鐘後整片都在閃）
+        float t = (uFlap + 8. * uWind * .95 * (gust - .5) * 14.) * uFlutter + rnd * 40.;
         float A = (.07 + .2 * w) * sc, k = 5.5;
         float s1 = sin(u * k - t), c1 = cos(u * k - t);
         float s2 = sin(u * k * 2.1 - t * 1.7 + 1.3), c2 = cos(u * k * 2.1 - t * 1.7 + 1.3);
@@ -600,16 +622,20 @@ export function createSundial(THREE, opts = {}) {
         float c = cos(ang), s = sin(ang);
         p = iPos + vec3(c * lp.x - s * lp.z, lp.y, s * lp.x + c * lp.z) + wd * w * .05 * sc;
         n = vec3(c * ln.x - s * ln.z, ln.y, s * ln.x + c * ln.z);
-        vCurv = abs(dzdu / L);
+        vCurv = abs(dzdu / L); vE.x = u * k - t;
+      }
+      if (uPaint > 0.) { // 夕 3：遠方的旗海像波浪一樣分離、結合，縫隙動得很快
+        float fs = dot(iPos.xz, uSh), fc = iPos.z * uSh.x - iPos.x * uSh.y, ph = fs * .62 + 1.5 * sin(fc * .17 + uTime * .5) + uTime * 2.3, up = (p.y - iPos.y) / H; p.xz += uSh * (sin(ph) + .5 * sin(ph * 1.7 - fc * .31 - uTime * 3.1)) * .34 * sc * .5 * up * up * uPaint * smoothstep(9., 30., length(uCamL.xz - iPos.xz));
       }
       p = iPos + (p - iPos) * grow;
       vUV = aUV; vPart = aPart; vN = n; vW = p;
       gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(p, 1.);
     }`,
     fragmentShader: `
-    uniform vec3 uCamL; uniform float uTime, uDay, uIri, uAlpha, uGlow, uFluor; uniform vec3 uSunDir, uSunCol, uSky, uHor;
+    uniform vec3 uCamL; uniform float uTime, uDay, uIri, uAlpha, uGlow, uFluor, uEve, uLava, uPaint; uniform vec3 uSunDir, uSunCol, uSky, uHor;
     ${SHADOW_GLSL}
-    varying vec2 vUV; varying float vPart, vGust, vRnd, vCurv, vGrow, vWide; varying vec3 vN, vW;
+    ${LAVA}
+    varying vec2 vUV; varying float vPart, vGust, vRnd, vCurv, vGrow, vWide; varying vec3 vN, vW, vE;
     vec3 film(float x){ return .5 + .5 * cos(6.28318 * (x + vec3(0., .33, .67))); }
     void main(){
       if (vGrow <= 0.) discard;
@@ -631,14 +657,19 @@ export function createSundial(THREE, opts = {}) {
         col = mix(col, vec3(1., .74, .08) * (1.3 + .9 * core), clamp(halo * 1.4, 0., 1.)) + vec3(1., .8, .2) * core * uFluor * .9;
         a = max(a, halo * .95);
         a *= mix(.55, 1., vUV.y);
+        if (uEve > .001) { // 夕：桿子變回透明的殼；夕 2 起裡面是橘子汁，近的看得到彩蠟在飄
+          vec3 oj = mix(col * vec3(1.1, .82, .55), vec3(1., .50, .08) * (.85 + .3 * core), uLava); float oa = mix(a, .85 * inside, uLava);
+          if (vE.z > .01) { vec4 lv = lavaTube(vUV.x * 2. - 1., vUV.y * .62 / (.007 * vWide), .62 / (.007 * vWide), vRnd, uTime); oj = mix(oj, lv.rgb, smoothstep(.02, .25, vE.z)); oa = mix(oa, lv.a, smoothstep(.02, .25, vE.z)); }
+          oj *= mix(1., .62, vE.y); col = mix(col, oj, uEve); a = mix(a, oa, uEve);
+        }
       } else {
         vec3 N = normalize(vN); if (dot(N, V) < 0.) N = -N;
         float cv = clamp(dot(N, V), 0., 1.);
         float fr = pow(1. - cv, 3.);
         float tail = 1. - smoothstep(.45, 1., vUV.x); // 虹彩隨旗布消失在旗尾
         float iri = uIri * clamp(.3 + vCurv * 1.1 + fr * .8, 0., 1.2) * tail;
-        float th = .4 + vRnd * .9 + vUV.x * .7 + vUV.y * .25 + vGust * .35 + uTime * .04;
-        vec3 f = film(th * (1. + .9 * (1. - cv)));
+        float th = .4 + vRnd * .9 + vUV.x * .7 + vUV.y * .25 + vGust * .35;
+        vec3 f = film(th * (1. + .9 * (1. - cv)) + uTime * .06);   // 時間放在括號外面：以前會跟著角度一起放大，待幾分鐘虹彩就碎成白色的雜訊
         vec3 Rf = reflect(-V, N);
         float sp = pow(max(dot(Rf, uSunDir), 0.), 48.) * smoothstep(-.02, .05, uSunDir.y);
         float tr = pow(max(dot(-V, uSunDir), 0.), 6.) * smoothstep(-.02, .05, uSunDir.y); // 逆光穿透
@@ -647,6 +678,15 @@ export function createSundial(THREE, opts = {}) {
         col = base + skyR * fr * .7 + f * iri * (.45 * lit + sp * 2.2 * uSunCol + tr * .8 * uSunCol) + uSunCol * sp * .7;
         col = mix(col, col * (.55 + .9 * f), min(iri, 1.) * .65);
         a = uAlpha * (.5 + .5 * fr) * (1. - .55 * smoothstep(.55, 1., vUV.x)) + sp * .45 + iri * .14 + tr * .12;
+        if (uEve > .001) { // 夕：虹彩增溫成暖橘。布上的橘分成四階（暗橘、淡橘、亮橘、光橘），光只從曲率最高的那條線透過來
+          float c1 = cos(vE.x), back = smoothstep(-.2, .95, dot(-V, normalize(uSunDir * vec3(1., 0., 1.)))), lev = .46 + .40 * c1 + .16 * (vGust - .5) + .14 * (back - .4) + .10 * (vRnd - .5), fw = min(.12, fwidth(lev)) + .012;
+          vec3 o = vec3(.30, .050, .006); o = mix(o, vec3(.84, .36, .13), smoothstep(.30 - fw, .30 + fw, lev)); o = mix(o, vec3(1., .235, .012), smoothstep(.50 - fw, .50 + fw, lev)); o = mix(o, vec3(1., .54, .13), smoothstep(.78 - fw, .78 + fw, lev));
+          float crest = smoothstep(.20, .03, abs(c1)) * step(0., sin(vE.x)) * smoothstep(.02, .10, vUV.x) * smoothstep(.98, .80, vUV.x);
+          vec3 wm = mix(col * vec3(1., .52, .26), vec3(1., .34, .055) * (.38 + .80 * lev) + (f - .5) * vec3(.22, .20, .22), .66) + vec3(.14, .055, .0) * back;
+          vec3 ev = mix(wm, o * (.82 + .35 * back), .35 * uLava + .60 * uPaint); ev += vec3(1., .78, .42) * crest * mix(.22, 1., uPaint) * (.45 + .55 * back) * (1. - .55 * vE.y);
+          ev = mix(ev, ev * vec3(.20, .19, .30) + vec3(.010, .012, .034), vE.y * .86);
+          col = mix(col, ev, uEve); a = mix(a, max(a * .95, mix(.50, .78, uPaint) * (1. - .30 * smoothstep(.55, 1., vUV.x)) + crest * .3 * uPaint) * (1. - .55 * uLava * (1. - uPaint) * smoothstep(26., 8., dist)), uEve);
+        }
       }
       // 剛插下時：熱力的溫光
       col += vec3(1., .72, .35) * (1. - vGrow) * 1.6;
@@ -660,7 +700,7 @@ export function createSundial(THREE, opts = {}) {
       #include <colorspace_fragment>
     }`,
   });
-  let flags, flagNear, flagFar;
+  let flags, flagNear, flagFar, split = null;
   function buildFlags() {
     if (flags) { group.remove(flags); flagNear.dispose(); flagFar.dispose(); }
     // 一支旗＝一條桿（面向鏡頭的細長片）＋一面布（5×2 格）
@@ -715,6 +755,46 @@ export function createSundial(THREE, opts = {}) {
     flagNear = geo; flagFar = far; flags = new THREE.Mesh(geo, flagMat); flags.renderOrder = 2; group.add(flags);
   }
   buildFlags();
+  // 進入作品以後：離鏡頭 SPLIT 以內的旗子用近看的樣子（22 個三角形），更遠的用遠看的（4 個；那時一面布不到 10 個像素）。鏡頭每移動 5 就重分一次
+  const SPLIT = 90;
+  function splitFlags(cam) {
+    const n = flagNear.attributes.iPos.count, src = [flagNear.attributes.iPos.array, flagNear.attributes.iData.array];
+    if (!split) {
+      const mk = (base) => { const g = new THREE.InstancedBufferGeometry(); for (const k of ['position', 'aUV', 'aPart']) g.setAttribute(k, base.attributes[k]); g.setIndex(base.index); g.boundingSphere = base.boundingSphere; g.setAttribute('iPos', new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('iData', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage)); return g; };
+      split = { near: mk(flagNear), far: mk(flagFar), at: new THREE.Vector3(1e6, 0, 0) }; split.mesh = new THREE.Mesh(split.far, flagMat); split.mesh.renderOrder = 1.9; group.add(split.mesh);
+    }
+    if (split.at.distanceToSquared(cam) < 25) return;
+    split.at.copy(cam); const [A, B] = [split.near, split.far].map((g) => [g.attributes.iPos, g.attributes.iData, 0]), [P0, D0] = src;
+    for (let i = 0; i < n; i++) { const dx = P0[i * 3] - cam.x, dy = P0[i * 3 + 1] - cam.y, dz = P0[i * 3 + 2] - cam.z, T = dx * dx + dy * dy + dz * dz < SPLIT * SPLIT ? A : B, k = T[2]++; for (let j = 0; j < 3; j++) T[0].array[k * 3 + j] = P0[i * 3 + j]; for (let j = 0; j < 4; j++) T[1].array[k * 4 + j] = D0[i * 4 + j]; }
+    [[split.near, A], [split.far, B]].forEach(([g, T]) => { g.instanceCount = T[2]; for (const a of [T[0], T[1]]) { a.clearUpdateRanges(); a.addUpdateRange(0, T[2] * a.itemSize); a.needsUpdate = true; } });
+  }
+
+  // ───────── 夕：坐的地方 ─────────
+  // 太陽從日晷南端（斜邊最低的那一頭）旁邊落下：從日晷中心往南 12 左右拉一條線，沿著日落的反方向走到草地上；挑一個前後左右岩石最少的地方
+  const SEAT = (() => {
+    let best = null, bd = 1e9;
+    for (let z0 = 7; z0 <= 19; z0 += .5) {
+      const b = -f.z * z0, t = -b + Math.sqrt(b * b - z0 * z0 + 82.5 * 82.5), p = new THREE.Vector3(-f.x * t, 0, z0 - f.z * t); let bad = Math.abs(z0 - 12) * .05;
+      for (const [x, z, r] of rocks) { const dx = x - p.x, dz = z - p.z, u = dz * f.x - dx * f.z, v = dx * f.x + dz * f.z; if (Math.abs(u) < 6.5 + r && v > -9 - r && v < 10 + r) bad += r * (Math.abs(u) < 3 + r && Math.abs(v) < 4 + r ? 4 : 1); }
+      if (bad < bd) { bd = bad; best = p; }
+    }
+    return best;
+  })();
+  U.seat.value.set(SEAT.x, SEAT.z, f.x, f.z);
+  // 剩下還擋在眼前的岩石，夕的時候先收起來（離開夕就放回去）
+  const inWay = rocks.map(([x, z, r], i) => { const dx = x - SEAT.x, dz = z - SEAT.z, u = dz * f.x - dx * f.z, v = dx * f.x + dz * f.z, m = new THREE.Matrix4(); rocks.mesh.getMatrixAt(i, m); return Math.abs(u) < 6.5 + r * .4 && v > -11 && v < 9.5 ? [i, m] : null; }).filter(Boolean), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+  const clearRocks = (on) => { for (const [i, m] of inWay) rocks.mesh.setMatrixAt(i, on ? zero : m); rocks.mesh.instanceMatrix.needsUpdate = true; };
+  const seatAt = (u, v, y = 0) => new THREE.Vector3(SEAT.x - f.z * u + f.x * v, y, SEAT.z + f.x * u + f.z * v);   // u 往右、v 往太陽那邊
+  const PIC0 = { pos: picnic.position.clone(), ry: picnic.rotation.y };
+  let dusk = null;
+  function buildDuskOnce() { if (!dusk) dusk = createDusk(THREE, { group, U, coarse, rand, seat: SEAT, f, sunFar: world ? 4000 : 3000, skyR: world ? 1500 : 3500 }); }
+  // 存檔用的 0 與 1：ui.js 把 0038 的原文給進來（UTF-8），一列 16 個
+  function setCode(bytes) {
+    if (U.code.value) U.code.value.dispose(); const n = Math.ceil(bytes.length / 2), a = new Uint8Array(n * 16); for (let i = 0; i < bytes.length * 8; i++) a[i] = (bytes[i >> 3] >> (7 - (i & 7))) & 1 ? 255 : 0;
+    const t = new THREE.DataTexture(a, CODE.w, n, THREE.RedFormat); t.needsUpdate = true; U.code.value = t; U.codeN.value.set(CODE.w, n);
+  }
+  const bitAt = (i) => U.code.value.image.data[i % U.code.value.image.data.length] > 0;
+  setCode(new Uint8Array([0xe5, 0xa4, 0x95]));
 
   // ───────── 午：排成正方形格子的旗子，旗布轉六次、張開成六等分的圓盤 ─────────
   //   U.open 是進度：0–1 旗布從飄著變成完全直平、1–2 上半部變得水平、2–8 往左轉六次 60 度（每轉一次，後面張開一扇軟膜，受熱拉緊變硬）、8–9 圓盤往上翹，像接收信號的衛星圓盤
@@ -760,7 +840,7 @@ export function createSundial(THREE, opts = {}) {
         col = T * (core * 1.25 + halo * .8); a = max(core, halo * (.10 + .26 * clamp(uHeat, 0., 1.) + .18 * uOver) * mix(1.25, .6, vV.z));
       } else {
         vec3 N = normalize(vN); if (dot(N, V) < 0.) N = -N; float cv = clamp(dot(N, V), 0., 1.), fr = pow(1. - cv, 3.), hard = vS.z, r = vV.x < -1.5 ? vV.y : vV.z;
-        float th = .4 + vV.w * .6 + r * .9 + uTime * .03 + (vV.x < 0. ? 0. : vV.y * .4); vec3 f = .5 + .5 * cos(6.28318 * (th * (1. + .9 * (1. - cv)) + vec3(0., .33, .67)));
+        float th = .4 + vV.w * .6 + r * .9 + (vV.x < 0. ? 0. : vV.y * .4); vec3 f = .5 + .5 * cos(6.28318 * (th * (1. + .9 * (1. - cv)) + uTime * .045 + vec3(0., .33, .67)));
         // 軟膜：透著虹彩的肥皂膜；硬板：不透明的白，中心最熱
         vec3 soft = mix(vec3(.93, .95, 1.), f, .55) * lit * .95, plate = mix(vec3(.84, .81, .76), vec3(.97, .955, .93), clamp(uHeat * .5, 0., 1.)) * (lit * .58 + .40 * abs(dot(N, uSunDir)) * uSunCol) * (vV.x < 0. ? 1. : .93 + .075 * cos(vV.x * 1.0472 * 3. + .6) + .05 * sin(vV.x * 1.0472 + 1.));   // 六扇各差一點，遠看也數得出來
         col = mix(soft, plate, hard); a = mix(.46 + .3 * fr, .97, hard); if (vV.x < -1.5) a = max(a, .82);
@@ -842,7 +922,9 @@ export function createSundial(THREE, opts = {}) {
   // stage 0：閒置（在世界裡、還沒進入）：旗子插滿，時間跟世界走
   // stage 1 朝：凌晨 → 光線從地平射來 → 掃一圈插旗；stage 2 朝 2、stage 3 朝 3：旗子插滿、旗桿亮黃色螢光
   // stage 4 午：12 點整，旗子排成格子、變直平、轉水平、往左轉六次 60 度；stage 5 午 2：轉完最後兩次、張成圓盤，桿子黃 → 紅 → 白；stage 6 午 3：12 點 15 分，熱從桿底溢出、破音的顆粒
-  const S = { stage: 0, t: 0, sweep: DONE, hour: 7, fluor: 0, open: 0, heat: 0, over: 0, snow: 0, fuzz: 0, noon: 0, hide: 0, hero: -1, steps: 0, hits: 0 };
+  // stage 7 夕：日落前一小時，旗子變回軟的；stage 8 夕 2：橘子貼著地平線被一刀一刀切開、旗桿裝滿橘子汁、彩蠟球的巨影；stage 9 夕 3：太陽沉下去，球影到我身邊，寫下 0 與 1
+  const S = { stage: 0, t: 0, sweep: DONE, hour: 7, fluor: 0, open: 0, heat: 0, over: 0, snow: 0, fuzz: 0, noon: 0, hide: 0, hero: -1, steps: 0, hits: 0,
+    eve: 0, lava: 0, paint: 0, cut: 0, cuts: 0, slice: [0, 0, 0, 0, 0, 0, 0], wind: 1, turn: 0, wax: [-90, 0, 0], tail: -200, head: 0 };
   // 午的時間（秒）：grid 換成格子、straight 直平、level 水平、turn 開始轉、每一次 step 秒
   const NOON_T = { grid: .4, straight: 3.2, level: 5.4, turn: 7.6, step: 3.1, dish: 2.6, heroEvery: 7.5, heroFly: 2.4 };
   const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -856,8 +938,18 @@ export function createSundial(THREE, opts = {}) {
     if (n === 0) S.fluor = 0;
     // 午：直接跳到午 2、午 3 時，旗子已經轉開了一部分
     S.steps = S.hits = 0; S.hero = -1;
-    if (n >= 4) { buildUmb(); S.open = n === 4 ? 0 : n === 5 ? 6 : 9; if (n === 6) S.heat = Math.max(S.heat, 1.6); if (n === 4) S.heat = 0; } else { S.open = S.heat = S.over = S.snow = S.fuzz = 0; if (n === 0) S.noon = S.hide = 0; }
+    if (n >= 4 && n <= 6) { buildUmb(); S.open = n === 4 ? 0 : n === 5 ? 6 : 9; if (n === 6) S.heat = Math.max(S.heat, 1.6); if (n === 4) S.heat = 0; } else { S.open = S.heat = S.over = S.snow = S.fuzz = 0; if (n === 0) S.noon = S.hide = 0; }
+    // 夕
+    S.cut = -CUT.first; S.cuts = 0; S.head = 0; if (n === 0) { S.eve = S.lava = S.paint = 0; S.wind = 1; S.turn = 0; S.wax = [-90, 0, 0]; S.tail = -60; flags.geometry = flagNear; }
+    if (n >= 7) { buildDuskOnce(); if (n === 8) S.wax[0] = Math.max(S.wax[0], -6); }
+    const sit = n >= 7; clearRocks(sit); picnic.position.copy(sit ? dusk.picnicAt.pos : PIC0.pos); picnic.rotation.y = sit ? dusk.picnicAt.ry : PIC0.ry; for (const c of picnic.userData.eaten) c.visible = !sit;   // 餐墊搬到看得到夕陽的那片草地；餅乾和茶早上就吃完了
   }
+  // 夕 2：馬上切下一刀
+  function cutNow() { if (S.stage === 8) S.cut = S.cut < 0 ? 0 : S.cut >= CUT.every * (CUT.n - 1) ? 0 : (Math.floor(S.cut / CUT.every) + 1) * CUT.every; }
+  // 風像爵士樂手：一個調吹一陣子，慢慢走到另一個，再兜轉回來（[風向偏幾度, 幾秒]）；力道照搖擺的節奏一下重一下輕
+  const KEYS = [[0, 5], [34, 4], [-22, 5.5], [58, 3.5], [16, 4.5], [-38, 4], [0, 6]], KEYT = KEYS.reduce((a, k) => a + k[1], 0);
+  const jazzTurn = (t) => { let u = t % KEYT, i = 0; while (u > KEYS[i][1]) u -= KEYS[i++][1]; const a = KEYS[(i + KEYS.length - 1) % KEYS.length][0], b = KEYS[i][0]; return a + (b - a) * sstep(0, 1.7, u); };
+  const jazzWind = (t) => { const b = (t * 1.5) % 4, hit = (x, g) => { const d = (b - x + 4) % 4; return g * Math.exp(-d * 2.4); }; return .56 + .34 * (hit(0, .8) + hit(1, .5) + hit(1.67, .9) + hit(2, .45) + hit(3, .7) + hit(3.67, 1)) * (.5 + .5 * Math.sin(t * .37)); };
   // 朝的時間軸（秒）（網站主人 2026-12：光要快一點，進來 2 秒就射出、接著展開到廣場）
   //   0 → night：凌晨；beamA → beamB：光線從地平線長過來；tileA → tileB：第一塊磁磚亮起；
   //   sweep：線開始掃動、插旗、展開到整個廣場；之後掃完一圈（sweepSec）
@@ -873,6 +965,15 @@ export function createSundial(THREE, opts = {}) {
       if (t > T.sweep && S.sweep < DONE) S.sweep = Math.min(DONE, S.sweep + dt * Math.PI * 2 / P.sweepSec);
       vis.line = t > T.sweep - .3 ? sstep(T.sweep - .3, T.sweep + .4, t) * (1 - sstep(Math.PI * 2, Math.PI * 2 + 1.2, S.sweep)) : 0;
       vis.beam *= 1 - sstep(.3, 2.0, S.sweep);
+    } else if (S.stage >= 7) {
+      const t = S.t, k = (a, b, x) => a + (b - a) * x, target = S.stage === 7 ? k(SS - 1.02, SS - .70, Math.min(1, t / 70)) : S.stage === 8 ? k(SS - .47, SS - .35, Math.min(1, t / 45)) : k(SS - .24, SS - .075, sstep(0, 50, t)), d = target - S.hour;
+      S.hour += Math.sign(d) * Math.min(Math.abs(d), Math.max(Math.abs(d) * 1.6, .02) * dt);
+      if (S.stage === 8) { S.cut += dt; if (S.cut > CUT.every * CUT.n + CUT.close) S.cut = 0; const n = S.cut < 0 ? 0 : Math.min(CUT.n, Math.floor(S.cut / CUT.every) + 1); if (n !== S.cuts) S.cuts = n; }
+      if (S.stage === 9) S.head += dt * 15;
+      S.tail += ((S.stage === 9 ? 46 + 5 * Math.sin(t * .23) : -60) - S.tail) * Math.min(1, dt * .9);
+      // 巨影：夕 2 從日晷那邊慢慢長過來，越來越大、越靠近；夕 3 已經到我身邊
+      const wf = S.stage === 7 ? -90 : S.stage === 8 ? k(-6, 74, sstep(0, 48, t)) + 4 * Math.sin(t * .42) : 101 + 4 * Math.sin(t * .31), ws = S.stage === 8 ? sstep(8, 14, t) * (.35 + .65 * Math.max(0, Math.sin(t * .50))) : S.stage === 9 ? 1.5 + .5 * Math.sin(t * .43) : 0, wz = S.stage === 7 ? 0 : S.stage === 8 ? .95 : .95 - .30 * sstep(25, 60, t);
+      [wf, ws, wz].forEach((v, i) => (S.wax[i] += (v - S.wax[i]) * Math.min(1, dt * (i ? 1.6 : 1.1))));
     } else if (S.stage >= 4) {
       // 正午 12:00；午 3 是 12:15。往前走得快、最後慢慢停準
       const target = S.stage === 6 ? 12.25 : 12, d = target - S.hour; S.hour += Math.sign(d) * Math.min(Math.abs(d), Math.max(Math.abs(d) * 1.6, .02) * dt);
@@ -885,8 +986,11 @@ export function createSundial(THREE, opts = {}) {
       const target = SR + (S.stage === 2 ? 1.3 : 2.4);
       S.hour += (target - S.hour) * Math.min(1, dt * .8);
     }
-    const nn = S.stage >= 4 ? 1 : 0, go = (k, v, q) => { S[k] += (v - S[k]) * Math.min(1, dt * q); if (Math.abs(S[k] - v) < .002) S[k] = v; };
+    const nn = S.stage >= 4 && S.stage <= 6 ? 1 : 0, ev = S.stage >= 7 ? 1 : 0, go = (k, v, q) => { S[k] += (v - S[k]) * Math.min(1, dt * q); if (Math.abs(S[k] - v) < .002) S[k] = v; };
     go('noon', nn, 1.4); go('hide', nn, 1.8); go('snow', S.stage === 5 ? .55 : S.stage === 6 ? 1 : 0, .9); go('over', S.stage === 6 ? sstep(.5, 7, S.t) : 0, 1.5); go('fuzz', S.stage === 6 ? sstep(3, 9, S.t) : 0, 1.2);
+    go('eve', ev, 1.5); go('lava', S.stage >= 8 ? 1 : 0, 1.3); go('paint', S.stage === 9 ? 1 : 0, 1.1); if (!ev) S.wax[2] += (0 - S.wax[2]) * Math.min(1, dt * 3);
+    // 夕的風：沒有早上那麼大、那麼順
+    S.wind += ((ev ? jazzWind(S.t) : 1) - S.wind) * Math.min(1, dt * 3.5); S.turn += ((ev ? jazzTurn(S.t) : 0) - S.turn) * Math.min(1, dt * 1.6);
     S.fluor += ((S.stage === 2 || S.stage === 3 ? P.fluor : 0) - S.fluor) * Math.min(1, dt * .8); // 朝 2 開始亮起，朝 3 沿用
     return S.hour;
   }
@@ -902,20 +1006,28 @@ export function createSundial(THREE, opts = {}) {
     U.hor.value.setRGB(.06, .07, .14).lerp(tmpC.setRGB(.72, .84, .95), day);
     const tw = sstep(-.28, -.02, e) * (1 - sstep(.08, .45, e)); U.hor.value.lerp(tmpC.setRGB(.85, .5, .35), tw * .45);
     U.cold.value = 1 - sstep(-.02, .25, e);
+    if (S.eve > 0) { const k = S.eve, q = .45 + .55 * sstep(-.06, .12, e); U.hor.value.lerp(tmpC.setRGB(.96 * q, .55 * q, .27 * q), k * .85); U.sky.value.lerp(tmpC.setRGB(.52 * q, .36 * q, .40 * q), k * .8); U.sunCol.value.lerp(tmpC.setRGB(1, .58, .22), k * .8); U.cold.value *= 1 - .8 * k; }
     return { day, tw, e };
   }
 
   // ───────── 每幀 ─────────
   const camTmp = new THREE.Vector3();
-  function update(dt, camera, hour = S.hour) {
-    U.time.value += reduce ? dt * .35 : dt;
+  function update(dt, camera, hour = S.hour, aspect = innerWidth / innerHeight) {
+    const dtw = reduce ? dt * .35 : dt; U.time.value += dtw;
     U.sweep.value = S.sweep; flagU.uFluor.value = S.fluor;
+    // 風：朝是固定的風向與力道；夕會轉向、忽大忽小
+    { const a = (P.windDir + S.turn) * Math.PI / 180, w = P.wind * S.wind; flagU.uWindDir.value.set(Math.cos(a), Math.sin(a)); flagU.uWind.value = leafU.uWind.value = w; U.flow.value.addScaledVector(flagU.uWindDir.value, dtw * .9 * P.gustSpeed); U.flap.value += dtw * (4 + 8 * w * .775); }
+    for (const q of ['eve', 'lava', 'paint', 'head', 'tail']) U[q].value = S[q]; U.wax.value.set(S.wax[0], S.wax[1], S.wax[2] < .004 ? 0 : S.wax[2], U.time.value);
+    { const a = S.paint, c = seatAt(0, -1.4 + a * 3.2); U.clr.value.set(c.x, c.z, 3.4 + a * 2.4, 6.6 + a * 1.4); const s = U.sunDir.value, l = Math.hypot(s.x, s.z) || 1; if (S.eve > 0) U.sh.value.set(-s.x / l, -s.z / l); }
     for (const q of ['open', 'heat', 'over', 'snow', 'fuzz', 'noon', 'hide', 'hero']) U[q].value = S[q];
     flags.visible = S.hide < .999; if (umb) umb.visible = S.hide > .01; noonDots.visible = S.snow > .01 || S.fuzz > .01;
     if (camera) noonDots.material.uniforms.uPx.value = innerHeight / Math.tan(camera.fov * Math.PI / 360);
     // 正午整片白的旗子把光往上反射：晷針和石台的背光面不會是全黑的
-    { const b = S.noon * (.05 + .05 * S.over); gnomonMat.emissive.setRGB(b, b * .93, b * .84); stoneMat.emissive.setRGB(b * .7, b * .66, b * .6); }
+    { const b = S.noon * (.05 + .05 * S.over); gnomonMat.emissive.setRGB(b + S.eve * .030, b * .93 + S.eve * .017, b * .84 + S.eve * .026); stoneMat.emissive.setRGB(b * .7, b * .66, b * .6); }
     if (camera) { group.updateMatrixWorld(); U.camL.value.copy(group.worldToLocal(camTmp.copy(camera.position))); }
+    if (S.stage > 0 && camera && flags.visible) { splitFlags(U.camL.value); flags.geometry = split.near; split.mesh.visible = true; } else if (split) split.mesh.visible = false;
+    for (const [m, k] of picnic.userData.mats) { const q = S.eve * k * (1 - .62 * S.paint); m.emissive.copy(m.color).multiply(tmpC.setRGB(q, q * .55, q * .27)); }
+    if (dusk) { dusk.update(S, camera, aspect); if (dusk.me.mesh.visible) dusk.sit(U.time.value); }
     // 光線
     beam.visible = vis.beam > .001;
     if (beam.visible) { beamArm.scale.set(FAR * vis.beam, 1, 1); beamArm.position.x = FAR * (1 - vis.beam); beamGlow.material.opacity = .28 * Math.min(1, vis.beam * 3); }
@@ -924,7 +1036,7 @@ export function createSundial(THREE, opts = {}) {
     sweepLine.visible = vis.line > .001; sweepLine.rotation.y = -S.sweep;
     for (const [m, o] of sweepMats) m.opacity = o * vis.line;
     // 鳥：凌晨酣睡，日出後醒來
-    const awake = sstep(SR, SR + .6, hour), t = U.time.value;
+    const drowse = S.eve * (S.stage === 9 ? .55 : .3) * (.6 + .4 * Math.sin(U.time.value * .5)), awake = sstep(SR, SR + .6, hour) * (1 - drowse), t = U.time.value;   // 夕：鳥兒輕微的睏倦感
     if (bluebird.visible) {
     const bb = bluebird.userData.body, song = awake * (Math.sin(t * 1.1) > .2 ? 1 : 0);
     // 凌晨：身體往前低、縮成一團（呼吸時微微鼓起）；醒來後抬頭，一陣一陣張嘴唱
@@ -943,8 +1055,8 @@ export function createSundial(THREE, opts = {}) {
     }
     }
     // 風痕（朝 3 才明顯）
-    const wa = P.windDir * Math.PI / 180, wdx = Math.cos(wa), wdz = Math.sin(wa);
-    const streakA = (S.stage === 3 ? 1 : S.stage === 2 ? .4 : 0) * Math.min(1, P.wind * 1.4) * U.day.value;
+    const wa = (P.windDir + S.turn) * Math.PI / 180, wdx = Math.cos(wa), wdz = Math.sin(wa);
+    const streakA = (S.stage === 3 ? 1 : S.stage === 2 ? .4 : S.stage === 7 ? .55 : 0) * Math.min(1, P.wind * 1.4) * U.day.value;
     for (const m of streaks) {
       const u = m.userData; u.t += dt * (.035 + .05 * P.wind) * P.gustSpeed;
       if (u.t > 1) { u.t = 0; u.seed = Math.random(); }
@@ -964,6 +1076,8 @@ export function createSundial(THREE, opts = {}) {
   function setDetail(f, far = false) { flags.geometry = far ? flagFar : flagNear; flags.geometry.instanceCount = Math.max(64, Math.floor(allFlags * f)); }
 
   // ───────── 各段的鏡頭（作品座標） ─────────
+  // 從坐的地方 [往右, 往太陽, 高度] 看出去：yaw 往右幾度、pitch 往上幾度
+  const lookAt = ([u, v, y], yaw, pitch) => { const pos = seatAt(u, v, y), a = yaw * Math.PI / 180, b = pitch * Math.PI / 180, x = f.x * Math.cos(a) - f.z * Math.sin(a), z = f.z * Math.cos(a) + f.x * Math.sin(a); return { pos: pos.toArray(), aim: [pos.x + x * 40, pos.y + Math.tan(b) * 40, pos.z + z * 40] }; };
   const views = {
     1: () => ({ pos: [-138, 24, 34], aim: [8, 9, -6] }),
     2: () => ({ pos: [-112, 15, 22], aim: [2, 7, -10] }), // 從西邊看晷針的三角面，太陽在右上
@@ -971,13 +1085,17 @@ export function createSundial(THREE, opts = {}) {
     4: () => ({ pos: [7.5, 7.4, -61], aim: [2.2, .8, -44] }),      // 午：站在北邊，晷針的影子正好拖到盤面 XII，旗子在眼前轉開
     5: () => ({ pos: [-34, 12.5, -66], aim: [-10, .5, -30] }),      // 午 2：遠一點，看整齊的格子（東北邊有樹，從西北邊看）
     6: () => ({ pos: [13.6, 2.7, -60.8], aim: [4.5, 3.6, -30] }),  // 午 3：站在白色的旗子中間，往日晷看
-    all: () => ({ pos: [150, 120, 175], aim: [0, 4, 0] }),
+    // 夕：坐在草地上，太陽正對著我；夕 2：靠近旗桿，太陽在右、雲在左上；夕 3：退到我背後、高一點，看得到我、寫下的 0 與 1、遠方的旗海（a：寬高比，直式時太陽放中間）
+    7: (a = 1.6) => lookAt(a < .9 ? [0, -9.6, 3.2] : [0, -8.6, 2.75], a < .9 ? -2.5 : 6, a < .9 ? -2.5 : -2.4),
+    8: (a = 1.6) => lookAt(a < .9 ? [0, .6, 2.3] : [0, 1.2, 2.1], a < .9 ? -2 : -3.5, a < .9 ? 4 : 4.5),
+    9: (a = 1.6) => lookAt(a < .9 ? [1.0, -12.5, 6.4] : [2.5, -8.8, 4.5], a < .9 ? -3 : 0, a < .9 ? -10.5 : -8.5),
+    all: (a = 1.6) => (S.stage >= 7 ? lookAt(a < .9 ? [0, -95, 78] : [12, -62, 54], 0, a < .9 ? -14.5 : -18) : { pos: [150, 120, 175], aim: [0, 4, 0] }),   // 夕的全景從我背後往上看：太陽、整個廣場、往我這裡長過來的巨影
     bird: () => { const p = bluebird.getWorldPosition(new THREE.Vector3()); group.worldToLocal(p); const d = new THREE.Vector3(PICNIC.x - p.x, 0, PICNIC.z - p.z).normalize(); return { pos: [p.x + d.x * 3.4, p.y - .9, p.z + d.z * 3.4], aim: [p.x, p.y + .1, p.z] }; },
   };
   const toWorld = (a) => group.localToWorld(new THREE.Vector3(...a));
 
   function dispose() {
-    flagNear.dispose(); flagFar.dispose(); if (!umb) umbMat.dispose();
+    flagNear.dispose(); flagFar.dispose(); if (split) { split.near.dispose(); split.far.dispose(); } if (!umb) umbMat.dispose(); U.code.value.dispose(); if (dusk) dusk.me.mesh.skeleton.dispose();
     group.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
@@ -986,5 +1104,5 @@ export function createSundial(THREE, opts = {}) {
     group.removeFromParent();
   }
 
-  return { group, U, P, T, NOON_T, state: S, setStage, step, light, update, setDetail, setProps, views, toWorld, dispose, reduce, coarse, get bird() { return bluebird; } };
+  return { group, U, P, T, NOON_T, CUT, state: S, setStage, cutNow, setCode, bitAt, sunset: SS, sunPos: (v) => (dusk ? dusk.sun.getWorldPosition(v) : toWorld([0, 1e4, 0])), step, light, update, setDetail, setProps, views, toWorld, dispose, reduce, coarse, get bird() { return bluebird; } };
 }
