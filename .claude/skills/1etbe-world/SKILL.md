@@ -407,7 +407,7 @@ export function mount(THREE, world) {   // world = { skyGLSL, shared: { uSun, uD
   - 晷針的影子：正午時太陽和三角板在同一個平面，原本的算法會沒有影子，所以加 `noonShadow`（板子的厚度拖出來的一條線，正北、指向 XII），染成溫的紅褐色（「唯一較溫熱的熱影」）。
   - `noonDots`：像雪一樣慢慢落下的陽光（跟著鏡頭走）、午 3 從日晷飛上天的破音顆粒，其中一粒每 7.5 秒飛向鏡頭、穿過去（「穿過了我的胸膛」）；盤上的水滴往中心流畫在 shader 裡。
   - 聲音在「空氣聲」按鈕裡（`ui.js` 的 `noonSound`）：膠膜拉緊、硬化、白噪音的熱都沒有音高；午 3 的 Fuzz 和耳鳴跟著《Massive Attack - Angel》的主音 **C**（Hooktheory 標 C Phrygian、Klang 標 C 小調；SongBPM 標 G 大調，沒有採用），只用 C 和五度 G。
-  - 配樂照原文：《Towa - Move Mf》《Moby - My Weakness》《Massive Attack - Angel》，曲名原本在文章中間，照標準移到開頭。
+  - 配樂：午是《Fred again.. - Victory Lap》和《Towa - Move Mf》兩首（網站主人 2027-01-03 改的）：Move Mf 在 YouTube 有年齡限制、嵌入播不了，所以播放器放 Victory Lap，Move Mf 的名字留在下面一行，點了到 YouTube 開（`POSTS` 的 `also`）。午 2《Moby - My Weakness》、午 3《Massive Attack - Angel》照原文。曲名原本在文章中間，面板照標準移到開頭。
   - 效能（swiftshader，和朝 2 比）：電腦 1273 → 507–626 毫秒、手機 326 → 145–164 毫秒，比朝輕一半以上（一萬支、每支約 46 個三角形，手機約 26；朝是三萬支、每支 22）。
 - **夕**（2027-01-02；`U.eve` 是進入黃昏的程度，0 時朝、午走的路和以前一樣）。夕專用的東西在 **`dusk.js`**（第一次進入夕才建），旗子、地面、段落還是在 `core.js`。
   - 風格：**Risograph** 的感覺——影子是一顆一顆的圓點疊成的半色調、旗布只有四階的橘、陰影用冷藍當互補色，不加紙紋和套色偏移。

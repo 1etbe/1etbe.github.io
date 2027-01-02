@@ -38,6 +38,7 @@ const CSS = `
 .sd .sd-pcard{flex:none;padding:0;background:none;border:0} /* 佔位：共用播放器（player.js）蓋在這一格上 */
 .sd .song{display:inline-flex;align-items:center;gap:6px;min-height:36px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--acc);font-size:13px;cursor:pointer;white-space:normal;text-align:left}
 .sd .song svg{width:14px;height:14px;flex:none}
+.sd .song.also{display:flex;margin-top:-14px;text-decoration:none} /* 第二首：接在第一首下面一行 */
 
 @media(max-width:600px){.sd .sd-bar{gap:6px;padding:6px}.sd button{padding:0 10px;font-size:14px}}
 @media(prefers-reduced-motion:reduce){.sd .sd-story,.sd .st,.sd .sd-bar{transition:none}}
@@ -84,6 +85,7 @@ export const TEXT = {
   "風\n好像是低空的飛滑過 背躺在這些旗上 旗子們則一路把風運到遙遠的地平線外"
  ],
  "0051": [
+  "《Fred again.. - Victory Lap》",
   "《Towa - Move Mf》",
   "時至正午，太陽與地球之面達到了一天中所最能垂直的程度",
   "唯一較溫熱的熱影拖曳到了盤面 12:00 的刻度\n正午，除了這片熱影外，廣場上完全沒有活物的蹤跡，除了一些為了確認時間而抵達的視線外",
@@ -147,7 +149,7 @@ export const POSTS = [
   { num: '0028', title: '日晷 朝', song: 'xUNqsfFUwhY' },
   { num: '0031', title: '日晷 朝 2', song: 'xVsa7whnDfU' },
   { num: '0032', title: '日晷 朝 3', song: 'DxdKr5PmlPw' },
-  { num: '0051', title: '日晷 午', song: 'kofrPBBmpqU' },
+  { num: '0051', title: '日晷 午', song: 'mKy6HWc9AnI', also: 'kofrPBBmpqU' },   // 播放器放第一首；also：第二首有年齡限制、嵌入播不了，點了到 YouTube 開
   { num: '0053', title: '日晷 午 2', song: '8miMg3xBN2s' },
   { num: '0055', title: '日晷 午 3', song: 'hbe3CQamF8k' },
   { num: '0034', title: '日晷 夕', song: 'e62Jy4nkmm8' },
@@ -188,6 +190,7 @@ ${POSTS.map((p, i) => `<button data-stage="${i + 1}">${p.title.slice(3)}</button
     sec.append(tag, h2);
     paraEls[post.num] = TEXT[post.num].map((t) => {
       const m = SONG_RE.exec(t);
+      if (m && post.also && m[1] !== songOf(post.num)) { const a = document.createElement('a'); a.className = 'song also'; a.href = `https://www.youtube.com/watch?v=${post.also}`; a.target = '_blank'; a.rel = 'noopener'; a.title = '在 YouTube 開啟'; a.innerHTML = NOTE; a.append(t + ' ↗'); sec.append(a); return a; }
       if (m) { const b = document.createElement('button'); b.className = 'song'; b.type = 'button'; b.innerHTML = NOTE; b.append(t); b.onclick = () => play(post.num); sec.append(b); return b; }
       const p = document.createElement('p'); p.className = 'st'; p.textContent = t; sec.append(p); return p;
     });
