@@ -871,7 +871,10 @@ export function createSundial(THREE, opts = {}) {
     const pos = [], dat = [], r5 = rand(1200), n = Math.ceil(R / GRID), gz0 = DIAL * .1, gz1 = -DIAL * .9;
     for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) {
       const x = (i + .5) * GRID, z = (j + .5) * GRID, rr = Math.hypot(x, z); if (rr > R - 1.4) continue; let y = 0;
-      if (rr < DIAL - .5) { if (Math.abs(x) < 1.7 && z < gz0 + 1 && z > gz1 - 1) continue; y = TOP; } else if (rr < DRUM + .9) continue;
+      if (rr < DIAL - .5) {
+        y = TOP;
+        if (Math.abs(x) < 1.7 && z < gz0 + 1 && z > gz1 - 1) { if (z > gz0 - .8 || z < gz1 - .2) continue; y = TOP + gnomonTopAt(z) + .34; }   // 晷針的斜面也插：剛好是同一個格子的兩排（x = ±0.8），一支一支垂直站著、跟著斜面往上
+      } else if (rr < DRUM + .9) continue;
       if (Math.hypot(x - TREE_POS.x, z - TREE_POS.z) < 2.2 || Math.hypot(x - PICNIC.x * 1.02, z - PICNIC.z * 1.02) < 2.8 || rocks.some(([a, b, c]) => Math.hypot(x - a, z - b) < c + .3)) continue;
       pos.push(x, y, z); dat.push(r5(), .25 * r5() + rr * .006);
     }
